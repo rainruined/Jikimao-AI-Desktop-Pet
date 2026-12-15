@@ -2,13 +2,13 @@
 
 # 极其猫 · Gemini-chan
 
-**AI Role Play · Long-Term Memory · Voice Chat**
+**AI Desktop Pet · AI Roleplay · Long-Term Memory · Voice Chat · Anime Watch Along**
 
-**[下载 Windows x64 安装包](https://github.com/rainruined/jikimao/releases/download/v0.3.8/Gemini-Chan-0.3.8-Windows-x64.exe)** · [v0.3.8 更新说明与校验值](https://github.com/rainruined/jikimao/releases/tag/v0.3.8) · [测试结果与已知限制](docs/verification-0.3.8.md)
+**[下载 Windows x64 安装包](https://github.com/rainruined/Jikimao-AI-Desktop-Pet/releases/download/v0.3.8/Gemini-Chan-0.3.8-Windows-x64.exe)** · [v0.3.8 更新说明与校验值](https://github.com/rainruined/Jikimao-AI-Desktop-Pet/releases/tag/v0.3.8) · [测试结果与已知限制](docs/verification-0.3.8.md)
 
 **极其猫是一款支持角色扮演、长期记忆和语音聊天的 Windows AI 桌宠。** 你来写她的性格、说话方式和你们的关系。每个角色都有自己的记忆，能想起你们一起追到了哪一集，也能在几天后接着聊上次没说完的话题。
 
-可以用 Gemini 让她扮演你设定的角色，也可以接入 DeepSeek、OpenAI 兼容接口或本地模型。
+可以用 Gemini 让她扮演你设定的角色，也可以接入 DeepSeek、OpenAI 兼容接口或 Ollama 等本地模型。
 
 [功能一览](#她能陪你做什么) · [安装](#安装) · [录制声纹](#录制声纹) · [选择模型](#选择模型) · [设定角色](#设定角色与桌面互动) · [语音与声线](#语音聊天与声线) · [桌面帮手](#桌面上的日常帮手) · [看番与记忆](#一起看番与长期记忆) · [隐私与备份](#隐私与备份)
 

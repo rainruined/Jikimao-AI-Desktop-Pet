@@ -4,7 +4,7 @@
 
 **AI ロールプレイ · 長期記憶 · 音声チャット**
 
-**[Windows x64 版をダウンロード](https://github.com/rainruined/jikimao/releases/download/v0.3.8/Gemini-Chan-0.3.8-Windows-x64.exe)** · [v0.3.8のリリースノートとチェックサム](https://github.com/rainruined/jikimao/releases/tag/v0.3.8) · [テスト結果と既知の制限](docs/verification-0.3.8.md)
+**[Windows x64 版をダウンロード](https://github.com/rainruined/Jikimao-AI-Desktop-Pet/releases/download/v0.3.8/Gemini-Chan-0.3.8-Windows-x64.exe)** · [v0.3.8のリリースノートとチェックサム](https://github.com/rainruined/Jikimao-AI-Desktop-Pet/releases/tag/v0.3.8) · [テスト結果と既知の制限](docs/verification-0.3.8.md)
 
 **とてもねこは、好きなキャラクターと声で話せる Windows 用の AI デスクトップペットです。** 性格や口調、あなたとの関係を自由に設定できます。思い出はキャラクターごとに残るので、一緒にアニメを何話まで観たかを聞いたり、数日前の話の続きをしたりできます。
 

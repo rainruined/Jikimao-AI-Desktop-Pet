@@ -2,13 +2,13 @@
 
 # Gemini-chan · 极其猫
 
-**AI Role Play · Long-Term Memory · Voice Chat**
+**AI Desktop Pet · AI Roleplay · Long-Term Memory · Voice Chat · Anime Watch Along**
 
-**[Download for Windows x64](https://github.com/rainruined/jikimao/releases/download/v0.3.8/Gemini-Chan-0.3.8-Windows-x64.exe)** · [v0.3.8 release notes and checksums](https://github.com/rainruined/jikimao/releases/tag/v0.3.8) · [Test results and known limitations](docs/verification-0.3.8.md)
+**[Download for Windows x64](https://github.com/rainruined/Jikimao-AI-Desktop-Pet/releases/download/v0.3.8/Gemini-Chan-0.3.8-Windows-x64.exe)** · [v0.3.8 release notes and checksums](https://github.com/rainruined/Jikimao-AI-Desktop-Pet/releases/tag/v0.3.8) · [Test results and known limitations](docs/verification-0.3.8.md)
 
 **Gemini-chan is a Windows desktop pet for AI roleplay and voice chat.** Give each character a personality, a voice and a shared backstory. Each has her own long-term memory, so she can remember which episode you watched together or pick up a conversation days later.
 
-Use Gemini for character roleplay, or connect DeepSeek, an OpenAI-compatible API or a local model.
+Use Gemini for character roleplay, or connect DeepSeek, an OpenAI-compatible API or local models like Ollama.
 
 [What she can do](#what-she-can-do) · [Install on Windows](#install-on-windows) · [Voice or text](#voice-or-text) · [Choose a model](#choose-a-model) · [Create a character](#create-a-character) · [Try it out](#try-it-out) · [Watch & memory](#how-memory-works) · [Privacy](#privacy-and-backups)
 

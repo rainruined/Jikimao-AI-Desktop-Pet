@@ -4,7 +4,7 @@
 
 **AI 역할극 · 장기 기억 · 음성 채팅**
 
-**[Windows x64 설치 파일 다운로드](https://github.com/rainruined/jikimao/releases/download/v0.3.8/Gemini-Chan-0.3.8-Windows-x64.exe)** · [v0.3.8 업데이트 안내 및 체크섬](https://github.com/rainruined/jikimao/releases/tag/v0.3.8) · [테스트 결과 및 알려진 제한 사항](docs/verification-0.3.8.md)
+**[Windows x64 설치 파일 다운로드](https://github.com/rainruined/Jikimao-AI-Desktop-Pet/releases/download/v0.3.8/Gemini-Chan-0.3.8-Windows-x64.exe)** · [v0.3.8 업데이트 안내 및 체크섬](https://github.com/rainruined/Jikimao-AI-Desktop-Pet/releases/tag/v0.3.8) · [테스트 결과 및 알려진 제한 사항](docs/verification-0.3.8.md)
 
 **Gemini-chan은 직접 설정한 캐릭터와 목소리로 대화할 수 있는 Windows용 AI 데스크톱 펫이에요.** 캐릭터마다 성격과 말투, 나와의 관계를 정해 보세요. 각자 다른 추억을 간직해서 함께 애니를 몇 화까지 봤는지 물어보거나 며칠 전에 나눈 이야기를 이어 갈 수 있어요.
 

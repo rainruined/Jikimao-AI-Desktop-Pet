@@ -24,4 +24,4 @@
 
 本轮桌面操作回归测试使用模拟窗口和会话，没有用真实聊天账号给他人发送消息。实际效果仍取决于模型、语音识别和应用提供的窗口信息。没有逐一测试所有浏览器、聊天客户端和真实麦克风的组合。请按需开启桌面权限。
 
-安装包尚未签名。请从 [v0.3.8 发布页](https://github.com/rainruined/jikimao/releases/tag/v0.3.8) 下载，并按[安装指南](windows.md)核对 SHA-256。
+安装包尚未签名。请从 [v0.3.8 发布页](https://github.com/rainruined/Jikimao-AI-Desktop-Pet/releases/tag/v0.3.8) 下载，并按[安装指南](windows.md)核对 SHA-256。
