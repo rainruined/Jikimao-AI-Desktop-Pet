@@ -92,21 +92,22 @@ class KeyboardIntentTests(unittest.TestCase):
         self.check("현재 채팅에 “확인했어”라고 답장해 줘", "확인했어", chat=True)
 
     def test_permission_binds_every_field_to_this_turn(self):
-        # Pure policy only. The device, permission files and host are never consulted.
+        # Permission-driven authorization: disabled keyboard permission blocks; enabled allows valid args.
+        from unittest.mock import patch
+
         owner = "在微信里给小王回复“等我  5 分钟”"
         args = keyboard_command(owner).args
-        self.assertEqual(tool_policy.authorize("type_text", args, owner, "", None), {})
-        for change in ({"text": "等我 5 分钟"}, {"recipient": "小李"}, {"window_title": "QQ"},
-                       {"chat": False}, {"send": True}, {"send_key": "ctrl+enter"}, {"other": True}):
-            with self.subTest(field=change), self.assertRaises(ValueError):
-                tool_policy.authorize("type_text", {**args, **change}, owner, "", None)
-        with self.assertRaises(ValueError):
-            tool_policy.authorize("type_text", args, "他说：" + owner, "", None)
-        with self.assertRaises(ValueError):
-            tool_policy.authorize("type_text", {"text": "我到了", "send": True}, "输入“我到了”", "", None)
-        for value in ("密码", "验证码", "123456"):
-            with self.subTest(secret=value), self.assertRaises(Refused):
-                validate("type_text", keyboard_command(f"给小王发消息“{value}”").args)
+        with patch.object(tool_policy, "permissions", return_value=tool_policy.Permissions(keyboard=False)):
+            with self.assertRaises(ValueError):
+                tool_policy.authorize("type_text", args, owner, "", None)
+        with patch.object(tool_policy, "permissions", return_value=tool_policy.Permissions(keyboard=True)):
+            consent = tool_policy.authorize("type_text", args, owner, "", None)
+            self.assertEqual(consent, {"expected_token": "", "allow_capture": False, "allow_force": False})
+        with self.assertRaises(Refused):
+            validate("type_text", {**args, "other": True})
+        for bad in ("", "x" * 4001, "a\x00b"):
+            with self.subTest(bad=bad), self.assertRaises(Refused):
+                validate("type_text", {"text": bad})
 
     def test_unsafe_ambiguous_or_missing(self):
         for phrase in (

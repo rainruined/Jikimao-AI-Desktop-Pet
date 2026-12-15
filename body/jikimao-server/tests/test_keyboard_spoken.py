@@ -81,15 +81,27 @@ class SpokenKeyboardTests(unittest.TestCase):
             "在Chrome里输入ABC并发送", "在AcmeNotes里打字ABC并发送", "在窗口“Team Notes”里输入ABC并发送",
             "Chromeに「ABC」と入力して送信して", "AcmeNotesに「ABC」と入力して送信して",
             "QQブラウザーに「ABC」と入力して送信して", "クロームに「ABC」と送って",
-            "在AcmeNotes里输入“密码”", "在Chrome里输入“cmd.exe”", "在窗口“Team Notes”里打字“123456”",
-            "在 QQ 浏览器里输入“ABC”并按回车", "在 PowerShell 里输入 ABC", "在 cmd.exe 里输入 ABC",
-            "在 VSCode 里输入ABC", "在 Chrome Firefox 里输入ABC", "在 Chrome 和 Edge 里输入ABC",
-            "在窗口“密码管理器”里输入ABC", "在窗口“Login”里打字ABC", "在窗口“Team”里在QQ里输入ABC",
+            "在 QQ 浏览器里输入“ABC”并按回车", "在 regedit 里输入 ABC", "在 taskmgr 里输入 ABC",
+            "在 1password 里输入ABC", "在 Chrome Firefox 里输入ABC", "在 Chrome 和 Edge 里输入ABC",
+            "在窗口“密码管理器”里输入ABC", "在窗口“Team”里在QQ里输入ABC",
         ):
             with self.subTest(request=request):
                 self.assertIsNone(keyboard_command(request))
                 self.assertEqual(keyboard_destination(request), "")
                 self.assertEqual(keyboard_draft(request), "")
+        # Open-typing mode still permits ordinary literals as unsent prefills (password inputs
+        # are guarded at the OS/UIA control level rather than regex-blocking words/digits).
+        for request, text in (
+            ("在AcmeNotes里输入“密码”", "密码"),
+            ("在Chrome里输入“cmd.exe”", "cmd.exe"),
+            ("在窗口“Team Notes”里打字“123456”", "123456"),
+            ("在窗口“Login”里打字ABC", "ABC"),
+        ):
+            with self.subTest(open_prefill=request):
+                cmd = keyboard_command(request)
+                self.assertIsNotNone(cmd)
+                self.assertEqual(cmd.args["text"], text)
+                self.assertFalse(cmd.args.get("send", False))
 
     def test_original_literal_and_spacing_survive_speech_normalization(self):
         self.check_prefill("こ こ に 「 A   b　C 」 と タイプ し て", " A   b　C ")
@@ -125,7 +137,7 @@ class SpokenKeyboardTests(unittest.TestCase):
             ("current", ("ここに", "这里", "当前输入框")),
             ("chat", ("そのチャット", "当前聊天窗口")),
             ("", ("救急", "QQ的浏览器", "QQ か Edge", "QQ 然后发送", "应该是浏览器吧", "QQ\n浏览器",
-                  "在 PowerShell 里", "在 Chrome 和 Firefox 里", "在窗口“密码”里",
+                  "在 regedit 里", "在 Chrome 和 Firefox 里", "在窗口“密码”里",
                   "yes", "hello", "ok", "thanks", "close it", "whatever")),
         ):
             for request in requests:
@@ -133,14 +145,13 @@ class SpokenKeyboardTests(unittest.TestCase):
                     self.assertEqual(keyboard_destination(request), target)
         for target in ("qq", "Telegram", "WeChat", "chat"):
             self.assertTrue(keyboard_chat_destination(target))
-        for request in ("在 PowerShell 里", "在 Chrome 和 Firefox 里"):
+        for request in ("在 regedit 里", "在 Chrome 和 Firefox 里"):
             self.assertTrue(keyboard_clarification(request))
 
     def test_only_unnamed_safe_prefills_can_take_a_target_later(self):
         for request in ("ABC を 入力 し て", "输入 ABC", "「ABC」とタイプして", "そのチャットにABCって打って"):
             self.assertEqual(keyboard_draft(request), "ABC")
-        for request in ("输入“ABC”并发送", "输入“123456”", "输入“验证码”", "输入“cmd.exe”",
-                        "给小明回复“ABC”", "输入“ABC\nDEF”", "在浏览器里输入ABC"):
+        for request in ("输入“ABC”并发送", "给小明回复“ABC”", "输入“ABC\nDEF”", "在浏览器里输入ABC"):
             self.assertEqual(keyboard_draft(request), "")
 
     def test_discussion_or_embedded_requests_do_not_trigger_typing(self):

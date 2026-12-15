@@ -150,7 +150,7 @@ def _masked(hwnd):
     if not hwnd:
         return False
     cls = gui.GetClassName(hwnd).casefold()
-    return ("password" in cls or "credential" in cls or "console" in cls
+    return ("password" in cls or "credential" in cls
             or ("edit" in cls and bool(gui.GetWindowLong(hwnd, -16) & 0x20)))
 
 
@@ -436,10 +436,11 @@ class Windows:
         return results
 
     def find_windows(self, query: str):
-        """Fuzzy-match visible windows by app alias, exe name, or window title substring."""
+        """Match visible windows: exact executable for known app names, fuzzy title otherwise."""
         q = _fold(query or "").removesuffix(".exe")
         if not q:
             return []
+        known_app = q in _ALIASES
         terms = list(dict.fromkeys(
             [q] + list(_WIN_QUERY_ALIASES.get(q, ())) + list(_ALIASES.get(q, ()))
         ))
@@ -451,12 +452,15 @@ class Windows:
             score = 0
             for idx, term in enumerate(terms):
                 priority = max(0, 20 - idx * 2)
-                if tlow == term or elow == term:
+                if elow == term:
                     score = max(score, 100 + priority)
-                elif term in tlow:
-                    score = max(score, 85 + priority)
-                elif len(term) >= 2 and term in elow:
-                    score = max(score, 75 + priority)
+                elif not known_app:
+                    if tlow == term:
+                        score = max(score, 100 + priority)
+                    elif term in tlow:
+                        score = max(score, 85 + priority)
+                    elif len(term) >= 2 and term in elow:
+                        score = max(score, 75 + priority)
             if score > 0:
                 if w["is_foreground"]:
                     score += 5
@@ -518,7 +522,16 @@ class Windows:
             gui.PostMessage(win.hwnd, 0x0010, 0, 0)  # WM_CLOSE preserves unsaved-work dialogs.
             return
         require(win.app not in _NO_KILL_APPS, "不能强制结束系统关键进程或桌宠本体。")
-        with _handle(api.OpenProcess(0x0001, False, win.pid)) as proc:
+        with _handle(api.OpenProcess(0x1001, False, win.pid)) as proc:
+            require(self._identity(proc) == (win.path, win.created), "进程身份已变化，未强制关闭。")
+            windows = []
+            gui.EnumWindows(
+                lambda hwnd, _: windows.append(hwnd)
+                if gui.IsWindowVisible(hwnd) and process.GetWindowThreadProcessId(hwnd)[1] == win.pid
+                else None,
+                None,
+            )
+            require(windows == [win.hwnd], "目标进程存在多个可见窗口，未强制关闭。")
             guard()
             api.TerminateProcess(proc, 1)
 

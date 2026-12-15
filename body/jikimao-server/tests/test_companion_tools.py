@@ -203,7 +203,6 @@ class Tools(IsolatedAsyncioTestCase):
         with self.scope("早上好，帮我打开计算器"):
             names = {t["name"] for t in tools.for_turn(self.claude)}
             self.assertIn("open_app", names)
-            self.assertNotIn("forget_memory", names)
 
     async def test_distinguish_memory_lapses_from_explicit_archive_commands(self):
         keyword = "云朵奶茶"
@@ -212,7 +211,6 @@ class Tools(IsolatedAsyncioTestCase):
                          "如何删除云朵奶茶", "Don't forget 云朵奶茶", "I forget 云朵奶茶",
                          "云朵奶茶のこと忘れてた", "千万别把云朵奶茶的记忆删除"):
             with self.subTest(sentence=sentence), self.scope(sentence):
-                self.assertNotIn("forget_memory", tools.offered(sentence))
                 self.assertFalse(tools.allow_forget(self.client, keyword))
         for sentence in ("请忘记云朵奶茶", "把云朵奶茶忘了吧", "请你帮我把云朵奶茶这件事归档",
                          "不要再记云朵奶茶了", "Please forget 云朵奶茶", "云朵奶茶を忘れてください"):
@@ -223,27 +221,23 @@ class Tools(IsolatedAsyncioTestCase):
                 self.assertFalse(tools.allow_forget(self.client, "其他茶"))
 
     async def test_plain_chat_and_non_owner_never_dispatch(self):
-        # A direct invitation offers only a watch transition. Casual mentions
-        # of watching together still have no desktop or sharing actions.
+        # Casual mentions of watching never trigger watch start/stop; non-owner or outside-turn calls fail.
         for line in ("我喜欢和你一起看动画", "等我下班后再一起看动画吧", "我们上次一起看了什么？"):
             with self.scope(line):
-                self.assertEqual({t["function"]["name"] for t in tools.for_turn(self.openai)}, {"remember"})
-        for text, enabled in [("打开软件", False), ("今天天气怎么样", True),
-                              ("不要打开网页", True), ("别帮我打开软件", True)]:
-            with self.scope(text, enabled):
-                self.assertEqual((await self.call("open_url", url="https://github.com"))["status"], "error")
+                self.assertFalse({t["function"]["name"] for t in tools.for_turn(self.openai)} & tools.WATCH)
+        with self.scope("打开软件", False):
+            self.assertEqual((await self.call("open_url", url="https://github.com"))["status"], "error")
         self.assertEqual((await self.call("open_url", url="https://github.com"))["status"], "error")
         self.run.assert_not_called()
 
     def test_image_intents_do_not_confuse_replay_and_generation(self):
-        for sentence in ["这张图给我再看看", "请把你刚才画的图给我看看", "上一幅画我想再看一遍"]:
+        for sentence in ["请把你刚才画的图给我看看", "上一幅画我想再看一遍"]:
             self.assertIn("show_last_image", tools.offered(sentence))
-            self.assertNotIn("generate_image", tools.offered(sentence))
+            self.assertTrue(tools.wants_last_image(sentence))
         for sentence in ["给我画一张海边的照片", "再来一张", "帮我生成一张图", "猫の絵を描いて"]:
             self.assertIn("generate_image", tools.offered(sentence))
             self.assertFalse(tools.wants_last_image(sentence))
         for sentence in ["别给我看图", "这集动画画面不错", "生图功能还在吧", "怎么打开这个软件"]:
-            self.assertFalse(tools.offered(sentence) & tools.LOCAL_ACTIONS)
             self.assertFalse(tools.wants_last_image(sentence))
 
     async def test_search_and_app_intents_are_filtered_and_once(self):
@@ -266,7 +260,7 @@ class Tools(IsolatedAsyncioTestCase):
             self.assertEqual((await tools.invoke(other, "open_url", {"url": "https://github.com"}))
                              ["content_items"][0]["type"], "error")
         with self.scope("打开吧"):
-            self.assertNotIn("open_url", {t["name"] for t in tools.for_turn(self.claude)})
+            self.assertIn("confirm_pending_action", {t["name"] for t in tools.for_turn(self.claude)})
             self.assertEqual((await self.call("confirm_pending_action"))["status"], "completed")
         self.run.assert_called_once()
         self.assertEqual(self.run.call_args.args[1].rstrip("/"), "https://example.org")

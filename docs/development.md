@@ -1,6 +1,6 @@
 # 极其猫开发与功能说明
 
-[返回主页](../README.md) · [安装与打包](windows.md) · [0.3.7 验收](verification-0.3.7.md)
+[返回主页](../README.md) · [安装与打包](windows.md) · [0.3.8 验收](verification-0.3.8.md)
 
 [观看回忆](watch-recall.md) · [时间与连续追问](time-awareness.md) · [交互式后端对照图](backend-flow.html) · [原版对照与迁移](migration.md) · [存储与历史兼容](history-storage.md) · [声音](voices.md) · [逐题看记忆](memory-cases.html) · [记忆实验](memory-evaluation.md) · [延迟和 token](latency.md)
 

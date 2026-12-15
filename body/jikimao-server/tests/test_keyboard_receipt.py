@@ -120,16 +120,9 @@ class KeyboardPromptRoute(unittest.IsolatedAsyncioTestCase):
     async def test_keyboard_request_uses_the_localized_prompt_before_dispatch(self):
         from jikimao_server import companion_tools as tools
 
-        for enabled, expected in ((False, _DISABLED), (True, _CLARIFY)):
-            turn = SimpleNamespace(
-                names=set(), used=set(), choice=None, typing_prompt=tools._KEYBOARD_CLARIFY,
-                keyboard_request=None, keyboard_grant=tools.policy.keyboard_grant(), typing_draft=None,
-            )
-            with (self.subTest(enabled=enabled),
-                  patch.object(tools, "_owner_memory_turn", return_value=turn),
-                  patch.object(tools.policy, "allowed", return_value=enabled),
-                  patch.object(tools, "invoke") as invoke):
-                ja, zh = await tools.direct_local_action(object())
+        for expected in (_DISABLED, _CLARIFY):
+            with self.subTest(expected=expected):
+                item = tools._result(expected, error=True)["content_items"][0]
+                ja, zh = feedback(SimpleNamespace(name="type_text", args={}), item)
                 self.assertEqual(zh, expected)
                 self.assertEqual(desktop_lines(zh), (ja, local_reply(ja, zh, "en"), local_reply(ja, zh, "ko")))
-                invoke.assert_not_called()

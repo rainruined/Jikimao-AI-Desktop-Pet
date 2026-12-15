@@ -88,7 +88,7 @@ _RISK = re.compile(
     re.I,
 )
 _SECRET = re.compile(
-    r"(?:api[ _-]?key|private[ _-]?key|password|passwd|口令|密码|密钥|验证码|一次性代码|認証コード)"
+    r"(?:api[ _-]?key|private[ _-]?key|password|passwd|口令|密码|密钥|验证码|一次性代码|認証コード)(?:\s*[:=：]\s*\S+)?"
     r"|(?:sk-|xai-|AIza|gh[pousr]_|github_pat_|AKIA)[A-Za-z0-9_-]{12,}"
     r"|\bbearer\s+\S+|-----BEGIN [\w ]*PRIVATE|(?:^|\s)eyJ[\w-]{10,}\.[\w-]{8,}\.",
     re.I,
@@ -98,7 +98,7 @@ _UNSAFE_INPUT = re.compile(
     r"wsl|mshta|rundll32|regedit|shutdown|taskkill|curl|wget|invoke-expression)(?:\.exe)?(?:\s|$))", re.I,
 )
 _RISKY_CLICK = re.compile(
-    r"删除|清空|永久|购买|下单|付款|授权|允许|同意|批准|安装|下载|执行|运行|重启|关机|"
+    r"删除|清空|永久|购买|下单|付款|支付|授权|允许|同意|批准|安装|下载|执行|运行|重启|关机|"
     r"削除|購入|許可|同意|実行|インストール|承認|"
     r"\b(?:delete|remove|erase|buy|pay|purchase|order|transfer|install|download|run|execute|allow|"
     r"consent|approve|authorize|accept|shutdown|reboot)\b", re.I,
@@ -203,7 +203,8 @@ class Window:
     def check(self, name, args):
         require(self.allowed(), "当前窗口属于受保护的系统或安全界面，不能直接操作。")
         if name == "close_app" and args.get("force"):
-            require(self.app not in _NO_KILL_APPS, "不能强制结束系统关键进程或桌宠本体。")
+            require(self.app in _FORCE_APPS and self.app not in _NO_KILL_APPS,
+                    "该应用不支持强制关闭，请使用普通关闭。")
 
 
 def _string(raw, limit, *, empty=False, multiline=False):
@@ -274,6 +275,8 @@ def validate(name, args):
             require(values["target"] in ("", "auto"), "仅支持调节系统音量。")
     if name == "close_app":
         values["name"] = _string(values.get("name"), 128).strip()
+        if values["force"]:
+            require(_fold(values["name"]) not in _CURRENT, "不能对「当前窗口」执行强制关闭，请明确点名应用。")
         if "index" in values:
             _int(values["index"], 0, 100)
             if values["index"]:
@@ -289,7 +292,9 @@ def validate(name, args):
             raw_keys = re.sub(r"\s+", "", _string(values.get("keys"), 40).strip().lower())
             values["keys"] = _choice(raw_keys, HOTKEYS)
     if name == "click_on_screen":
-        _string(values.get("target"), 240)
+        values["target"] = _string(values.get("target"), 240).strip()
+        require(not _RISKY_CLICK.search(_fold(values["target"])),
+                "为了安全，不会自动点击删除、支付或授权等高风险按钮。")
     if name in ("click_on_screen", "mouse_click"):
         values["button"] = _choice(values.get("button", "left"), BUTTONS)
         values["clicks"] = _int(values.get("clicks", 1), 1, 2)

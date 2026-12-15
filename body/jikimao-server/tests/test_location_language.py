@@ -28,7 +28,7 @@ class LocationLanguage(unittest.TestCase):
                 self.assertTrue(command.fuzzy)
                 self.assertFalse(command.spoken)
                 self.assertFalse(command.args)
-                self.assertEqual(companion_tools.offered(line), {"open_local_path"})
+                self.assertIn("open_local_path", companion_tools.offered(line))
                 self.assertTrue(commands.independent_voice_command(line, watching=True))
 
     def test_drive_or_parent_fragments(self):
@@ -97,4 +97,3 @@ class LocationLanguage(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertIsNone(commands.location_command(text))
                 self.assertIsNone(commands.app_command(text))
-                self.assertNotIn("open_local_path", companion_tools.offered(text))

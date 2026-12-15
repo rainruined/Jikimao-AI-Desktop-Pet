@@ -8,6 +8,7 @@ from dataclasses import dataclass, replace
 import hashlib
 import hmac
 import json
+import re
 import time
 import unicodedata
 
@@ -32,12 +33,26 @@ def _person(name):
     return unicodedata.normalize("NFC", name.strip())
 
 
+_GENERIC_CHAT_TITLES = frozenset({
+    "messages", "chats", "contacts", "消息", "聊天", "会话", "聊天窗口", "メッセージ", "채팅",
+    "主面板", "qq主面板", "qq消息", "qq聊天", "联系人", "通讯录", "好友", "群聊",
+    "消息管理器", "设置", "qq设置", "通知", "未读消息", "新消息",
+})
+_UNREAD = re.compile(r"^(?:\(\d+\+?\)|\[\d+\+?\])\s*|\s*(?:\(\d+\+?\)|\[\d+\+?\])$")
+
+
+def _generic_caption(title, aliases):
+    # Only normalize badges for rejection. Never strip a suffix to match a person.
+    label = _UNREAD.sub("", _fold(title)).strip()
+    return not label or label in aliases or label in _GENERIC_CHAT_TITLES
+
+
 def conversation(win, selected, recipient):
     """Accept exact, non-generic chat captions or the app's selected session."""
     aliases = _ALIASES.get(win.app, (win.app,))
     names = {_person(value) for value in selected}
     title = win.title.strip()
-    if _fold(title) not in aliases:
+    if not _generic_caption(title, aliases):
         for separator in (" - ", " | ", " — ", " · "):
             left, sep, right = title.rpartition(separator)
             if sep and _fold(right) in aliases:
@@ -53,9 +68,8 @@ def conversation(win, selected, recipient):
             names.add(_person(title))
     require(len(names) == 1, _RECIPIENT)
     name = names.pop()
-    require(0 < len(name) <= 64 and _clean(name) and _fold(name) not in aliases
+    require(0 < len(name) <= 64 and _clean(name) and not _generic_caption(name, aliases)
             and not _RISK.search(name) and not _SECRET.search(name)
-            and _fold(name) not in {"messages", "chats", "消息", "聊天", "会话", "聊天窗口", "メッセージ", "채팅"}
             and (not recipient or name == _person(recipient)), _RECIPIENT)
     return name
 
@@ -141,11 +155,18 @@ def target_token(device, name, args, guard=lambda: True):
     return hmac.new(_KEY, json.dumps([name, args], sort_keys=True).encode(), hashlib.sha256).hexdigest()
 
 
-def _resolve_target_window(device, query: str):
+def _resolve_target_window(device, query: str, *, recipient: str = ""):
     """Find and focus a specified window, or validate the active foreground window."""
     clean_q = (query or "").strip()
     if clean_q and _fold(clean_q) not in _CURRENT:
-        win = device.find_window(clean_q)
+        win = None
+        if recipient and hasattr(device, "find_windows"):
+            candidates = device.find_windows(clean_q)
+            if candidates:
+                person = _person(recipient)
+                win = next((w for w in candidates if person and person in _person(w.get("title") or "")), candidates[0])
+        if win is None:
+            win = device.find_window(clean_q)
         require(win is not None,
                 f"没找到和「{clean_q}」匹配的已打开窗口，可以先调用 list_open_windows 查看当前窗口。")
         require(device.focus_window(win["hwnd"]), "无法切换到指定窗口，已取消输入。")
@@ -159,55 +180,143 @@ def _resolve_target_window(device, query: str):
     return fg
 
 
-def _check_not_password_field(device, hwnd: int):
-    """Refuse auto-typing only when the focused native child control is a masked password box."""
+_PASSWORD_MSG = "当前光标在密码输入框中，为了安全不代输入密码。"
+
+
+def _same_title(before: str, after: str, *, strict: bool) -> bool:
+    if strict:
+        return after == before
+    return after.lstrip("*●• ") == before.lstrip("*●• ")
+
+
+@dataclass(repr=False)
+class ChatDraftTarget:
+    """Per-turn binding for separate paste and Enter tools. No text or contact is stored."""
+    key: bytes | None = None
+
+
+def _chat_key(win, snapshot, recipient):
+    # Navigation tabs and unrelated list rows help detect changes, but never
+    # establish a recipient. Only a chat session or a verified caption can.
+    peer, sessions, _, focused = snapshot or ("", (), (), ())
+    require(len(sessions) <= 1, _RECIPIENT)
+    names = [name for _, name in sessions]
+    if peer:
+        names.append(peer)
+    name = conversation(win, names, recipient)
+    state = (win.hwnd, win.pid, win.created, win.focus, name, sessions, focused)
+    return hmac.digest(_KEY, json.dumps(state, ensure_ascii=True).encode(), "sha256")
+
+
+def _check_not_password_field(device, win: Window, guard=lambda: True, *, check_uia: bool = True):
+    """Refuse auto-typing whenever Win32 or UIA reports a masked password input."""
+    hwnd = win.hwnd if isinstance(win, Window) else int(win)
     try:
         from .win32 import _ThreadInfo, _masked
         import ctypes as c
         state = _ThreadInfo()
         state.size = c.sizeof(state)
         if device.user.GetGUIThreadInfo(0, c.byref(state)) and state.active == hwnd and state.focus:
-            require(not _masked(state.focus), "当前光标在密码输入框中，为了安全不代输入密码。")
+            require(not _masked(state.focus), _PASSWORD_MSG)
     except Refused:
         raise
     except Exception:
         pass
+    if check_uia and isinstance(win, Window) and hasattr(device, "keyboard_probe"):
+        try:
+            with device.keyboard_probe(guard) as probe:
+                if hasattr(probe, "check_not_password"):
+                    probe.check_not_password(win)
+                else:
+                    probe.chat_snapshot(win, "")
+        except Refused as exc:
+            if str(exc) == _PASSWORD_MSG:
+                raise
+        except Exception:
+            pass
 
 
-def execute(device, name, args, expected="", guard=lambda: True):
+def execute(device, name, args, expected="", guard=lambda: True, *, draft=None):
     """Universal, reliable typing and hotkeys across all normal Windows apps."""
     require(name in ("type_text", "press_hotkey"), _MISSING)
     args = validate(name, args)
     require(guard() is not False, "本次操作已取消。")
 
-    query = args.get("window_title") or args.get("recipient") or ""
-    win = _resolve_target_window(device, query)
+    recipient = (args.get("recipient") or "").strip()
+    query = args.get("window_title") or recipient or ""
+    win = _resolve_target_window(device, query, recipient=recipient)
     require(guard() is not False, "本次操作已取消。")
     selected = device.current()
-    require((selected.hwnd, selected.pid, selected.title) == (win["hwnd"], win["pid"], win["title"])
-            and selected.focus and selected.allowed(), _CHANGED)
+    require((selected.hwnd, selected.pid) == (win["hwnd"], win["pid"])
+            and selected.allowed(), _CHANGED)
+
+    is_chat = selected.app in _CHAT or bool(args.get("chat") or recipient)
+    # Some clients also send on modified Enter. Cover every alias of VK_RETURN.
+    enter = name == "press_hotkey" and 13 in HOTKEYS[args["keys"]]
+    sending = enter or (name == "type_text" and args["send"])
+    strict_title = is_chat or selected.app in _BROWSERS
+    if recipient:
+        require(selected.app in _CHAT, _RECIPIENT)
+
+    def _read_chat_snapshot(target_win):
+        with device.keyboard_probe(guard) as probe:
+            return probe.chat_snapshot(target_win, recipient)
+
+    chat_anchor = None
+    chat_key = b""
+    if is_chat:
+        if hasattr(device, "keyboard_probe"):
+            try:
+                chat_anchor = _read_chat_snapshot(selected)
+            except Refused as exc:
+                if str(exc) == _PASSWORD_MSG or sending or recipient:
+                    raise
+                chat_anchor = None
+        try:
+            chat_key = _chat_key(selected, chat_anchor, recipient)
+        except Refused:
+            if sending or recipient:
+                raise
+    if enter and draft is not None and draft.key is not None:
+        require(chat_key and hmac.compare_digest(draft.key, chat_key), _CHANGED)
 
     def check_target():
-        # The clipboard and modifier-key waits can outlast a window switch.
+        # The clipboard and modifier-key waits can outlast a window or chat switch.
         require(guard() is not False, "本次操作已取消。")
         active = device.current()
-        require(active.allowed() and active.token == selected.token, _CHANGED)
-        _check_not_password_field(device, selected.hwnd)
+        require(active.allowed() and active.hwnd == selected.hwnd and active.pid == selected.pid
+                and active.created == selected.created
+                and (not selected.focus or active.focus == selected.focus)
+                and _same_title(selected.title, active.title, strict=strict_title), _CHANGED)
+        if chat_anchor is not None:
+            _check_not_password_field(device, active, guard, check_uia=False)
+            require(_read_chat_snapshot(active) == chat_anchor, _CHANGED)
+        else:
+            _check_not_password_field(device, active, guard, check_uia=True)
 
     check_target()
     target_desc = f"{win['title']} ({win['exe']})" if win.get("exe") else win["title"]
 
     if name == "press_hotkey":
         device.combo(HOTKEYS[args["keys"]], before_send=check_target)
+        if enter and draft is not None:
+            draft.key = None
         return f"已在窗口「{target_desc}」按下快捷键：{args['keys']}"
 
     text = args["text"]
+    if is_chat and draft is not None:
+        # An unverified or interrupted paste must not authorize a later Enter.
+        draft.key = b""
     device.paste_text(text, before_send=check_target)
     if args["send"]:
         time.sleep(0.05)
         device.combo(HOTKEYS[args["send_key"]], before_send=check_target)
+        if is_chat and draft is not None:
+            draft.key = None
         action = "输入并发送"
     else:
+        if is_chat and draft is not None:
+            draft.key = chat_key
         action = "输入（未按回车）"
     preview = text if len(text) <= 60 else text[:60] + "…"
     return f"已向窗口「{target_desc}」{action}：{preview}"

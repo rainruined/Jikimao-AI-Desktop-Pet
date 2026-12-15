@@ -25,6 +25,7 @@ from .desktop_controls.browser_intent import (
     browser_command, browser_intent, needs_browser_clarification, needs_browser_target,
 )
 from .desktop_controls.keyboard_intent import keyboard_clarification, keyboard_destination
+from .desktop_controls.keyboard_target import ChatDraftTarget
 from . import tool_policy as policy
 
 
@@ -190,6 +191,7 @@ class Turn:
     keyboard_context: object = field(default=None, repr=False)
     history_uid: str = field(default="", repr=False)
     keyboard_request: LocalCommand | None = field(default=None, repr=False)
+    chat_draft: ChatDraftTarget = field(default_factory=ChatDraftTarget, repr=False)
     typing_draft: policy.TypingDraft | None = field(default=None, repr=False)
     typing_prompt: str = ""
     pending: bool = False
@@ -496,7 +498,8 @@ async def direct_local_action(client) -> tuple[str, str] | None:
                 return feedback(command, result["content_items"][0])
             return ("ウィンドウ操作がオフなので、閉じてないよ。",
                     "「管理窗口、浏览器标签页和应用」未开启，未关闭应用。")
-    if command := media_command(turn.text, resume=getattr(turn, "resume", False)):
+    media_text = voice_command_text(turn.text) if turn.spoken else turn.text
+    if command := media_command(media_text, resume=getattr(turn, "resume", False)):
         if policy.allowed("media_control") and "media_control" in turn.names:
             result = await invoke(client, "media_control", command.args)
             return feedback(command, result["content_items"][0])
@@ -654,6 +657,8 @@ async def invoke(client, name, arguments):
             turn.names.clear()
         else:
             turn.names.difference_update(WATCH)
+    if name == "generate_image":
+        turn.names.discard("generate_image")
     turn.used.add(identity)
     try:
         if name == "open_local_path":
@@ -714,9 +719,23 @@ async def invoke(client, name, arguments):
                 return _owner_memory_turn(client) is turn and policy.allowed(name)
 
             consent = policy.authorize(name, args, turn.text, turn.foreground, companion_desktop, resume=turn.resume)
-            if (name == "media_control" and args["action"] == "play" and args.get("target") in ("", "auto")
-                    and turn.session.paused_at == turn.number - 1 and turn.session.paused_target):
-                args["target"] = turn.session.paused_target
+            if name in {"type_text", "press_hotkey"}:
+                consent["chat_draft"] = turn.chat_draft
+            if (name == "browser_control" and not consent.get("expected_token")
+                    and args.get("action") == "close_tab" and args.get("recent")):
+                from .desktop_controls import app_launch_ref
+                if app_launch_ref.matches(args):
+                    try:
+                        consent["expected_token"] = await companion_desktop.bind_target(name, args, still_allowed)
+                    except Exception as exc:
+                        from .desktop_controls.policy import Refused
+                        return _result(str(exc) if isinstance(exc, Refused) else app_launch_ref._MISSING, error=True)
+            if name == "media_control":
+                if (args["action"] == "play" and args.get("target") in ("", "auto")
+                        and turn.session.paused_at == turn.number - 1 and turn.session.paused_target):
+                    args["target"] = turn.session.paused_target
+                elif args["action"] in ("play", "pause", "seek_forward", "seek_backward", "seek_to") and not args.get("target"):
+                    args["target"] = "auto"
             if not still_allowed():
                 return _result("会话或授权已变化，本次操作取消。", error=True)
             result = await companion_desktop.invoke(name, args, **route, **consent, still_allowed=still_allowed)

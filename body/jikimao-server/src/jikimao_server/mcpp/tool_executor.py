@@ -1,3 +1,4 @@
+import asyncio
 import json
 import datetime
 from loguru import logger
@@ -215,12 +216,21 @@ class ToolExecutor:
             }
 
             # Execute the tool
-            (
-                is_error,
-                text_content,
-                metadata,
-                content_items,
-            ) = await self.run_single_tool(tool_name, tool_id, tool_input)
+            try:
+                (
+                    is_error,
+                    text_content,
+                    metadata,
+                    content_items,
+                ) = await self.run_single_tool(tool_name, tool_id, tool_input)
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                logger.warning("Tool '{}' raised unexpected {} during execution.", tool_name, type(exc).__name__)
+                is_error = True
+                text_content = "我没能确认操作结果，请看一下窗口。"
+                metadata = {"unhandled_error": True}
+                content_items = [{"type": "error", "text": text_content}]
 
             # Determine content for status update and LLM result format
             status_content = text_content  # Default to text content
@@ -277,6 +287,8 @@ class ToolExecutor:
                 + "Z",
             }
 
+            if isinstance(metadata, dict) and metadata.get("unhandled_error"):
+                status_update["unhandled_error"] = True
             if isinstance(metadata, dict) and metadata.get("ui_message"):
                 status_update["ui_message"] = str(metadata["ui_message"])[:120]
                 # The model consumes the full result. Do not push clipboard, page

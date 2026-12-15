@@ -8,7 +8,7 @@ from threading import Lock
 import time
 from typing import TYPE_CHECKING
 
-from .policy import Window, _BROWSERS, _KEY, _RISK, _SECRET, _clean, _fold, require, validate
+from .policy import Refused, Window, _BROWSERS, _KEY, _RISK, _SECRET, _clean, _fold, require, validate
 from .windows_uia import automation
 
 if TYPE_CHECKING:
@@ -200,7 +200,7 @@ class _Recent:
 # Keep only process-keyed digests. A missing previous target is not authorization
 # to try the next browser. Requests are serialized by the desktop worker.
 _recent: _Recent | None = None
-_recent_launch: tuple[str, str, float] | None = None
+_recent_launch: tuple[str, str] | None = None
 _generation = 0
 _lock = Lock()
 
@@ -216,16 +216,15 @@ def invalidate_recent():
 
 
 def note_url_launch(url: str, label: str = ""):
-    """Remember recently opened website host so 'close the page I just opened' survives redirects."""
+    """Allow same-origin redirects only when observing a newly created tab."""
     global _recent_launch
-    from urllib.parse import urlsplit
-    host = (urlsplit(url).hostname or "").lower().removeprefix("www.")
-    keyword = host.split(".")[0] if host else ""
-    if keyword in ("chat", "search", "m", "zh"):
-        parts = host.split(".")
-        keyword = parts[1] if len(parts) > 1 else keyword
+    from .browser_launch import _url_key, _origin_key
+    try:
+        launch = (_url_key(url), _origin_key(url))
+    except (Refused, ValueError):
+        launch = None
     with _lock:
-        _recent_launch = (keyword or host, label or host, time.monotonic() + 300)
+        _recent_launch = launch
 
 
 def _owner():
@@ -237,7 +236,7 @@ def _owner():
 
 
 def _remember(generation, win=None, tab=None, *, page=None, owner=None, turn=0):
-    global _recent
+    global _recent, _recent_launch
     # A close request consumes the reference even if a save prompt keeps the
     # handle alive. Do not redirect a repeated request to the window behind it.
     key = _digest(_identity(win), win.title) if win else ""
@@ -252,6 +251,8 @@ def _remember(generation, win=None, tab=None, *, page=None, owner=None, turn=0):
     with _lock:
         if _generation == generation:
             _recent = _Recent(key, tab_key, page=page, owner=owner, turn=turn)
+            if win is None:
+                _recent_launch = None
 
 
 def _guarded(guard, generation, budget):
@@ -620,89 +621,91 @@ def list_tabs(device, browser: str = "", guard=lambda: True) -> str:
     return "\n".join(lines)
 
 
-def _fallback_close_tab(device, win, *, sole_tab: bool = False):
-    """Fallback when UIA close button is unavailable: WM_CLOSE for sole tab, else Ctrl+W."""
-    if sole_tab:
-        _post_close(win.hwnd)
-        return
-    device.focus_window(win.hwnd)
-    time.sleep(0.10)
-    device.combo((17, ord("W")))  # Ctrl+W
-
-
-def _close_tab_simple(device, target, guard):
-    """Close target tab gently: WM_CLOSE if last tab, UIA invoke if multi-tab, Ctrl+W fallback."""
+def _verified_tab(device, root, target, guard, *, selected=None):
+    """Only the same native tab in the same strip may receive the close."""
+    _check(guard)
     win = target.win
-    try:
+    recheck(device, win)
+    if target.page:
+        from .browser_launch import check_page
+        check_page(root, win, target.page)
+    nodes = _tab_nodes(root, win)
+    require(len(nodes) == target.count and 0 < target.position <= len(nodes), _CHANGED)
+    tab, node = nodes[target.position - 1]
+    expected = target.tab if selected is None else replace(target.tab, selected=selected)
+    require(tab == expected and tab.runtime and tab.strip, _CHANGED)
+    tab.check()
+    _check(guard)
+    return node
+
+
+def _fallback_close_tab(device, win, guard, *, target=None):
+    """Recheck focus and the selected tab inside the last pre-SendInput hook."""
+    _check(guard)
+    recheck(device, win)
+    require(device.focus_window(win.hwnd), _FOREGROUND)
+    time.sleep(0.10)
+    if target is None:
+        # A minimized browser may expose its tabs only after activation.
+        # If the second read fails, never send a blind Ctrl+W.
+        require(_foreground() == win.hwnd, _FOREGROUND)
+        current = device._window(win.hwnd)
+        require(_safe(current) and _identity(current) == _identity(win)
+                and current.title == win.title, _CHANGED)
         with automation(win, guard) as root:
             nodes = _tab_nodes(root, win)
-            if len(nodes) <= 1:
-                _post_close(win.hwnd)
-                return f"已关闭「{target.tab.title}」（该窗口最后一个标签页，窗口已一并关闭）。"
-            chosen = None
-            for t, n in nodes:
-                if t.runtime == target.tab.runtime:
-                    chosen = (t, n)
+            pos, tab = next((i, tab) for i, (tab, _) in enumerate(nodes, 1) if tab.selected)
+            target = _Target(win, tab, pos, count=len(nodes))
+
+    def verify_foreground():
+        _check(guard)
+        require(_foreground() == win.hwnd, _FOREGROUND)
+        with automation(win, guard) as root:
+            _verified_tab(device, root, target, guard, selected=True)
+        _check(guard)
+        require(_foreground() == win.hwnd, _FOREGROUND)
+
+    verify_foreground()
+    device.combo((17, ord("W")), before_send=verify_foreground)
+
+
+def _close_tab(device, target, guard):
+    """Never substitute a tab by position or retry an uncertain close."""
+    win, tab = target.win, target.tab
+    _check(guard)
+    with automation(win, guard) as root:
+        node = _verified_tab(device, root, target, guard)
+        if target.count == 1:
+            require(tab.selected and (not target.page or target.page.new_window), _LAST)
+            _verified_tab(device, root, target, guard)
+            _post_close(win.hwnd)
+            return f"已请求关闭「{tab.title}」（该窗口最后一个标签页）。"
+
+        try:
+            button = _close_button(node, win)
+        except Refused as exc:
+            if str(exc) != _NO_CLOSE:
+                raise
+        else:
+            # Reacquire the button from the revalidated tab, never from an
+            # old node that might have been detached from the browser.
+            current = _close_button(_verified_tab(device, root, target, guard), win)
+            require(current.runtime_id == button.runtime_id, _CHANGED)
+            _check(guard)
+            current.invoke()
+            return f"已请求关闭标签页「{tab.title}」。"
+
+        if not tab.selected:
+            _verified_tab(device, root, target, guard).select()
+            for _ in range(10):
+                _check(guard)
+                if node.selected:
                     break
-            if chosen is None and 0 < target.position <= len(nodes):
-                chosen = nodes[target.position - 1]
-            require(chosen is not None, _CHANGED)
-            tab, node = chosen
-            try:
-                button = _close_button(node, win)
-                button.invoke()
-                return f"已关闭标签页「{tab.title}」。"
-            except Exception:
-                # Fallback: select the tab, activate window, and press Ctrl+W.
-                if not tab.selected:
-                    try:
-                        node.select()
-                        time.sleep(0.06)
-                    except Exception:
-                        pass
-                _fallback_close_tab(device, win, sole_tab=False)
-                return f"已通过快捷键关闭标签页「{tab.title}」。"
-    except Exception:
-        _fallback_close_tab(device, win, sole_tab=(target.count <= 1))
-        return f"已请求关闭标签页「{target.tab.title}」。"
-
-
-def _find_recent_tab(device, rows, guard):
-    """Resolve 'close the page I just opened' using UIA _recent first, then recent URL host fallback."""
-    prior = _recent
-    if prior and prior.tab and time.monotonic() < prior.expires:
-        for win in rows:
-            try:
-                for t in _tabs(device, win, guard):
-                    if (t.tab.key == prior.tab or _digest(t.tab.runtime, t.tab.strip) == prior.tab):
-                        return t
-            except Exception:
-                continue
-    launch = _recent_launch
-    if launch and time.monotonic() < launch[2]:
-        keyword = launch[0]
-        if keyword:
-            all_tabs = []
-            for win in rows:
-                try:
-                    all_tabs.extend(_tabs(device, win, guard))
-                except Exception:
-                    continue
-            matched = _title_matches(all_tabs, keyword, lambda item: item.tab.title, closing=True)
-            if matched:
-                # Prefer selected tab if multiple tabs match the launched site.
-                selected = [m for m in matched if m.tab.selected]
-                return selected[0] if selected else matched[0]
-        # If launched very recently (<120s) and title changed after redirect, pick active tab of foremost browser.
-        if rows and time.monotonic() < launch[2] - 180:
-            try:
-                tabs = _tabs(device, rows[0], guard)
-                for t in tabs:
-                    if t.tab.selected:
-                        return t
-            except Exception:
-                pass
-    return None
+                time.sleep(0.015)
+            require(node.selected, _FOREGROUND)
+        _verified_tab(device, root, target, guard, selected=True)
+    _fallback_close_tab(device, win, guard, target=target)
+    return f"已通过快捷键请求关闭标签页「{tab.title}」。"
 
 
 def control(device, args, guard, expected=""):
@@ -718,6 +721,20 @@ def control(device, args, guard, expected=""):
     if action == "close_all_windows":
         from . import browser_batch
         return browser_batch.perform(device, args, guard, expected)
+
+    if action == "close_tab" and args.get("recent"):
+        from . import app_launch_ref
+        if app_launch_ref.matches(args):
+            return app_launch_ref.perform(device, args, guard, expected)
+        # Only a verified previous tab from this session is eligible. A URL
+        # launch or a title keyword alone cannot distinguish pre-existing tabs.
+        require(not any(args.get(k) for k in ("index", "title", "window_index", "window_title")), _UNSURE)
+        target = _resolve(device, args, guard)
+        if expected:
+            require(hmac.compare_digest(expected, target.token(args)), _CHANGED)
+        msg = _close_tab(device, target, guard)
+        _remember(generation)
+        return msg
 
     rows = [win for win in _rows(device, browser, guard) if win]
     if scope := args.get("scope"):
@@ -786,32 +803,17 @@ def control(device, args, guard, expected=""):
         invalidate_recent()
         return result
 
-    # Recent tab close (with app_launch_ref fallback + redirect-safe URL fallback)
-    if action == "close_tab" and args.get("recent"):
-        from . import app_launch_ref
-        if app_launch_ref.matches(args):
-            return app_launch_ref.perform(device, args, guard, expected)
-        target = _find_recent_tab(device, candidates, guard)
-        if target is None:
-            # Final fallback: close currently selected tab of foremost browser window if user explicitly asked
-            try:
-                tabs = _tabs(device, candidates[0], guard)
-                target = next((t for t in tabs if t.tab.selected), None)
-            except Exception:
-                target = None
-        require(target is not None, "没有找到刚才打开的网页，请告诉我标签页名字或序号。")
-        msg = _close_tab_simple(device, target, guard)
-        _remember(generation)
-        return msg
-
     # Collect matching tab across candidate windows
     title = args.get("title") or ""
     index = int(args.get("index") or 0)
+    require(not (index and title), _UNSURE)
     all_tabs = []
+    uia_read = 0
     for win in candidates:
         _check(guard)
         try:
             tabs = _tabs(device, win, guard)
+            uia_read += 1
         except Exception:
             continue
         if index and not title:
@@ -832,16 +834,35 @@ def control(device, args, guard, expected=""):
                 return f"找到多个匹配「{title}」的标签页：{listing}。请指定序号或更具体的标题。"
         require(matched, f"没有找到标题包含「{title}」的浏览器标签页。")
         target = matched[0]
-    else:
-        if not all_tabs and action == "close_tab":
-            # Fallback if UIA couldn't read tabs at all: press Ctrl+W on foremost browser window
-            _fallback_close_tab(device, candidates[0], sole_tab=False)
-            return f"已向浏览器「{candidates[0].title}」发送关闭标签页快捷键。"
+    elif index:
+        require(uia_read > 0, _UNAVAILABLE)
         require(all_tabs, _NO_TAB)
+        if len(all_tabs) > 1:
+            fg = _foreground()
+            fg_tabs = [t for t in all_tabs if t.win.hwnd == fg]
+            require(len(fg_tabs) == 1, _MULTI_TAB)
+            all_tabs = fg_tabs
+        target = all_tabs[0]
+    else:
+        if not all_tabs and action == "close_tab" and uia_read == 0:
+            # Fallback ONLY when UIA could not read tabs at all and no specific index/title was asked
+            fg = _foreground()
+            target_win = next((w for w in candidates if w.hwnd == fg), None)
+            require(target_win or len(candidates) == 1, _MULTI_WINDOW)
+            target_win = target_win or candidates[0]
+            _fallback_close_tab(device, target_win, guard)
+            _remember(generation)
+            return f"已向浏览器「{target_win.title}」发送关闭标签页快捷键。"
+        require(all_tabs, _NO_TAB)
+        if len(all_tabs) > 1:
+            fg = _foreground()
+            fg_tabs = [t for t in all_tabs if t.win.hwnd == fg]
+            if len(fg_tabs) == 1:
+                all_tabs = fg_tabs
         target = all_tabs[0]
 
     if action == "close_tab":
-        msg = _close_tab_simple(device, target, guard)
+        msg = _close_tab(device, target, guard)
         _remember(generation)
         return msg
 
@@ -851,8 +872,8 @@ def control(device, args, guard, expected=""):
     if not target.tab.selected:
         with automation(win, guard) as root:
             nodes = _tab_nodes(root, win)
-            for t, n in nodes:
-                if t.runtime == target.tab.runtime or t.position == target.position:
+            for pos, (t, n) in enumerate(nodes, 1):
+                if t.runtime == target.tab.runtime or pos == target.position:
                     n.select()
                     break
     _remember(generation, win, target.tab)

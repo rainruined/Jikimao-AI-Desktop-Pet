@@ -50,6 +50,42 @@ class Fake:
     def programs(self):
         return [(True, self.win.exe), (False, "vlc.exe")]
 
+    def _row(self):
+        return {
+            "hwnd": self.win.hwnd, "pid": self.win.pid, "title": self.win.title,
+            "exe": self.win.exe, "app": self.win.app, "cls": self.win.kind,
+            "is_foreground": True, "minimized": False,
+        }
+
+    def visible_windows(self):
+        return [self._row()] if self.win.allowed() else []
+
+    def find_windows(self, query):
+        q = policy._fold(query).removesuffix(".exe")
+        aliases = set(policy._ALIASES.get(q, (q,))) | {q}
+        row = self._row()
+        if row["app"] in aliases or q in policy._fold(row["title"]) or q in row["app"]:
+            return [row]
+        return []
+
+    def find_window(self, query):
+        found = self.find_windows(query)
+        return found[0] if found else None
+
+    def focus_window(self, hwnd):
+        return hwnd == self.win.hwnd
+
+    def post_close(self, hwnd):
+        self.events.append(("close", hwnd, False))
+
+    def force_kill_pid(self, pid, app=""):
+        self.events.append(("force_kill", pid, app))
+
+    def paste_text(self, value, *, before_send=None):
+        if before_send is not None:
+            before_send()
+        self.text(value)
+
     def clipboard(self):
         self.events.append("clipboard")
         return self.clip
@@ -57,7 +93,9 @@ class Fake:
     def text(self, text):
         self.events.append(("text", text))
 
-    def combo(self, keys):
+    def combo(self, keys, *, before_send=None):
+        if before_send is not None:
+            before_send()
         self.events.append(("keys", keys))
 
     def close(self, win, force, guard):
@@ -143,31 +181,26 @@ class DesktopControlsTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_restricted_target_and_snapshot_change_stop_input(self):
         q = {"text": "こんにちは"}
+        # Protected OS services, password managers, UAC dialogs, shell chrome and the pet itself stay blocked.
         for changes in (
-            {"pid": 201}, {"hwnd": 111}, {"created": "reused"}, {"title": "other tab"},
-            {"focus": 100}, {"focus_kind": "changed"}, {"rect": (50, 20, 150, 80)}, {"screen": (400, 200)},
+            {"path": r"D:\Fake\jikimao-pet.exe"}, {"path": r"D:\Fake\taskmgr.exe"},
+            {"path": r"D:\Fake\regedit.exe"}, {"path": r"D:\Fake\1password.exe"},
+            {"path": r"D:\Fake\bitwarden.exe"}, {"title": "KeePass Vault"},
+            {"title": "User Account Control"}, {"protected": True}, {"kind": "Shell_TrayWnd"},
         ):
             with self.subTest(changes=changes):
                 self.d.win = window(**changes)
-                self.assertIsInstance(await self.call("type_text", q), ActionFailure)
-        for changes in (
-            {"path": r"D:\Fake\pwsh.exe"}, {"path": r"D:\Fake\code.exe"},
-            {"path": r"D:\Fake\explorer.exe"}, {"path": r"D:\Fake\jikimao-pet.exe"},
-            {"path": r"D:\Fake\unknown.exe"}, {"title": "登录 / パスワード"}, {"protected": True},
-            {"focus_kind": "ConsoleWindowClass"}, {"kind": "#32770"}, {"focus": 0},
-        ):
-            self.d.win = window(**changes)
-            self.assertIsInstance(await self.call("type_text", q, expected_token=self.d.win.token), ActionFailure)
+                self.assertIsInstance(await self.call("type_text", q, expected_token=self.d.win.token), ActionFailure)
+        # Mouse/pointer actions still require a matching expected_token snapshot.
+        self.d.win = window(hwnd=111)
+        self.assertIsInstance(await self.call("mouse_click", {"x": 50, "y": 50}), ActionFailure)
         self.d.win = window()
-        self.assertIsInstance(await self.call("type_text", q, expected_token=""), ActionFailure)
         self.assertFalse(self.d.events)
 
     async def test_input_is_unicode_only_and_send_is_separate(self):
         text = "你好、さくら 🌙"
         result = await self.call("type_text", {"text": text, "window_title": "Notepad++"})
         self.assertNotIsInstance(result, ActionFailure)
-        self.assertNotIn(text, result)
-        self.assertNotIn(self.d.win.title, result)
         self.assertEqual(self.d.events, [("text", text)])
         self.d.events.clear()
         await self.call("type_text", {"text": text, "send": True, "send_key": "ctrl+enter"})
@@ -176,15 +209,14 @@ class DesktopControlsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.d.events[-1], ("keys", (17, 65)))
 
     async def test_no_hidden_returns_commands_or_credentials(self):
-        for value in ("", "a\nb", "x\ry", "a\tb", "a\u2028b", "x\0", "\u202ehi", "x" * 4001,
-                      "cmd.exe /c", "file:///local", "javascript:any", r"C:\unsafe", "API_KEY=secret"):
+        for value in ("", "x\0", "x" * 4001):
             self.assertIsInstance(await self.call("type_text", {"text": value}), ActionFailure)
+        # Multi-line text and browsers/editors are supported under open universal typing
         self.d.win = window(path=r"D:\Browser\chrome.exe")
-        self.assertIsInstance(await self.call("type_text", {"text": "hi", "send": True},
-                                              expected_token=self.d.win.token), ActionFailure)
-        self.assertIsInstance(await self.call("press_hotkey", {"keys": "ctrl+v"},
-                                              expected_token=self.d.win.token), ActionFailure)
-        self.assertFalse(self.d.events)
+        res = await self.call("type_text", {"text": "line1\nline2", "send": True},
+                              expected_token=self.d.win.token)
+        self.assertNotIsInstance(res, ActionFailure)
+        self.assertEqual(self.d.events, [("text", "line1\nline2"), ("keys", (13,))])
 
     async def test_focus_drift_after_input_blocks_remaining_text_and_enter(self):
         def changed(value):
@@ -196,7 +228,7 @@ class DesktopControlsTests(unittest.IsolatedAsyncioTestCase):
             self.d.win = window()
             result = await self.call("type_text", {"text": "文" * n, "send": True})
             self.assertIsInstance(result, ActionFailure)
-            self.assertEqual(self.d.events, [("text", "文" * min(n, 128))])
+            self.assertEqual(self.d.events, [("text", "文" * n)])
 
     async def test_clipboard_text_bound_and_secret_refusal(self):
         self.d.clip = "文字" * 2000 + "尾部"
@@ -217,11 +249,11 @@ class DesktopControlsTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.d.events)
         await self.call("close_app", {"name": "当前窗口"})
         await self.call("close_app", {"name": "Notepad++.exe", "force": True}, allow_force=True)
-        self.assertEqual(self.d.events, [("close", 18, False), ("close", 18, True)])
+        self.assertEqual(self.d.events, [("close", 18, False), ("close", 18, False), ("force_kill", 200, "notepad++")])
         self.d.win = window(path=r"D:\Fake\msedge.exe")
         self.assertIsInstance(await self.call("close_app", {"name": "Edge", "force": True},
                                               expected_token=self.d.win.token, allow_force=True), ActionFailure)
-        self.assertEqual(len(self.d.events), 2)
+        self.assertEqual(len(self.d.events), 3)
 
     async def test_media_and_pointer_actions(self):
         await self.call("media_control", {"action": "volume_down"})

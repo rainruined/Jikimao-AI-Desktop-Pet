@@ -1,10 +1,10 @@
-"""In-memory desktop, accessibility fields and keystrokes. Never open a real window."""
+"""In-memory universal keyboard execution, UIA checks and Win32 safety tests."""
 from contextlib import nullcontext
 from dataclasses import replace
 import unittest
 from unittest.mock import Mock, PropertyMock, patch
 
-from jikimao_server.desktop_controls import keyboard_target as keyboard, keyboard_uia as uia, policy, win32
+from jikimao_server.desktop_controls import keyboard_target as keyboard, keyboard_uia as uia, policy
 
 
 def window(app="weixin", title="微信", **changes):
@@ -19,300 +19,267 @@ class Device:
     def __init__(self):
         self.win = window()
         self.origin = 0
-        self.others = []
-        self.selected = ["小猫"]
-        self.control = 17
-        self.focused = True
-        self.draft = ""
         self.events = []
         self.allow = True
+
+    def _row(self):
+        return {
+            "hwnd": self.win.hwnd, "pid": self.win.pid, "title": self.win.title,
+            "exe": self.win.exe, "app": self.win.app, "cls": self.win.kind,
+            "is_foreground": not self.origin, "minimized": False,
+        }
+
+    def visible_windows(self):
+        return [self._row()] if self.win.allowed() else []
+
+    def find_window(self, query):
+        q = policy._fold(query).removesuffix(".exe")
+        aliases = set(policy._ALIASES.get(q, (q,))) | {q}
+        row = self._row()
+        if row["app"] in aliases or q in policy._fold(row["title"]) or q in row["app"]:
+            return row
+        return None
+
+    def focus_window(self, hwnd):
+        if hwnd != self.win.hwnd:
+            return False
+        if self.origin:
+            self.events.append(("activate", self.origin, hwnd))
+            self.origin = 0
+        return True
 
     def current(self):
         if self.origin:
             raise policy.Refused("桌宠在前台。")
         return self.win
 
-    def pet_foreground(self):
-        return self.origin
-
-    def keyboard_windows(self, args):
-        return [replace(self.win, focus=0, focus_kind=""), *self.others]
-
-    def activate_keyboard(self, origin, win, guard):
-        guard()
-        self.events.append(("activate", origin, win.hwnd))
-        self.origin = 0
-
-    def keyboard_probe(self, guard):
-        return nullcontext(self)
-
-    def document_edit(self, win):
-        return True
-
-    def inspect(self, win, recipient):
-        peer = keyboard.conversation(win, self.selected, recipient) if win.app in policy._CHAT else ""
-        return uia.Field((self.control, peer), self.focused)
-
-    def focus(self, field):
-        self.events.append("focus")
-        self.focused = True
-        self.win = replace(self.win, focus=21)
-
-    def value(self, field):
-        return self.draft
-
     def guard(self):
-        policy.require(self.allow, "本次操作已取消。")
+        return self.allow
 
-    def idle(self):
-        pass
-
-    def text(self, content):
+    def paste_text(self, content, *, before_send=None):
+        if before_send is not None:
+            before_send()
         self.events.append(("text", content))
-        self.draft += content
 
-    def combo(self, keys):
+    def combo(self, keys, *, before_send=None):
+        if before_send is not None:
+            before_send()
         self.events.append(("keys", keys))
 
 
 class KeyboardTargetTests(unittest.TestCase):
     def setUp(self):
         self.d = Device()
-        self.args = {"recipient": "小猫", "text": "你好 🌏", "send": True, "window_title": "微信"}
+        self.args = {"text": "你好 🌏", "send": True, "window_title": "微信"}
         sleep = patch.object(keyboard.time, "sleep")
         sleep.start()
         self.addCleanup(sleep.stop)
 
-    def select(self, name="type_text", args=None):
-        return keyboard.target_token(self.d, name, self.args if args is None else args)
-
-    def run_key(self, token=None, *, args=None, name="type_text"):
+    def run_key(self, *, args=None, name="type_text"):
         args = self.args if args is None else args
-        return keyboard.execute(self.d, name, args, token or self.select(name, args), self.d.guard)
+        return keyboard.execute(self.d, name, args, "", self.d.guard)
 
-    def test_pet_uses_unique_named_target_then_verifies_focus_body_and_send_key(self):
+    def test_focuses_named_window_types_and_sends_with_chosen_send_key(self):
+        self.d.win = window(title="小猫 - 微信")
         self.d.origin = 100
-        self.d.focused = False
         self.args["send_key"] = "ctrl+enter"
-        token = self.select()
-        self.assertEqual(len(token), 64)
-        self.assertFalse(self.d.events)
-        result = self.run_key(token)
-        self.assertIn("发送键", result)
-        self.assertNotIn("小猫", result + token)
-        self.assertNotIn("你好", result + token)
-        self.assertEqual(self.d.events, [
-            ("activate", 100, 12), "focus", ("text", "你好 🌏"), ("keys", (17, 13)),
-        ])
+        result = self.run_key()
+        self.assertIn("输入并发送", result)
+        self.assertEqual(self.d.events, [("activate", 100, 12), ("text", "你好 🌏"), ("keys", (17, 13))])
 
-    def test_chat_never_derives_enter_from_literal_text(self):
-        self.run_key(args={"text": "{ENTER} ^v + 😀", "recipient": "小猫"})
-        self.assertEqual(self.d.events, [("text", "{ENTER} ^v + 😀")])
+    def test_supports_multiline_editors_browsers_and_terminals_without_sending(self):
+        for app, title in (("code", "main.py - Visual Studio Code"), ("msedge", "ChatGPT - Edge"),
+                           ("windowsterminal", "Codex"), ("notepad", "无标题")):
+            self.d.win = window(app, title, focus=0)
+            self.d.events.clear()
+            res = self.run_key(args={"text": "line1\nline2", "window_title": title})
+            self.assertIn("未按回车", res)
+            self.assertEqual(self.d.events, [("text", "line1\nline2")])
 
-    def test_plain_typing_cannot_overwrite_a_selected_chat_draft(self):
-        self.d.draft = "还没写完"
-        with self.assertRaisesRegex(policy.Refused, "草稿"):
-            self.run_key(args={"text": "我到了"})
-        self.assertFalse(self.d.events)
-
-    def test_turn_token_cannot_change_body_or_upgrade_draft_to_send(self):
-        self.args["send"] = False
-        token = self.select()
-        for override in ({"send": True}, {"send_key": "ctrl+enter"}, {"text": "替换过的消息"}):
-            with self.assertRaises(policy.Refused):
-                self.run_key(token, args={**self.args, **override})
-        self.assertFalse(self.d.events)
-
-    def test_recheck_at_native_dispatch_rejects_changed_foreground(self):
-        native = object.__new__(win32.Windows)
-        native.user = Mock()
-        native.idle = Mock()
-        native.current = Mock(return_value=window(focus=77))
-        native.bind_keyboard(self.d.win, self.d.guard)
+    def test_cancelled_guard_never_types(self):
+        self.d.allow = False
         with self.assertRaises(policy.Refused):
-            native.combo((13,))
-        native.user.SendInput.assert_not_called()
-
-    def test_cancelled_selection_never_reads_a_window(self):
-        self.d.current = Mock(side_effect=AssertionError("cancelled"))
-        with self.assertRaises(policy.Refused):
-            keyboard.target_token(self.d, "type_text", self.args, lambda: False)
-        self.d.current.assert_not_called()
-
-    def test_pet_can_target_an_explicit_editor_but_never_guess_an_unnamed_one(self):
-        self.d.origin = 100
-        self.d.win = window("notepad", "无标题", focus_kind="RichEditD2DPT")
-        with self.assertRaises(policy.Refused):
-            self.run_key(args={"text": "手记"})
-        self.run_key(args={"window_title": "记事本", "text": "手记"})
-        self.assertEqual(self.d.events, [("activate", 100, 12), ("text", "手记")])
-
-    def test_pet_cannot_choose_between_two_windows_or_act_after_a_switch(self):
-        self.d.origin = 100
-        token = self.select()
-        self.d.others = [window(hwnd=22, focus=0, focus_kind="")]
-        with self.assertRaises(policy.Refused):
-            self.run_key(token)
-        self.d.others = []
-        self.d.origin = 101
-        with self.assertRaises(policy.Refused):
-            self.run_key(token)
-        self.d.origin = 0
-        with self.assertRaises(policy.Refused):
-            self.run_key(token)
-        self.assertFalse(self.d.events)
-
-    def test_chat_requires_real_program_and_safe_window(self):
-        for invalid in (window("notepad"), window("qq"), window("python"), window("chrome"),
-                        window(title="登录"), window(title="비밀번호"), window(protected=True)):
-            self.d.win = invalid
-            with self.assertRaises(policy.Refused):
-                self.run_key()
-        self.assertFalse(self.d.events)
-
-    def test_refuse_a_native_find_box_even_when_notepad_is_active(self):
-        self.d.win = window("notepad", "document", focus_kind="Edit")
-        self.d.document_edit = lambda win: False
-        with self.assertRaisesRegex(policy.Refused, "输入框"):
-            self.run_key(args={"text": "draft"})
-        self.assertFalse(self.d.events)
-
-    def test_chat_and_web_pages_cannot_send_via_hotkey_or_paste(self):
-        for app in ("weixin", "qq", "chrome", "firefox"):
-            self.d.win = window(app)
-            for key in ("enter", "return", "ctrl+enter", "ctrl+return", "ctrl+v"):
-                with self.assertRaises(policy.Refused):
-                    self.run_key(name="press_hotkey", args={"keys": key})
-        self.assertFalse(self.d.events)
-
-    def test_no_prefix_substring_folding_or_conflicting_recipient_evidence(self):
-        for selected in ([], ["小猫A"], ["大猫"], ["小猫", "大猫"], ["小猫\n上一条消息"]):
-            self.d.selected = selected
-            with self.assertRaisesRegex(policy.Refused, "收件人"):
-                self.run_key()
-        self.d.selected = ["小猫"]
-        self.d.win = window(title="大猫 - 微信")
-        with self.assertRaisesRegex(policy.Refused, "收件人"):
             self.run_key()
-        self.assertFalse(self.d.events)
-        self.assertEqual(keyboard.conversation(window(title="小猫 - 微信"), [], ""), "小猫")
-        with self.assertRaises(policy.Refused):
-            keyboard.conversation(window(), ["Ａ君"], "A君")
+        self.assertEqual(self.d.events, [])
 
-    def test_opaque_token_tracks_control_and_unnamed_current_conversation(self):
-        self.args = {"text": "你好", "chat": True, "send": True}
-        token = self.select()
-        self.d.selected = ["大猫"]
-        with self.assertRaises(policy.Refused):
-            self.run_key(token)
-        self.d.selected = ["小猫"]
-        self.d.control = 100
-        with self.assertRaises(policy.Refused):
-            self.run_key(token)
+    def test_protected_and_password_windows_stay_blocked(self):
+        for invalid in (window("taskmgr", "任务管理器"), window("1password", "1Password"),
+                        window("jikimao-pet", "极其猫"), window(title="KeePass Vault"),
+                        window(title="User Account Control"), window(protected=True)):
+            self.d.win = invalid
+            with self.subTest(app=invalid.app, title=invalid.title), self.assertRaises(policy.Refused):
+                self.run_key(args={"text": "hello"})
         self.assertFalse(self.d.events)
 
-    def test_no_key_after_conversation_focus_field_or_authorization_changes_mid_input(self):
-        for attr, new in (("selected", ["大猫"]), ("focused", False), ("control", 99), ("allow", False),
-                          ("win", window(pid=222)), ("win", window(focus=77))):
-            self.d = Device()
-            send = self.d.text
+    def test_focus_or_window_drift_mid_input_blocks_send(self):
+        self.d.win = window(title="小猫 - 微信")
 
-            def drift(text):
-                send(text)
-                setattr(self.d, attr, new)
+        def drift(content, *, before_send=None):
+            if before_send:
+                before_send()
+            self.d.events.append(("text", content))
+            self.d.win = window(title="小猫 - 微信", focus=77)
 
-            self.d.text = drift
-            with self.assertRaises(policy.Refused):
-                self.run_key(args={**self.args, "text": "字" * 200})
-            self.assertEqual(self.d.events, [("text", "字" * 128)])
-
-    def test_changed_during_final_read_never_sends(self):
-        def read(field):
-            if self.d.draft:
-                self.d.selected = ["大猫"]
-            return self.d.draft
-
-        self.d.value = read
+        self.d.paste_text = drift
         with self.assertRaises(policy.Refused):
             self.run_key()
         self.assertEqual(self.d.events, [("text", "你好 🌏")])
 
-    def test_preexisting_and_altered_drafts_do_not_send(self):
-        for existing in ("旧消息", " ", "你好 🌏", None):
-            self.d.draft = existing
-            with self.assertRaises(policy.Refused):
-                self.run_key()
-        self.assertFalse(self.d.events)
-        for altered in ("", "你好", "你好 🌏 ", "不同内容"):
-            self.d = Device()
-            self.d.value = lambda field: altered if self.d.events else ""
-            with self.assertRaisesRegex(policy.Refused, "完整内容"):
-                self.run_key()
-            self.assertEqual(self.d.events, [("text", "你好 🌏")])
+    def test_chat_title_switch_mid_input_blocks_send(self):
+        self.d.win = window("qq", "小明 - QQ")
 
-    def test_pending_unicode_delivery_is_checked_without_retyping(self):
-        reads = iter(["", "", "你好", "你好 🌏", "你好 🌏"])
-        self.d.value = lambda field: next(reads)
-        self.run_key()
-        self.assertEqual(self.d.events, [("text", "你好 🌏"), ("keys", (13,))])
+        def switch_chat(content, *, before_send=None):
+            if before_send:
+                before_send()
+            self.d.events.append(("text", content))
+            # Same hwnd, pid, created, focus — only chat title changed.
+            self.d.win = window("qq", "老板 - QQ")
 
-    def test_draft_change_during_field_recheck_aborts_input_or_send(self):
-        for before_send in (False, True):
-            with self.subTest(before_send=before_send):
-                self.d = Device()
-                inspect = self.d.inspect
-                pending_edit = False
+        self.d.paste_text = switch_chat
+        with self.assertRaises(policy.Refused):
+            self.run_key(args={"text": "下班一起吃饭", "send": True, "window_title": "QQ"})
+        self.assertEqual(self.d.events, [("text", "下班一起吃饭")])
 
-                def read(field):
-                    nonlocal pending_edit
-                    pending_edit = bool(self.d.events) == before_send
-                    return self.d.draft
+    def test_single_window_chat_uia_peer_switch_mid_input_blocks_send(self):
+        peer = {"name": "小猫", "rid": (12,)}
 
-                def edited(win, recipient):
-                    if pending_edit:
-                        self.d.draft = "编辑中的草稿"
-                    return inspect(win, recipient)
+        class FakeProbe:
+            def chat_snapshot(self, win, recipient=""):
+                if recipient and recipient != peer["name"]:
+                    raise policy.Refused(keyboard._RECIPIENT)
+                return (peer["name"], ((peer["rid"], peer["name"]),), ((50007, peer["rid"], peer["name"]),), (50004, (11,)))
 
-                self.d.value = read
-                self.d.inspect = edited
-                with self.assertRaisesRegex(policy.Refused, "完整内容" if before_send else "草稿"):
-                    self.run_key()
-                self.assertEqual(self.d.events, [("text", "你好 🌏")] if before_send else [])
+        self.d.win = window("weixin", "微信")
+        self.d.keyboard_probe = lambda guard: nullcontext(FakeProbe())
 
-    def test_sensitive_search_and_unknown_composer_labels_rejected(self):
+        # Wrong recipient refuses before pasting or sending.
+        with self.assertRaises(policy.Refused):
+            self.run_key(args={"text": "你好", "send": True, "window_title": "微信", "recipient": "小明"})
+        self.assertEqual(self.d.events, [])
+
+        # Switching active chat between paste and Enter aborts send even when title stays "微信".
+        def switch_peer(content, *, before_send=None):
+            if before_send:
+                before_send()
+            self.d.events.append(("text", content))
+            peer["name"], peer["rid"] = "老板", (99,)
+
+        self.d.paste_text = switch_peer
+        with self.assertRaises(policy.Refused):
+            self.run_key(args={"text": "秘密消息", "send": True, "window_title": "微信", "recipient": "小猫"})
+        self.assertEqual(self.d.events, [("text", "秘密消息")])
+
+    def test_chat_draft_suffix_and_editor_dirty_marker_do_not_false_abort(self):
+        # 1) Sidebar "[草稿]" label update on the same session row still allows sending.
+        self.assertEqual(uia._clean_session_label("小猫 [草稿] 你好"), "小猫")
+        self.assertEqual(uia._clean_session_label("小猫\n[Draft] hi"), "小猫")
+        # 2) Editor adding "*" dirty marker after paste still completes cleanly.
+        self.d.win = window("notepad", "无标题 - 记事本")
+
+        def mark_dirty(content, *, before_send=None):
+            if before_send:
+                before_send()
+            self.d.events.append(("text", content))
+            self.d.win = window("notepad", "*无标题 - 记事本")
+
+        self.d.paste_text = mark_dirty
+        res = self.run_key(args={"text": "hello", "send": True, "window_title": "记事本"})
+        self.assertIn("输入并发送", res)
+        self.assertEqual(self.d.events, [("text", "hello"), ("keys", (13,))])
+
+    def test_unidentified_chat_contact_refuses_send_but_allows_draft_prefill(self):
+        class FocusedOnlyProbe:
+            def chat_snapshot(self, win, recipient=""):
+                # Focused composer alone without a selected contact/session cannot prove the recipient.
+                return ("", (), (), (50004, (11,)))
+
+            def check_not_password(self, win):
+                pass
+
+        self.d.win = window("weixin", "微信")
+        self.d.keyboard_probe = lambda guard: nullcontext(FocusedOnlyProbe())
+        with self.assertRaises(policy.Refused):
+            self.run_key(args={"text": "我到了", "send": True, "window_title": "微信"})
+        self.assertEqual(self.d.events, [])
+
+        # Draft-only prefill (send=False) still works for manual review.
+        res = self.run_key(args={"text": "我到了", "send": False, "window_title": "微信"})
+        self.assertIn("未按回车", res)
+        self.assertEqual(self.d.events, [("text", "我到了")])
+
+    def test_uia_password_field_blocks_even_draft_only_typing_in_chat_and_browser(self):
+        class PasswordProbe:
+            def chat_snapshot(self, win, recipient=""):
+                raise policy.Refused(keyboard._PASSWORD_MSG)
+
+            def check_not_password(self, win):
+                raise policy.Refused(keyboard._PASSWORD_MSG)
+
+        self.d.keyboard_probe = lambda guard: nullcontext(PasswordProbe())
+        for app, title in (("weixin", "小猫 - 微信"), ("msedge", "登录 - Microsoft Edge")):
+            self.d.win = window(app, title)
+            self.d.events.clear()
+            with self.subTest(app=app), self.assertRaisesRegex(policy.Refused, "密码输入框"):
+                self.run_key(args={"text": "hello", "send": False, "window_title": title})
+            self.assertEqual(self.d.events, [])
+
+    def test_hotkeys_allow_safe_shortcuts_and_reject_system_hotkeys(self):
+        res = self.run_key(name="press_hotkey", args={"keys": "ctrl+shift+t"})
+        self.assertIn("ctrl+shift+t", res)
+        self.assertEqual(self.d.events, [("keys", (17, 16, ord("T")))])
+        for bad in ("alt+f4", "win+r", "ctrl+shift+esc"):
+            with self.subTest(bad=bad), self.assertRaises(policy.Refused):
+                self.run_key(name="press_hotkey", args={"keys": bad})
+
+    def test_navigation_and_unread_counts_cannot_authorize_enter(self):
+        nav = ("", (), ((50019, (77,), "消息"),), (50004, (11,)))
+        self.d.keyboard_probe = lambda guard: nullcontext(Mock(chat_snapshot=Mock(return_value=nav)))
+        for title in ("QQ", "QQ (2)", "[3] QQ", "消息 - QQ", "联系人", "QQ主面板"):
+            self.d.win = window("qq", title)
+            with self.subTest(title=title), self.assertRaises(policy.Refused):
+                self.run_key(args={"text": "你好", "send": True})
+            for keys in ("enter", "return", "ctrl+enter", "Ctrl + Return", "shift+enter", "shift+return"):
+                with self.subTest(title=title, keys=keys), self.assertRaises(policy.Refused):
+                    self.run_key(name="press_hotkey", args={"keys": keys})
+        self.assertEqual(self.d.events, [])
+
+    def test_enter_still_works_in_editors_and_verified_chats(self):
+        for app, title in (("notepad", "文档"), ("qq", "小明 - QQ")):
+            self.d.win = window(app, title)
+            self.run_key(name="press_hotkey", args={"keys": "ctrl+enter"})
+        self.assertEqual(self.d.events, [("keys", (17, 13)), ("keys", (17, 13))])
+
+    def test_conversation_matching_and_uia_suitable_helpers(self):
+        self.assertEqual(keyboard.conversation(window(title="小猫 - 微信"), [], ""), "小猫")
+        with self.assertRaises(policy.Refused):
+            keyboard.conversation(window(), ["Ａ君"], "A君")
         self.assertTrue(uia._suitable("mmui::ChatInputField", "", True))
         self.assertTrue(uia._suitable("", "Write a message…", True))
         for label in ("Search", "密码", "验证码", "口令", "Address", "メッセージ検索", "비밀번호", "API key"):
             self.assertFalse(uia._suitable("ChatInput", label, True))
-            self.assertFalse(uia._suitable("Text", label, False))
-        self.assertFalse(uia._suitable("richtextbox", "", True))
 
-    def test_disallow_malformed_controls_content_and_recipient(self):
-        for bad in ({"chat": 1}, {"recipient": "\n"}, {"recipient": "@everyone"}, {"recipient": "x" * 65},
-                    {"text": "a\rb"}, {"text": "\u202ehi"}, {"text": "123456"}, {"send_key": "win+r"}):
-            with self.assertRaises(policy.Refused):
+    def test_disallow_malformed_controls_and_inputs(self):
+        for bad in ({"chat": 1}, {"recipient": "\n"}, {"recipient": "x" * 65},
+                    {"text": ""}, {"text": "a\x00b"}, {"send_key": "win+r"}):
+            with self.subTest(bad=bad), self.assertRaises(policy.Refused):
                 self.run_key(args={**self.args, **bad})
         self.assertFalse(self.d.events)
 
 
 class LocalChainTests(unittest.IsolatedAsyncioTestCase):
-    async def test_owner_literal_and_send_policy_reach_only_the_mock_window(self):
+    async def test_desktop_invoke_runs_universal_typing_with_permission(self):
         from jikimao_server import companion_desktop as desktop, tool_policy
-        from jikimao_server.desktop_controls.commands import keyboard_command
 
-        request = "在微信里给小猫发消息说我到了"
-        cmd = keyboard_command(request)
         device = Device()
+        device.win = window(title="小猫 - 微信")
         device.origin = 100
-        with patch.object(desktop, "_device", side_effect=lambda: nullcontext(device)):
-            with self.assertRaises(ValueError):
-                tool_policy.authorize(cmd.name, {**cmd.args, "text": "其他内容"}, request, "", desktop)
-            tool_policy.authorize(cmd.name, cmd.args, request, "", desktop)
-            token = desktop.target_token(cmd.name, cmd.args)
-            self.assertFalse(device.events)
-            result = await desktop.invoke(cmd.name, cmd.args, base_url="", api_key="", model="",
-                                          expected_token=token, still_allowed=lambda: True)
-        self.assertIn("已输入文字并按下", result)
+        args = {"text": "我到了", "window_title": "微信", "send": True}
+        with patch.object(desktop, "_device", side_effect=lambda: nullcontext(device)), \
+                patch.object(tool_policy, "permissions", return_value=tool_policy.Permissions(keyboard=True)):
+            tool_policy.authorize("type_text", args, "发消息说我到了", "", desktop)
+            result = await desktop.invoke("type_text", args, base_url="", api_key="", model="",
+                                          still_allowed=lambda: True)
+        self.assertIn("输入并发送", result)
         self.assertEqual(device.events, [("activate", 100, 12), ("text", "我到了"), ("keys", (13,))])
 
 
@@ -383,3 +350,34 @@ class AccessibilityTests(unittest.TestCase):
         with self.assertRaises(policy.Refused):
             self.box.value(first)
         self.assertEqual(self.box.value(current), "测试")
+
+    def test_only_a_chat_row_can_identify_a_peer_in_a_generic_window(self):
+        self.api.GetFocusedElement.return_value = None
+        for kind, label, cls in ((50019, "消息", "NavigationTab"), (50023, "小猫", "Folder"),
+                                 (50007, "小猫", "Item"), (50007, "消息", "SessionListItem")):
+            self.peer.CurrentControlType = kind
+            self.peer.CurrentName = label
+            self.peer.CurrentClassName = cls
+            with self.subTest(kind=kind, cls=cls), self.assertRaises(policy.Refused):
+                keyboard._chat_key(window(), self.box.chat_snapshot(window()), "")
+        self.peer.CurrentName = "小猫"
+        self.assertTrue(keyboard._chat_key(window(), self.box.chat_snapshot(window()), ""))
+
+    def test_chat_snapshot_tracks_selected_peer_and_focused_control(self):
+        focused = Mock(CurrentProcessId=345, CurrentIsPassword=False, CurrentControlType=50004)
+        focused.GetRuntimeId.return_value = (11,)
+        self.api.GetFocusedElement.return_value = focused
+        snap1 = self.box.chat_snapshot(window(), "小猫")
+        # Draft suffix on the same contact keeps the snapshot stable.
+        self.peer.CurrentName = "小猫 [草稿] 你好"
+        self.assertEqual(self.box.chat_snapshot(window(), "小猫"), snap1)
+        # Switching to another contact changes the snapshot and rejects the old recipient.
+        self.peer.CurrentName = "老板"
+        self.peer.GetRuntimeId.return_value = (99,)
+        self.assertNotEqual(self.box.chat_snapshot(window()), snap1)
+        with self.assertRaises(policy.Refused):
+            self.box.chat_snapshot(window(), "小猫")
+        # Password focus is rejected immediately.
+        focused.CurrentIsPassword = True
+        with self.assertRaises(policy.Refused):
+            self.box.chat_snapshot(window())

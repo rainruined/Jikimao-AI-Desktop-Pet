@@ -89,94 +89,57 @@ class LaunchTurn(IsolatedAsyncioTestCase):
         with tools.owner_turn(self.ctx, text, True, **kwargs):
             return await tools.direct_local_action(self.client)
 
-    async def test_original_audio_goes_first_no_name_or_grammar_required(self):
+    async def test_unified_llm_first_offers_open_tools_without_sidecar_launch(self):
         for text in ("救急 を 開けて くれ ま すか？", "帮我把那个企鹅聊天软件叫出来", "启动QQ"):
             with self.subTest(text=text), tools.owner_turn(self.ctx, text, True, audio=True, wav="audio"):
-                self.assertFalse(tools._current.get().names)
-                self.assertTrue(tools._current.get().model_launch)
-                with patch.object(tools, "local_command", side_effect=AssertionError("classic parser")):
-                    self.assertIn("启动", (await tools.direct_local_action(self.client))[1])
-                    self.assertIsNone(await tools.direct_local_action(self.client))
-                self.assertEqual(self.plan.await_args.args[0], [{"role": "user", "content": [
-                    {"type": "input_audio", "input_audio": {"data": "audio", "format": "wav"}}]}])
+                self.assertFalse(tools._current.get().model_launch)
+                self.assertIn("open_app", tools._current.get().names)
+                self.assertIn("open_url", tools._current.get().names)
+                self.assertIsNone(await tools.direct_local_action(self.client))
+                res = await tools.invoke(self.client, "open_app", {"name": "QQ"})
+                self.assertEqual(res["content_items"][0]["type"], "text")
                 self.apps.assert_called_once_with(False, "fixture.exe", "应用「QQ」")
                 self.apps.reset_mock()
-        self.assertEqual(self.plan.await_count, 3)
-        self.open.assert_not_called()
-
-    async def test_typed_free_form_request_and_unavailable_service(self):
-        text = "能帮我把那个企鹅聊天软件调出来吗？"
-        await self.call(text)
-        self.assertEqual(self.plan.await_args.args[0], [{"role": "user", "content": text}])
-        self.plan.side_effect = asyncio.TimeoutError()
-        await self.call("打开Steam")
-        self.assertEqual(self.apps.call_count, 2)
-        self.assertEqual(self.resolve.call_args.args[0], "steam")
-
-    async def test_no_local_retry_after_rejection_or_invalid_plan(self):
-        for raw in ("{}", "not json", '{"kind":"clarify"}', '{"kind":"app","name":"Steam"}',
-                    '{"kind":"site","name":"GPT"}', '{"kind":"app","name":"QQ","path":"test"}'):
-            self.plan.return_value = raw
-            await self.call("open QQ", audio=True, wav="fixture")
-        self.assertEqual(self.plan.await_count, 6)
-        self.resolve.assert_not_called()
-        self.open.assert_not_called()
-        self.apps.assert_not_called()
-
-    async def test_unavailable_service_does_not_turn_an_app_miss_into_a_disk_walk(self):
-        self.plan.side_effect = asyncio.TimeoutError()
-        self.resolve.return_value = None
-        with patch.object(app_catalog, "game_launch", return_value=None):
-            reply = await self.call("打开示例程序甲")
-        self.assertIn("没有找到", reply[1])
-        self.open.assert_not_called()
-        self.apps.assert_not_called()
-
-    async def test_no_action_for_status_history_or_attachment(self):
-        await self.call("还是没打开呀。")
-        await self.call("帮我打开聊天记录")
-        await self.call("打开QQ", attached=True)
         self.plan.assert_not_awaited()
-        self.apps.assert_not_called()
         self.open.assert_not_called()
 
-    async def test_only_the_owner_can_resume_the_same_validated_target(self):
-        self.plan.return_value = '{"kind":"folder","name":"海风美美馆","drive":"F"}'
-        target = Path(r"F:\海风美美馆")
-        self.open.side_effect = [locations.SearchIncomplete("还没搜完"), locations.FolderRequest(target)]
-        await self.call("你打开F盘的海风美美馆有这么难吗？", audio=True, wav="fixture")
-        self.assertEqual(self.open.call_args.args[0].location, str(PureWindowsPath(target)))
-        self.assertIn("打开啦", (await self.call("继续找"))[1])
-        self.assertEqual(self.open.call_args_list[0].args[0], self.open.call_args_list[1].args[0])
-        self.assertIn("核对到", (await self.call("还是没打开呀。"))[1])
-        self.assertEqual(self.open.call_count, 2)
+    async def test_open_local_path_verifies_explorer_and_handles_not_visible(self):
+        target = Path(r"F:\春游图册")
+        self.open.return_value = locations.FolderRequest(target)
+        self.observe.return_value = True
+        with tools.owner_turn(self.ctx, "打开春游图册文件夹", True):
+            res = await tools.invoke(self.client, "open_local_path", {"query": "春游图册", "drive": "F", "folder": True})
+            self.assertEqual(res["content_items"][0]["type"], "text")
+            self.assertEqual(self.open.call_args.args[0].location, str(PureWindowsPath(target)))
         self.observe.assert_called_once()
         self.assertEqual(self.observe.call_args.args[0], target)
-        self.plan.assert_awaited_once()
+        self.assertTrue(callable(self.observe.call_args.args[1]))
 
-    async def test_explorer_error_or_no_visible_window_never_reopens(self):
-        self.plan.return_value = '{"kind":"folder","name":"春游图册"}'
-        self.open.return_value = locations.FolderRequest(Path(r"F:\春游图册"))
-        self.observe.side_effect = [False, OSError()]
-        for _ in range(2):
-            reply = await self.call("打开春游图册文件夹")
-            self.assertIn("还没看到", reply[1])
-            self.assertNotIn("春游图册", str(reply))
-            await self.call("为什么还没打开呢？")
-        self.assertEqual(self.open.call_count, 2)
-        self.assertEqual(self.plan.await_count, 2)
+        self.observe.return_value = False
+        with tools.owner_turn(self.ctx, "打开春游图册文件夹", True):
+            res = await tools.invoke(self.client, "open_local_path", {"query": "春游图册", "drive": "F", "folder": True})
+            self.assertEqual(res["content_items"][0]["type"], "text")
 
-    async def test_homepage_and_client_stay_separate(self):
-        self.plan.return_value = '{"kind":"site","name":"ChatGPT"}'
-        await self.call("GPTを開いて")
+    async def test_homepage_and_explicit_client_stay_separate(self):
+        with tools.owner_turn(self.ctx, "GPTを開いて", True):
+            res = await tools.invoke(self.client, "open_url", {"url": "ChatGPT"})
+            self.assertEqual(res["content_items"][0]["type"], "text")
         self.apps.assert_called_once()
         self.assertEqual(self.apps.call_args.args[0:2], (True, "https://chatgpt.com/"))
-        await self.call("启动GPT客户端")
+
+        self.resolve.return_value = None
+        with patch.object(app_catalog, "game_launch", return_value=None):
+            with tools.owner_turn(self.ctx, "启动GPT客户端", True):
+                res = await tools.invoke(self.client, "open_app", {"name": "ChatGPT"})
+                self.assertEqual(res["content_items"][0]["type"], "error")
         self.apps.assert_called_once()
-        self.plan.return_value = '{"kind":"app","name":"ChatGPT"}'
-        await self.call("启动GPT客户端")
-        self.assertEqual(self.apps.call_count, 2)
-        self.assertFalse(self.apps.call_args.args[0])
+
+    async def test_non_owner_cannot_invoke_launch_tools(self):
+        with tools.owner_turn(self.ctx, "打开QQ", False):
+            res = await tools.invoke(self.client, "open_app", {"name": "QQ"})
+            self.assertEqual(res["content_items"][0]["type"], "error")
+        self.apps.assert_not_called()
+        self.open.assert_not_called()
 
     def test_private_aliases_recover_sound_and_variant_only_when_unambiguous(self):
         folders = {"folders": {"海风美美馆": ["海丰美美馆"], "海风美美馆bt": []}}

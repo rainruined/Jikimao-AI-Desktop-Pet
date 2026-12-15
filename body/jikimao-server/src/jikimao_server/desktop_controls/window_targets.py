@@ -2,12 +2,27 @@
 import time
 
 from .policy import (
-    _ALIASES, _BLOCKED_APPS, _CURRENT, _NO_KILL_APPS, _fold, require,
+    Refused, _ALIASES, _BLOCKED_APPS, _CURRENT, _FORCE_APPS, _GROUPS, _NO_KILL_APPS, _fold, require,
 )
 
 _MISSING = "没有找到指定应用的可操作窗口。"
 _MULTI = "这个应用有多个窗口，请指定第几个，或先选中要关的窗口。"
 _CHANGED = "目标应用的窗口已变化，这次没有关闭。"
+
+_EXTRA_APP_GROUPS = (
+    ("vscode", "visual studio code", "code"),
+    ("浏览器", "browser", "chrome", "msedge", "firefox", "brave", "vivaldi", "opera"),
+    ("资源管理器", "文件资源管理器", "文件夹", "explorer"),
+    ("终端", "terminal", "windowsterminal", "wt", "powershell", "pwsh", "cmd"),
+    ("discord",), ("slack",), ("line",), ("whatsapp",), ("typora",), ("obsidian",),
+    ("cursor",), ("sumatrapdf",), ("notepad++",), ("vlc",), ("mpv",), ("excel",),
+    ("腾讯会议", "wemeet", "wemeetapp"), ("剪映", "capcut", "jianyingpro"),
+)
+_KNOWN_APP_EXES: dict[str, frozenset[str]] = {}
+for _group in (*_GROUPS, *_EXTRA_APP_GROUPS):
+    _folded = frozenset(_fold(name).removesuffix(".exe") for name in _group)
+    for _key in _folded:
+        _KNOWN_APP_EXES[_key] = _KNOWN_APP_EXES.get(_key, frozenset()) | _folded
 
 
 def named_close(args):
@@ -65,7 +80,7 @@ def resolve(device, args, guard):
     index = args.get("index", 0)
     require(guard() is not False, _CHANGED)
     scope = args.get("scope")
-    matches = _match_windows(device, args)
+    matches, _ = _match_windows(device, args)
     require(matches, _MISSING)
     if index:
         require(1 <= index <= len(matches), _MISSING)
@@ -79,37 +94,61 @@ def _match_windows(device, args):
     raw_name = (args.get("name") or "").strip()
     low = _fold(raw_name).removesuffix(".exe")
     scope = args.get("scope") or ""
+    exact_app = False
     if low in _CURRENT:
         wins = [w for w in device.visible_windows() if w["is_foreground"]]
+        exact_app = True
+    elif low.startswith("title="):
+        title_q = low[6:].strip()
+        wins = [w for w in device.visible_windows() if title_q and title_q in _fold(w["title"])]
+    elif low in _KNOWN_APP_EXES:
+        allowed_exes = _KNOWN_APP_EXES[low]
+        wins = [w for w in device.find_windows(raw_name)
+                if _fold(w["app"]).removesuffix(".exe") in allowed_exes]
+        exact_app = True
     else:
         wins = device.find_windows(raw_name)
+        exe_hits = [w for w in wins if _fold(w["app"]).removesuffix(".exe") == low]
+        if exe_hits:
+            wins = exe_hits
+            exact_app = True
     if scope == "minimized":
         wins = [w for w in wins if w["minimized"]]
     elif scope == "background":
         wins = [w for w in wins if not w["is_foreground"]]
-    return [w for w in wins if w["app"] not in _BLOCKED_APPS]
+    wins = [w for w in wins if w["app"] not in _BLOCKED_APPS]
+    return wins, exact_app
 
 
 def close(device, args, guard):
     """Close matching normal window(s) via WM_CLOSE (or TerminateProcess if force=True)."""
     require(guard() is not False, "本次操作已取消。")
-    matches = _match_windows(device, args)
+    matches, exact_app = _match_windows(device, args)
     require(matches, f"现在没有找到正在运行的「{args.get('name', '')}」窗口。")
     index = int(args.get("index") or 0)
     if index:
         require(1 <= index <= len(matches), f"只找到 {len(matches)} 个匹配窗口，没有第 {index} 个。")
         targets = [matches[index - 1]]
     else:
+        distinct_apps = {w["app"] for w in matches}
+        if len(distinct_apps) > 1 or (not exact_app and len(matches) > 1):
+            listing = "、".join(f"{i}.{w['title'] or w['exe']}" for i, w in enumerate(matches[:5], 1))
+            raise Refused(f"匹配到多个窗口（{listing}），请指定第几个或更具体的窗口名。")
         targets = matches
 
     force = bool(args.get("force"))
+    if force:
+        require(len(targets) == 1 and targets[0].get("is_foreground"),
+                "强制关闭仅支持当前前台的唯一窗口，请先切换到目标窗口或使用普通关闭。")
+        require(targets[0]["app"] in _FORCE_APPS and targets[0]["app"] not in _NO_KILL_APPS,
+                "该应用不支持强制关闭，请使用普通关闭。")
     closed = []
     pids = []
     for w in targets:
         require(guard() is not False, "本次操作已取消。")
         device.post_close(w["hwnd"])
         closed.append(w["title"] or w["exe"])
-        if force and w["pid"] and w["app"] not in _NO_KILL_APPS:
+        if force and w["pid"]:
             pids.append((w["pid"], w["app"]))
 
     if force and pids:

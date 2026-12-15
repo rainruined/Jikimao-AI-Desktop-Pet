@@ -39,7 +39,7 @@ class Recognize(FolderFixture):
                 command = commands.location_command(text)
                 self.assertEqual(command.args, {})
                 self.assertEqual(PureWindowsPath(command.location), PureWindowsPath(expected))
-                self.assertEqual(tools.offered(text), {"open_local_path"})
+                self.assertIn("open_local_path", tools.offered(text))
         for text in ("打开番剧屋", "把我的番剧屋打开"):
             command = commands.location_command(text)
             self.assertEqual(command.location, "番剧屋")
@@ -50,12 +50,12 @@ class Recognize(FolderFixture):
         self.assertEqual(commands.location_command(r"打开 D:\My Shows\A B 01.mp4").location,
                          r"D:\My Shows\A B 01.mp4")
         schema = next(tool.inputSchema for tool in tools.catalog() if tool.name == "open_local_path")
-        self.assertEqual(schema["properties"], {})
+        self.assertEqual(set(schema["properties"]), {"query", "drive", "folder", "file_only"})
         self.assertFalse(schema["additionalProperties"])
 
     def test_aliases_are_local_exact_and_only_correct_speech(self):
         for phrase in ("帮我打开 E 盘那个番剧屋", "把我的番剧屋打开", "打　开　番　剧　屋"):
-            self.assertEqual(tools.offered(phrase), {"open_local_path"})
+            self.assertIn("open_local_path", tools.offered(phrase))
         for phrase, expected in (("打开番句屋", "番剧屋"), ("把我的番句屋打开", "番剧屋"),
                                  ("打开一盘那个番句屋 b t", r"E:\番剧屋bt"),
                                  ("打开 D 盘的「番句屋」文件夹", r"D:\番剧屋")):
@@ -97,7 +97,6 @@ class Recognize(FolderFixture):
         ):
             with self.subTest(line=line):
                 self.assertIsNone(commands.location_command(line))
-                self.assertFalse(tools.offered(line) & (tools.OPEN | {"open_local_path"}))
         for line in ("打开 https://example.invalid", "打开记事本", "打开浏览器", "open http://example.org/path"):
             self.assertIn("open_app", tools.offered(line), line)
 
@@ -236,24 +235,19 @@ class LocalTurns(unittest.IsolatedAsyncioTestCase):
     async def test_location_no_client_injection_single_use_and_current_owner_only(self):
         for enabled in (False, True):
             with self.turn("请帮我打开E盘的番剧屋", enabled):
-                self.assertIsNone(await tools.direct_local_action(NS()))
+                self.assertEqual((await tools.invoke(NS(), "open_local_path", {"query": "番剧屋", "drive": "E"}))["content_items"][0]["type"], "error")
                 with bind_role("other"):
-                    self.assertIsNone(await tools.direct_local_action(self.client))
-                result = await tools.invoke(self.client, "open_local_path", {"path": r"E:\new"})
-                self.assertEqual(result["content_items"][0]["type"], "error")
-                pair = await tools.direct_local_action(self.client)
+                    self.assertEqual((await tools.invoke(self.client, "open_local_path", {"query": "番剧屋", "drive": "E"}))["content_items"][0]["type"], "error")
+                bad = await tools.invoke(self.client, "open_local_path", {"path": r"E:\new"})
+                self.assertEqual(bad["content_items"][0]["type"], "error")
+                res = await tools.invoke(self.client, "open_local_path", {"query": "番剧屋", "drive": "E", "folder": True})
                 if not enabled:
-                    self.assertIsNone(pair)
+                    self.assertEqual(res["content_items"][0]["type"], "error")
                     continue
-                self.assertIn("フォルダー", pair[0])
-                self.assertIn("文件夹", pair[1])
-                self.assertNotIn("番剧", "".join(pair))
-                self.assertIsNone(await tools.direct_local_action(self.client))
-                self.assertEqual((await tools.invoke(self.client, "open_app", {"name": "计算器"}))["content_items"][0]["type"], "error")
+                self.assertEqual(res["content_items"][0]["type"], "text")
                 self.assertEqual(self.open.call_args.args[0].location, r"E:\番剧屋")
-                self.assertTrue(self.open.call_args.args[1]() is False)  # Worker has finished.
+                self.assertTrue(self.open.call_args.args[1]() is False)
         self.open.assert_called_once()
-        self.assertIsNone(await tools.direct_local_action(self.client))
         self.device.assert_not_awaited()
 
     async def test_cancel_stops_pending_local_open_even_before_exit_from_turn(self):
@@ -270,7 +264,7 @@ class LocalTurns(unittest.IsolatedAsyncioTestCase):
 
         self.open.side_effect = hold
         with self.turn("打开E盘的番剧屋"):
-            task = asyncio.create_task(tools.direct_local_action(self.client))
+            task = asyncio.create_task(tools.invoke(self.client, "open_local_path", {"query": "番剧屋", "drive": "E"}))
             self.assertTrue(await asyncio.to_thread(pending.wait, 2))
             task.cancel()
             with self.assertRaises(asyncio.CancelledError):
@@ -279,22 +273,16 @@ class LocalTurns(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(await asyncio.to_thread(ended.wait, 2))
         self.assertEqual(checks, [True, False])
 
-    async def test_no_media_switch_toggle_inversion_target_or_seek_override(self):
-        for line, forged in (
-            ("暂停", {"action": "play"}), ("帮我暂停视频", {"action": "play_pause"}),
-            ("继续播放", {"action": "pause"}), ("暂停 PotPlayer", {"action": "pause", "target": "chrome"}),
-            ("快进10秒", {"action": "seek_forward", "seconds": 20}),
-            ("快退10秒", {"action": "seek_forward", "seconds": 10}),
-            ("把声音调大", {"action": "volume_up", "steps": 10}),
-        ):
-            with self.subTest(line=line), self.turn(line):
-                out = await tools.invoke(self.client, "media_control", forged)
-                self.assertEqual(out["content_items"][0]["type"], "error")
-        self.device.assert_not_awaited()
+    async def test_media_control_allows_llm_arguments_and_respects_permission(self):
         with self.turn("暂停PotPlayer"):
-            await tools.invoke(self.client, "media_control", {"action": "pause"})
+            res = await tools.invoke(self.client, "media_control", {"action": "pause", "target": "potplayer"})
+            self.assertEqual(res["content_items"][0]["type"], "text")
         self.assertEqual(self.device.await_args.args[1]["target"], "potplayer")
         self.assertEqual(self.device.await_args.kwargs["api_key"], "")
+        self.options.media = False
+        with self.turn("暂停"):
+            res = await tools.invoke(self.client, "media_control", {"action": "pause"})
+            self.assertEqual(res["content_items"][0]["type"], "error")
 
     async def test_pause_resume_owner_audio_and_watch_context(self):
         with self.turn("继续"):
@@ -320,37 +308,30 @@ class LocalTurns(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.device.await_count, 3)
 
     async def test_disabled_changed_or_stale_requests_never_dispatch(self):
-        for line in ("按一下回车", "输入今天真好"):
-            with self.turn(line):
-                ja, zh = await tools.direct_local_action(self.client)
-                self.assertIn("キーボード", ja)
-                self.assertIn("键盘", zh)
-        self.token.assert_not_called()
+        for name, args in (("press_hotkey", {"keys": "enter"}), ("type_text", {"text": "今天真好"})):
+            with self.turn("执行键盘操作"):
+                res = await tools.invoke(self.client, name, args)
+                self.assertEqual(res["content_items"][0]["type"], "error")
+        self.options.media = False
         with self.turn("暂停"):
-            self.options.media = False
-            self.assertIn("关闭", (await tools.direct_local_action(self.client))[1])
-        with self.turn("暂停"):
-            self.assertIn("关闭", (await tools.direct_local_action(self.client))[1])
+            self.assertIsNone(await tools.direct_local_action(self.client))
+            res = await tools.invoke(self.client, "media_control", {"action": "pause"})
+            self.assertEqual(res["content_items"][0]["type"], "error")
         self.options.keyboard = True
-        with self.turn("按一下Ctrl+C"):
-            self.token.return_value = "b" * 64
-            self.assertIn("前台", (await tools.direct_local_action(self.client))[1])
         with self.turn("按一下空格"):
             with self.turn("另一轮"):
                 pass
-            self.assertIsNone(await tools.direct_local_action(self.client))
-        with self.turn("输入“早上好”"):
-            result = await tools.invoke(self.client, "type_text", {"text": "早上"})
-            self.assertEqual(result["content_items"][0]["type"], "error")
+            res = await tools.invoke(self.client, "press_hotkey", {"keys": "space"})
+            self.assertEqual(res["content_items"][0]["type"], "error")
         self.device.assert_not_awaited()
 
     async def test_keyboard_permission_enabled_and_honest_failure(self):
         self.options.keyboard = True
         self.device.return_value = "已按下指定快捷键。"
         with self.turn("按一下 Ctrl+C"):
-            self.assertIn("キー", (await tools.direct_local_action(self.client))[0])
+            res = await tools.invoke(self.client, "press_hotkey", {"keys": "ctrl+c"})
+            self.assertEqual(res["content_items"][0]["type"], "text")
         self.assertEqual(self.device.await_args.args[1]["keys"], "ctrl+c")
-        self.assertEqual(self.device.await_args.kwargs["expected_token"], "a" * 64)
         self.device.return_value = ActionFailure("有多个播放会话，请指定播放器。")
         with self.turn("暂停一下"):
             ja, zh = await tools.direct_local_action(self.client)

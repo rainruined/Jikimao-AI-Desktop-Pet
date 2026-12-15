@@ -146,7 +146,7 @@ class AppLaunchReferenceTests(unittest.TestCase):
 
     def test_browser_tuple_and_unsafe_launch_are_never_tracked(self):
         for target in (None, (_PATH, "-game"), "example.exe", r"\\host\app.exe", r"D:\Fixture\chrome.exe",
-                       r"D:\Fixture\msedge.exe", r"D:\Fixture\firefox.exe", r"D:\Fixture\pwsh.exe",
+                       r"D:\Fixture\msedge.exe", r"D:\Fixture\firefox.exe", r"D:\Fixture\regedit.exe",
                        r"D:\Fixture\Jikimao.exe", r"D:\Fixture\chrome_proxy.exe"):
             with self.subTest(target=target):
                 self.assertIsNone(app.prepare(target, 10))
@@ -288,6 +288,64 @@ class AppLaunchReferenceTests(unittest.TestCase):
         self.assertIsNone(app.prepare(_PATH, 10))
         future.cancel.assert_called_once_with()
         app.observe(None)
+
+
+class RecentAppInvokeFlowTests(unittest.IsolatedAsyncioTestCase):
+    async def test_companion_tools_invoke_binds_token_for_recent_app_close(self):
+        from jikimao_server import companion_desktop as desktop, companion_tools as tools, tool_policy as tpolicy
+
+        windows = {3: _win(3, 111, "2", r"D:\Fixture\OtherApp.exe")}
+        device = Mock()
+        device._window.side_effect = windows.__getitem__
+
+        def do_close(win, *, force, guard):
+            self.assertFalse(force)
+            guard()
+            windows.pop(win.hwnd)
+
+        device.close.side_effect = do_close
+        client = SimpleNamespace()
+        ctx = SimpleNamespace(mcp_client=client, history_uid="h1", agent_engine=None)
+
+        def submit_now(func, *args):
+            fut = Future()
+            fut.set_result(func(*args))
+            return fut
+
+        def process_info(dev, hwnd):
+            win = windows[hwnd]
+            return win.pid, win.created, browser._digest(ntpath.normcase(win.path))
+
+        def handles_info(dev):
+            return [(h, w.app, True) for h, w in windows.items()]
+
+        filetime = Mock(return_value=100)
+        with patch.object(tpolicy, "permissions", return_value=tpolicy.Permissions(windows=True)), \
+                patch.object(desktop, "_device", side_effect=lambda: nullcontext(device)), \
+                patch.object(app, "_device", side_effect=lambda: nullcontext(device)), \
+                patch.object(app, "_reference", None), \
+                patch.object(app, "_submit", side_effect=submit_now), \
+                patch.object(app, "_filetime", filetime), \
+                patch.object(app, "_process", side_effect=process_info), \
+                patch.object(app.browser_launch, "_top_level_handles", side_effect=lambda: set(windows)), \
+                patch.object(app.browser_batch, "_ordinary", return_value=True), \
+                patch.object(app.browser_batch, "_exists", side_effect=lambda h: h in windows), \
+                patch.object(app.window_targets, "application_handles", side_effect=handles_info), \
+                patch.object(app.time, "sleep"), \
+                patch.object(browser, "_generation", 10), \
+                patch.object(browser, "_recent", None):
+            with tools.owner_turn(ctx, "帮我打开 SampleEditor", True, client_uid="c1"):
+                ticket = app.prepare(_PATH, 10)
+                self.assertIsNotNone(ticket)
+                filetime.return_value = 200
+                windows[5] = _win()
+                app.observe(ticket, 144)
+            with tools.owner_turn(ctx, "那关掉吧", True, client_uid="c1"):
+                res = await tools.invoke(client, "browser_control", {"action": "close_tab", "recent": True})
+        self.assertEqual(res["content_items"][0]["type"], "text")
+        self.assertEqual(res["content_items"][0]["text"], app._DONE)
+        self.assertEqual(set(windows), {3})
+        device.close.assert_called_once()
 
 
 if __name__ == "__main__":

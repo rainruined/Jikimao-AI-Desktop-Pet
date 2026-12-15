@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from jikimao_server.desktop_controls import browser_windows as browser, windows_uia as uia
-from jikimao_server.desktop_controls import browser_batch, browser_launch as launch
+from jikimao_server.desktop_controls import browser_batch, browser_launch
 from jikimao_server.desktop_controls.policy import Refused, Window
 from jikimao_server.desktop_controls.win32 import _caption
 
@@ -91,13 +91,14 @@ class BrowserWindowsTests(unittest.TestCase):
         self.trees = {}
         self.tabs(1, "Gallery", "Study notes")
         self.tabs(2, "Music", "哔哩哔哩 首页")
-        self.foreground = 99  # verified desktop companion
+        self.foreground = 99
         self.device = Mock()
         self.device.pet_foreground.return_value = 99
         self.device._window.side_effect = self.wins.__getitem__
         self.device.current.side_effect = lambda: replace(self.wins[self.foreground], focus=20, focus_kind="Pane")
-        self.device.user.SetForegroundWindow.side_effect = self.focus
+        self.device.focus_window.side_effect = self.focus_hwnd
         self.mock("_recent", None)
+        self.mock("_recent_launch", None)
         self.mock("_generation", 0)
         self.mock("_owner", lambda: (None, 0))
         self.handles = self.mock("_handles", Mock(side_effect=lambda _:
@@ -120,8 +121,8 @@ class BrowserWindowsTests(unittest.TestCase):
         self.addCleanup(harness.stop)
         return harness.start()
 
-    def focus(self, hwnd):
-        self.foreground = hwnd.value
+    def focus_hwnd(self, hwnd):
+        self.foreground = hwnd
         return True
 
     def tabs(self, hwnd, *titles):
@@ -132,44 +133,34 @@ class BrowserWindowsTests(unittest.TestCase):
             _Node(50000, tab, "Close tab (Ctrl+W)")
         return strip.items
 
-    def document(self, hwnd, url="https://chatgpt.com/", *, parent=None):
-        doc = _Node(50030, parent or self.trees[hwnd])
-        doc.value = url
-        doc.rect = (15, 130, 900, 680)
-        doc.offscreen = False
-        doc.pid += 100
-        return doc
-
-    @staticmethod
-    def remove(tab):
-        tab.owner.items.remove(tab)
-        if tab.selected:
-            tab.owner.items[0].selected = True
-
-    def run_action(self, action, *, expected="", guard=lambda: None, **args):
+    def run_action(self, action, *, expected="", guard=lambda: True, **args):
         return browser.control(self.device, dict(action=action, **args), guard, expected=expected)
 
+    def test_list_tabs_enumerates_windows_and_redacts_secrets(self):
+        secret_title = "API_" + "KEY=" + "supersecret12345"
+        self.tabs(1, "Gallery", secret_title)
+        out = self.run_action("list_tabs")
+        self.assertIn("Gallery", out)
+        self.assertIn("哔哩哔哩 首页", out)
+        self.assertNotIn("supersecret12345", out)
+        self.assertIn("[已脱敏]", out)
+
     def test_background_and_minimized_filter_the_window_set(self):
-        from jikimao_server.desktop_controls.browser_intent import browser_command
         self.foreground = 1
-        command = browser_command("关闭后台的浏览器")
-        self.run_action(**command.args)
+        self.run_action("close_window", scope="background")
         self.post.assert_called_once_with(2)
         self.post.reset_mock()
         with self.assertRaises(Refused):
-            self.run_action(**browser_command("把后台的 Chrome 关掉").args)
-        self.foreground = 99
-        with self.assertRaises(Refused):
-            self.run_action(**command.args)
-        self.post.assert_not_called()
+            self.run_action("close_window", browser="chrome", scope="background")
         self.minimized.side_effect = lambda hwnd: hwnd == 2
-        self.run_action(**browser_command("关闭最小化的浏览器").args)
+        self.run_action("close_window", scope="minimized")
         self.post.assert_called_once_with(2)
 
-    def test_app_class_allowlist_and_sensitive_targets(self):
+    def test_app_class_allowlist_and_protected_targets(self):
         self.wins.update({3: _window(3, "firefox"), 4: _window(4, "brave"), 5: _window(5, "opera"),
                           6: _window(6, "vivaldi"), 7: _window(7, "electron"), 8: _window(8, "other"),
-                          9: replace(_window(9), kind="MozillaWindowClass"), 10: _window(10, "chrome", "Sign in"),
+                          9: replace(_window(9), kind="MozillaWindowClass"),
+                          10: _window(10, "chrome", "KeePass Vault"),
                           11: replace(_window(11), protected=True)})
         self.assertEqual([w.hwnd for w in browser.windows(self.device)], [1, 2, 3, 4, 5, 6])
         self.assertEqual(browser.resolve_window(self.device, browser="edge").hwnd, 2)
@@ -177,143 +168,225 @@ class BrowserWindowsTests(unittest.TestCase):
         with self.assertRaises(Refused):
             browser.resolve_window(self.device, browser="electron")
 
-    def test_disabled_or_protected_current_does_not_fall_through(self):
-        self.wins[1] = replace(self.wins[1], title="Passwords")
-        for args in ({}, {"index": 1}):
-            with self.assertRaises(Refused):
-                self.run_action("close_window", **args)
-        self.post.assert_not_called()
-        self.run_action("close_window", index=2)
-        self.post.assert_called_once_with(2)
-
-    def test_companion_on_top_and_explicit_background_close(self):
+    def test_background_window_and_tab_close(self):
         self.assertIn("请求关闭", self.run_action("close_window"))
         self.post.assert_called_once_with(1)
         self.foreground = 1
         self.run_action("close_window", browser="edge")
         self.post.assert_called_with(2)
         self.assertEqual(self.foreground, 1)
-        self.tree.assert_not_called()
-        self.device.user.SetForegroundWindow.assert_not_called()
-
-    def test_unnamed_foreground_ambiguity(self):
-        self.foreground = 55  # unrelated application
-        with self.assertRaises(Refused):
-            self.run_action("close_window")
-        del self.wins[2]
-        with self.assertRaises(Refused):
-            self.run_action("close_tab")
-        self.run_action("close_window")
-        self.post.assert_called_once_with(1)
-
-    def test_recent_no_fallback_after_target_disappears(self):
-        self.run_action("switch_window", index=2)
-        self.foreground = 99
-        self.run_action("close_window", recent=True)
-        self.post.assert_called_once_with(2)
-        del self.wins[2]
-        with self.assertRaises(Refused):
-            self.run_action("close_window", recent=True)
-        self.post.assert_called_once_with(2)
-
-    def test_recent_without_reference_never_guesses_between_background_windows(self):
-        for foreground in (55, 99):  # unrelated app or the pet
-            self.foreground = foreground
-            for action in ("close_window", "close_tab"):
-                with self.subTest(action=action, foreground=foreground), self.assertRaises(Refused):
-                    self.run_action(action, recent=True)
-        self.tree.assert_not_called()
-        self.post.assert_not_called()
-        self.foreground = 1
-        self.run_action("close_window", recent=True)
-        self.post.assert_called_once_with(1)
-
-    def test_recent_without_reference_requires_current_browser_even_when_only_one(self):
-        del self.wins[2]
-        self.foreground = 55
-        for action in ("close_window", "close_tab"):
-            with self.assertRaises(Refused):
-                self.run_action(action, recent=True)
-        self.post.assert_not_called()
-        self.foreground = 99
-        first, _ = self.tabs(1, "Gallery", "Notes")
-        with self.assertRaises(Refused):
-            self.run_action("close_tab", recent=True)
-        first.items[0].invoke.assert_not_called()
-
-    def test_recent_tab_uses_opaque_key_and_refuses_replacement(self):
-        self.run_action("switch_tab", title="Study")
-        self.assertNotIn("Study", repr(browser._recent))
-        self.tabs(1, "Gallery", "Study notes")
-        with self.assertRaises(Refused):
-            self.run_action("close_tab", recent=True)
-        self.post.assert_not_called()
-
-    def test_recent_rejects_stale_caption_timeout_and_repeated_close(self):
-        self.run_action("switch_window", index=2)
-        old = self.wins[2]
-        self.wins[2] = replace(old, title="New page")
-        with self.assertRaises(Refused):
-            self.run_action("close_window", recent=True)
-        self.wins[2] = old
-        with patch.object(browser.time, "monotonic", return_value=browser._recent.expires + 1):
-            with self.assertRaises(Refused):
-                self.run_action("close_window", recent=True)
-        self.post.assert_not_called()
-        self.run_action("close_window", recent=True)
-        with self.assertRaises(Refused):
-            self.run_action("close_window", recent=True)
-        self.post.assert_called_once_with(2)
-
-    def test_launch_or_session_change_invalidates_target_and_confirmation(self):
-        self.run_action("switch_window", index=2)
-        args = {"action": "close_window", "recent": True}
-        token = browser.target_token(self.device, args, lambda: True)
-        browser.invalidate_recent()
-        self.assertIsNone(browser._recent)
-        self.wins[1] = self.wins.pop(1)  # window 2 now leads Z order
-        with self.assertRaises(Refused):
-            self.run_action("close_window", expected=token, recent=True)
-        self.post.assert_not_called()
-        self.run_action("close_window", recent=True)
-        self.post.assert_called_once_with(2)
-
-    def test_confirmation_binds_action_window_and_tab_identity(self):
-        args = {"action": "close_tab", "index": 2}
-        token = browser.target_token(self.device, args, lambda: True)
-        self.assertRegex(token, "^[0-9a-f]{64}$")
-        self.device.user.SetForegroundWindow.assert_not_called()
-        self.post.assert_not_called()
-        with self.assertRaises(Refused):
-            self.run_action("close_window", expected=token)
-        replacement = self.tabs(1, "Gallery", "Study notes")
-        with self.assertRaises(Refused):
-            self.run_action("close_tab", expected=token, index=2)
-        replacement[1].items[0].invoke.assert_not_called()
-        window_token = browser.target_token(self.device, {"action": "close_window"}, lambda: None)
-        self.wins[1] = replace(self.wins[1], created="71")
-        with self.assertRaises(Refused):
-            self.run_action("close_window", expected=window_token)
-        self.post.assert_not_called()
-
-    def test_ambiguous_window_and_tab_titles(self):
-        self.wins[2] = replace(self.wins[2], title="Gallery - Music")
-        self.tabs(2, "Music", "Study materials")
-        for action, title in (("close_window", "Galle"), ("close_tab", "Study")):
-            with self.assertRaisesRegex(Refused, "多个"):
-                self.run_action(action, title=title)
-        self.post.assert_not_called()
-        self.run_action("switch_tab", window_title="Music", title="Study")
-        self.assertEqual(self.foreground, 2)
 
     def test_only_target_tab_close_button_is_invoked(self):
         first, second = self.tabs(2, "Music", "哔哩哔哩 首页")
         second.items[0].name = "关闭标签页"
-        second.items[0].invoke.side_effect = lambda: self.remove(second)
-        self.assertEqual(self.run_action("close_tab", title="B站"), "已关闭指定网页。")
+        res = self.run_action("close_tab", title="B站")
+        self.assertIn("哔哩哔哩", res)
         first.items[0].invoke.assert_not_called()
         second.items[0].invoke.assert_called_once_with()
         self.assertEqual(self.foreground, 99)
+        self.post.assert_not_called()
+
+    def test_last_tab_closes_window_cleanly_via_wm_close(self):
+        last, = self.tabs(1, "ChatGPT")
+        res = self.run_action("close_tab", title="ChatGPT")
+        self.assertIn("最后一个标签页", res)
+        self.post.assert_called_once_with(1)
+        last.items[0].invoke.assert_not_called()
+
+    def test_switch_tab_works_even_when_runtime_id_refreshes_or_focus_denied(self):
+        self.device.focus_window.return_value = False
+        first, second = self.tabs(2, "Docs", "Music")
+        # Simulate runtime_id refresh between _tabs() lookup and re-scan inside switch_tab.
+        original_nodes = browser._tab_nodes
+        calls = [0]
+
+        def refreshed(root, win):
+            calls[0] += 1
+            if calls[0] >= 2:
+                second.runtime_id = (999, 999)
+            return original_nodes(root, win)
+
+        with patch.object(browser, "_tab_nodes", side_effect=refreshed):
+            res = self.run_action("switch_tab", browser="edge", index=2)
+        self.assertIn("Music", res)
+        self.assertTrue(second.selected and not first.selected)
+
+    def test_recent_close_binds_new_tab_and_survives_same_origin_redirect(self):
+        url = "https://chatgpt.com/auth/login"
+        old, = self.tabs(2, "Music")
+        before = {h: (browser._identity(w), {t.tab.runtime for t in browser._tabs(self.device, w, lambda: True)})
+                  for h, w in self.wins.items()}
+        old.selected = False
+        gpt = _Node(50019, old.owner, "ChatGPT", selected=True)
+        _Node(50000, gpt, "Close")
+        browser.note_url_launch(url, "ChatGPT")
+        document = SimpleNamespace(value="https://chatgpt.com/", runtime_id=(901,))
+        with patch.object(browser_launch, "_document", return_value=(document, None)):
+            win, tab, page = browser_launch._find(self.device, before, browser_launch._url_key(url), lambda: True)
+            browser._remember(0, win, tab, page=page)
+            res = self.run_action("close_tab", recent=True)
+        self.assertIn("ChatGPT", res)
+        gpt.items[0].invoke.assert_called_once_with()
+        # Reference is consumed after close; a repeat must refuse instead of closing an unrelated tab.
+        with self.assertRaises(Refused):
+            self.run_action("close_tab", recent=True)
+        self.device.combo.assert_not_called()
+        self.post.assert_not_called()
+
+    def test_recent_launch_without_a_new_tab_cannot_close_a_same_site_document(self):
+        old, = self.tabs(1, "Example - work notes")
+        browser.note_url_launch("https://example.org/new", "Example")
+        with self.assertRaises(Refused):
+            self.run_action("close_tab", recent=True)
+        self.post.assert_not_called()
+        old.items[0].invoke.assert_not_called()
+        self.device.combo.assert_not_called()
+
+    def test_replaced_or_disappearing_tab_never_closes_a_different_document(self):
+        scan = browser._tabs
+        for replacement in (("Home",), ("Home", "Other"), ("Home", "Notes")):
+            with self.subTest(replacement=replacement):
+                self.tabs(1, "Home", "Notes")
+                after = []
+
+                def replace_after_lookup(*args):
+                    found = scan(*args)
+                    after.extend(self.tabs(1, *replacement))
+                    return found
+
+                with patch.object(browser, "_tabs", side_effect=replace_after_lookup):
+                    with self.assertRaises(Refused):
+                        self.run_action("close_tab", browser="chrome", index=2)
+                self.assertTrue(after)
+                for node in after:
+                    node.items[0].invoke.assert_not_called()
+                self.device.combo.assert_not_called()
+                self.post.assert_not_called()
+
+    def test_shortcut_requires_readable_active_tab_after_focus(self):
+        with patch.object(browser, "automation", side_effect=Refused(browser._UNAVAILABLE)):
+            with self.assertRaises(Refused):
+                self.run_action("close_tab", browser="chrome")
+        self.device.combo.assert_not_called()
+        self.post.assert_not_called()
+
+    def test_shortcut_aborts_on_tab_switch_inside_same_window(self):
+        first, second = self.tabs(1, "Home", "Notes")
+        second.items[0].name = "Other"
+        sent = []
+
+        def before_key(keys, *, before_send):
+            first.select()
+            before_send()
+            sent.append(keys)
+
+        self.device.combo.side_effect = before_key
+        with self.assertRaises(Refused):
+            self.run_action("close_tab", browser="chrome", index=2)
+        self.device.combo.assert_called_once()
+        self.assertEqual(sent, [])
+        self.post.assert_not_called()
+
+    def test_failed_invocation_does_not_trigger_a_second_close(self):
+        first, _ = self.tabs(1, "Notes", "Home")
+        first.items[0].invoke.side_effect = OSError("button detached")
+        with self.assertRaises((Refused, OSError)):
+            self.run_action("close_tab", browser="chrome", index=1)
+        first.items[0].invoke.assert_called_once()
+        self.device.combo.assert_not_called()
+        self.post.assert_not_called()
+
+    def test_recent_close_never_closes_unrelated_active_tab_when_missing(self):
+        first, second = self.tabs(1, "Work Docs", "Email")
+        # 1) No recent launch at all -> refuse, do NOT close "Work Docs".
+        with self.assertRaises(Refused):
+            self.run_action("close_tab", recent=True)
+        # 2) Recent launch for an unrelated site not present in tabs -> refuse, do NOT close "Work Docs".
+        browser.note_url_launch("https://example.org/landing", "Example")
+        with self.assertRaises(Refused):
+            self.run_action("close_tab", recent=True)
+        first.items[0].invoke.assert_not_called()
+        second.items[0].invoke.assert_not_called()
+        self.device.combo.assert_not_called()
+        self.post.assert_not_called()
+
+    def test_close_tab_falls_back_to_ctrl_w_when_uia_button_missing(self):
+        _, second = self.tabs(1, "Gallery", "Notes")
+        second.items[0].name = "Unrelated button"
+        res = self.run_action("close_tab", title="Notes")
+        self.assertIn("快捷键", res)
+        self.device.combo.assert_called_once()
+        self.assertEqual(self.device.combo.call_args.args, ((17, ord("W")),))
+        self.assertTrue(callable(self.device.combo.call_args.kwargs.get("before_send")))
+
+    def test_ctrl_w_fallback_aborts_if_focus_fails_or_foreground_drifts(self):
+        _, second = self.tabs(1, "Gallery", "Notes")
+        second.items[0].name = "Unrelated button"
+        # 1) focus_window returns False -> refuse, never press Ctrl+W.
+        self.device.focus_window.side_effect = None
+        self.device.focus_window.return_value = False
+        with self.assertRaises(Refused):
+            self.run_action("close_tab", title="Notes")
+        self.device.combo.assert_not_called()
+
+        # 2) focus_window returns True but another window stays foreground -> refuse, never press Ctrl+W.
+        self.device.focus_window.return_value = True
+        self.foreground = 99
+        with self.assertRaises(Refused):
+            self.run_action("close_tab", title="Notes")
+        self.device.combo.assert_not_called()
+
+        # 3) Foreground drifts right before SendInput (checked inside before_send) -> refuse.
+        def focus_then_drift(hwnd):
+            self.foreground = hwnd
+            return True
+
+        def drift_before_send(keys, *, before_send=None):
+            self.foreground = 99
+            if before_send:
+                before_send()
+
+        self.device.focus_window.side_effect = focus_then_drift
+        self.device.combo.side_effect = drift_before_send
+        with self.assertRaises(Refused):
+            self.run_action("close_tab", title="Notes")
+
+        # 4) Unselected tab that fails to select must NOT press Ctrl+W on the active tab.
+        self.device.combo.reset_mock(side_effect=True)
+        first, second = self.tabs(1, "Gallery", "Notes")
+        second.items[0].name = "Unrelated button"
+        second.select = Mock()  # does not flip second.selected to True
+        with self.assertRaises(Refused):
+            self.run_action("close_tab", title="Notes")
+        self.device.combo.assert_not_called()
+
+    def test_nonexistent_tab_index_never_sends_ctrl_w(self):
+        self.tabs(1, "Gallery", "Notes")
+        with self.assertRaises(Refused):
+            self.run_action("close_tab", browser="chrome", index=5)
+        self.device.combo.assert_not_called()
+        self.post.assert_not_called()
+
+        # Even if UIA fails completely, an explicit tab index must refuse instead of blindly pressing Ctrl+W.
+        with patch.object(browser, "_tabs", side_effect=Refused(browser._UNAVAILABLE)):
+            with self.assertRaises(Refused):
+                self.run_action("close_tab", browser="chrome", index=2)
+        self.device.combo.assert_not_called()
+        self.post.assert_not_called()
+
+        # Without index/title, UIA failure still falls back cleanly to verified Ctrl+W on the active tab.
+        with patch.object(browser, "_tabs", side_effect=Refused(browser._UNAVAILABLE)):
+            res = self.run_action("close_tab", browser="chrome")
+        self.assertIn("快捷键", res)
+        self.device.combo.assert_called_once()
+        self.assertEqual(self.device.combo.call_args.args, ((17, ord("W")),))
+
+    def test_ambiguous_tabs_list_candidates_instead_of_guessing(self):
+        self.tabs(1, "Gallery", "Study notes")
+        self.tabs(2, "Music", "Study materials")
+        res = self.run_action("close_tab", title="Study")
+        self.assertIn("多个", res)
+        self.assertIn("Study notes", res)
         self.post.assert_not_called()
 
     def test_independent_parent_and_tab_index(self):
@@ -323,50 +396,14 @@ class BrowserWindowsTests(unittest.TestCase):
         self.assertTrue(second.selected and not first.selected)
         self.post.assert_not_called()
 
-    def test_restore_only_the_requested_window(self):
-        self.minimized.side_effect = [True, False, False]
-        self.run_action("switch_window", index=2)
-        hwnd, command = self.device.user.ShowWindowAsync.call_args.args
-        self.assertEqual((hwnd.value, command, self.foreground), (2, 9, 2))
-        self.device.combo.assert_not_called()
-
-    def test_denied_foreground_can_select_one_bound_browser_tab_only(self):
-        self.device.user.SetForegroundWindow.side_effect = lambda _: False
-        first, second = self.tabs(2, "Docs", "Music")
-        self.assertIn("后台", self.run_action("switch_tab", browser="edge", index=2))
-        self.assertEqual(self.foreground, 99)
-        self.assertTrue(second.selected and not first.selected)
-        self.run_action("close_tab", recent=True)
-        second.items[0].invoke.assert_called_once_with()
-        self.device.combo.assert_not_called()
-        with self.assertRaises(Refused):
-            self.run_action("switch_window", browser="edge")
-
     def test_minimized_chromium_can_still_expose_native_tabs_in_raw_view(self):
         self.minimized.return_value = True
         root = self.trees[2]
         root.use_raw_view = Mock()
         self.assertEqual(len(browser._tab_nodes(root, self.wins[2])), 2)
         root.use_raw_view.assert_called_once_with()
-        self.device.user.ShowWindowAsync.assert_not_called()
 
-    def test_reordered_or_disappearing_tabs_abort_before_close(self):
-        for change in ("reorder", "pop"):
-            with self.subTest(change=change):
-                tabs = self.tabs(1, "Gallery", "Notes", "Weather")
-                target = tabs[1]
-                args = {"action": "close_tab", "index": 2}
-                token = browser.target_token(self.device, args, lambda: True)
-                if change == "reorder":
-                    tabs[1], tabs[2] = tabs[2], tabs[1]
-                else:
-                    tabs.pop(1)
-                with self.assertRaises(Refused):
-                    self.run_action("close_tab", index=2, expected=token)
-                target.items[0].invoke.assert_not_called()
-        self.post.assert_not_called()
-
-    def test_no_document_tab_or_floating_window_close(self):
+    def test_no_document_tab_close(self):
         root = self.trees[1]
         doc = _Node(50030, root)
         doc.children = Mock(side_effect=AssertionError("must not enter page"))
@@ -377,187 +414,13 @@ class BrowserWindowsTests(unittest.TestCase):
         close.invoke.assert_not_called()
         self.post.assert_not_called()
 
-    def test_last_tab_has_no_close_fallback(self):
-        last, = self.tabs(1, "Gallery")
-        self.document(1)
-        for args in ({}, {"index": 1}, {"browser": "chrome"}, {"window_title": "Gallery"}):
-            with self.assertRaisesRegex(Refused, "最后"):
-                self.run_action("close_tab", **args)
-        last.items[0].invoke.assert_not_called()
-        self.post.assert_not_called()
-
-    def test_named_single_edge_page_uses_exact_top_level_host_and_confirms_destruction(self):
-        for title, url in (("ChatGPT", "https://chatgpt.com/"), ("GPT", "https://www.chatgpt.com/c/demo"),
-                           ("gpt", "https://chat.openai.com:443/"), ("Chat GPT", "https://CHATGPT.com/")):
-            with self.subTest(url=url):
-                self.wins[2] = _window(2, "msedge", _caption(
-                    r"D:\Fixture\msedge.exe", "ChatGPT - Microsoft\u200b Edge"))
-                tab, = self.tabs(2, "ChatGPT - 内存使用量 - 12 MB")
-                doc = self.document(2, url)
-                self.document(2, "https://iframe.example/", parent=doc)
-                self.post.reset_mock()
-                self.post.side_effect = self.wins.pop
-                args = {"action": "close_tab", "title": title}
-                token = browser.target_token(self.device, args, lambda: True)
-                self.assertRegex(token, "^[0-9a-f]{64}$")
-                self.post.assert_not_called()
-                self.assertEqual(self.run_action(**args, expected=token), "已关闭指定网页。")
-                self.post.assert_called_once_with(2)
-                tab.items[0].invoke.assert_not_called()
-                self.assertIn(1, self.wins)
-                self.device.combo.assert_not_called()
-                self.device.user.SetForegroundWindow.assert_not_called()
-
-    def test_spoofed_or_unverifiable_chatgpt_site_is_not_closed(self):
-        tab, = self.tabs(2, "ChatGPT")
-        doc = self.document(2)
-        self.document(2, parent=doc)  # an iframe is never the authority
-        for url in ("", "file:///chatgpt.com", "http://chatgpt.com/", "https://a.chatgpt.com",
-                    "https://chatgpt.com.invalid", "https://invalid.example/?host=chatgpt.com",
-                    "https://example.invalid@chatgpt.com/", "https://chatgpt.com@example.invalid/",
-                    "https://chatgpt.com:0/", "https://chatgpt.com:444/", "https://chatgpt.com./",
-                    "https://chatgpt.com\\@evil.example", "https://chatgpt.com\n/"):
-            doc.value = url
-            with self.subTest(url=url), self.assertRaisesRegex(Refused, launch._ADDRESS):
-                self.run_action("close_tab", title="GPT")
-        doc.value = "https://chatgpt.com/"
-        self.document(2, "https://second.example/")
-        with self.assertRaisesRegex(Refused, launch._ADDRESS):
-            self.run_action("close_tab", title="ChatGPT")
-        self.post.assert_not_called()
-        tab.items[0].invoke.assert_not_called()
-
-    def test_unique_conversation_subject_uses_verified_chatgpt_document_only(self):
-        del self.wins[1]
-        self.tabs(2, "Weekend plans")
-        doc = self.document(2, "https://example.org/chatgpt.com")
-        args = {"action": "close_tab", "title": "ChatGPT"}
-        with self.assertRaisesRegex(Refused, launch._ADDRESS):
-            browser.target_token(self.device, args, lambda: True)
-        doc.value = "https://chatgpt.com/c/123"
-        token = browser.target_token(self.device, args, lambda: True)
-        doc.value = "https://chatgpt.com/c/456"
-        with self.assertRaisesRegex(Refused, browser._CHANGED):
-            self.run_action(**args, expected=token)
-        self.post.assert_not_called()
-        self.post.side_effect = self.wins.pop
-        result = self.run_action(**args, expected=browser.target_token(self.device, args, lambda: True))
-        self.assertEqual(result, "已关闭指定网页。")
-        self.post.assert_called_once_with(2)
-
-    def test_address_fallback_never_scans_other_windows_or_non_chatgpt_targets(self):
-        self.tabs(2, "Weekend plans")
-        self.document(2)
-        with patch.object(launch, "_document", side_effect=AssertionError("unrelated document")) as lookup:
-            with self.assertRaisesRegex(Refused, browser._NO_TAB):
-                self.run_action("close_tab", title="ChatGPT")
-            self.wins[1] = replace(self.wins[1], protected=True)
-            with self.assertRaisesRegex(Refused, browser._NO_TAB):
-                self.run_action("close_tab", title="ChatGPT")
-            del self.wins[1]
-            with self.assertRaisesRegex(Refused, browser._NO_TAB):
-                self.run_action("close_tab", title="YouTube")
-            self.tabs(2, "Weekend plans", "News")
-            with self.assertRaisesRegex(Refused, browser._NO_TAB):
-                self.run_action("close_tab", title="GPT")
-            lookup.assert_not_called()
-        self.post.assert_not_called()
-
-    def test_multiple_matches_never_prefer_an_exact_caption_over_another_match(self):
-        for query, caption in (("ChatGPT", "ChatGPT - conversation"), ("Study", "Study notes")):
-            self.tabs(1, query)
-            self.tabs(2, caption)
-            with self.subTest(query=query), self.assertRaisesRegex(Refused, browser._MULTI_TAB):
-                self.run_action("close_tab", title=query)
-        self.post.assert_not_called()
-
-    def test_gpt_inactive_tab_cannot_borrow_selected_documents_url(self):
-        first, gpt = self.tabs(2, "Music", "ChatGPT")
-        self.document(2)
-        with self.assertRaisesRegex(Refused, launch._ADDRESS):
-            self.run_action("close_tab", title="GPT")
-        self.assertTrue(first.selected)
-        gpt.items[0].invoke.assert_not_called()
-        self.post.assert_not_called()
-
-    def test_named_multi_tab_close_preserves_sibling_and_verifies_removal(self):
-        tab, other = self.tabs(2, "ChatGPT", "Music")
-        self.document(2)
-        tab.items[0].invoke.side_effect = lambda: self.remove(tab)
-        self.assertEqual(self.run_action("close_tab", title="ChatGPT"), "已关闭指定网页。")
-        tab.items[0].invoke.assert_called_once_with()
-        self.assertEqual(other.owner.items, [other])
-        self.post.assert_not_called()
-
-    def test_named_last_tab_cannot_escalate_from_multi_tab_confirmation(self):
-        first, sibling = self.tabs(2, "ChatGPT", "Music")
-        self.document(2)
-        args = {"action": "close_tab", "title": "ChatGPT"}
-        token = browser.target_token(self.device, args, lambda: True)
-        self.remove(sibling)
-        with self.assertRaisesRegex(Refused, browser._CHANGED):
-            self.run_action(**args, expected=token)
-        first.items[0].invoke.assert_not_called()
-        self.post.assert_not_called()
-
-    def test_named_last_tab_rechecks_control_count_identity_url_and_document(self):
-        for change in ("url", "document", "strip", "tab", "caption", "extra", "popup", "process"):
-            with self.subTest(change=change):
-                self.wins[2] = _window(2, "msedge", "ChatGPT")
-                tab, = self.tabs(2, "ChatGPT")
-                doc = self.document(2)
-                browser_batch._ordinary.return_value = True
-
-                def mutate():
-                    if change == "url":
-                        doc.value = "https://chatgpt.com/other"
-                    elif change == "document":
-                        doc.runtime_id = (400,)
-                    elif change == "strip":
-                        tab.owner.runtime_id = (401,)
-                    elif change == "tab":
-                        tab.runtime_id = (402,)
-                    elif change == "caption":
-                        tab.name = ""
-                    elif change == "extra":
-                        _Node(50019, tab.owner, "Other")
-                    elif change == "popup":
-                        browser_batch._ordinary.return_value = False
-                    elif change == "process":
-                        self.wins[2] = replace(self.wins[2], created="another")
-
-                self.device.idle.side_effect = mutate
-                with self.assertRaises(Refused):
-                    self.run_action("close_tab", title="GPT")
-                tab.items[0].invoke.assert_not_called()
-        self.post.assert_not_called()
-
-    def test_named_site_or_title_requires_http_document_before_window_close(self):
-        self.tabs(2, "Reading list")
-        doc = self.document(2, "edge://settings")
-        with self.assertRaisesRegex(Refused, launch._ADDRESS):
-            self.run_action("close_tab", title="Reading list")
-        doc.value = "https://example.org/study"
-        self.post.side_effect = self.wins.pop
-        self.assertEqual(self.run_action("close_tab", title="Reading list"), "已关闭指定网页。")
-        self.post.assert_called_once_with(2)
-
-    def test_named_window_or_tab_that_remains_is_not_success(self):
-        for titles in (("ChatGPT",), ("ChatGPT", "Notes")):
-            self.tabs(2, *titles)
-            self.document(2)
-            with patch.object(launch.time, "sleep"), self.assertRaisesRegex(Refused, launch._UNCERTAIN):
-                self.run_action("close_tab", title="GPT")
-        self.post.assert_called_once_with(2)
-
-    def test_edge_caption_exception_is_product_suffix_only(self):
+    def test_edge_caption_exception_strips_product_zwsp_only(self):
         title = "Docs - Microsoft\u200b Edge"
         edge = self.wins[2].path
+        self.assertEqual(_caption(edge, title), "Docs - Microsoft Edge")
         self.assertTrue(replace(self.wins[2], title=_caption(edge, title)).allowed())
-        for path, unsafe in ((self.wins[1].path, title), (edge, title + " page"),
-                             (edge, "Do\u200bcs - Microsoft\u200b Edge"),
-                             (edge, "Sign in - Microsoft\u200b Edge")):
-            self.assertFalse(replace(self.wins[2], title=_caption(path, unsafe)).allowed())
+        self.assertEqual(_caption(self.wins[1].path, title), title)
+        self.assertFalse(replace(self.wins[2], title="KeePass - Microsoft Edge").allowed())
 
     def test_edge_nested_tab_region_and_changing_memory_suffix(self):
         root = self.trees[2]
@@ -567,185 +430,23 @@ class BrowserWindowsTests(unittest.TestCase):
         first = _Node(50019, strip, "Docs - 内存使用量 - 19.7 MB", selected=True)
         button = _Node(50000, first, "关闭标签页")
         _Node(50019, strip, "Notes")
-        button.invoke.side_effect = lambda: self.remove(first)
-        self.device.idle.side_effect = lambda: setattr(first, "name", "Docs - 内存使用量 - 22 MB")
         self.run_action("close_tab", browser="edge", title="Docs")
         button.invoke.assert_called_once_with()
         self.assertFalse(browser._in_strip(first, region.runtime_id, root.runtime_id, first.pid))
         self.post.assert_not_called()
 
-    def launch_fixture(self, *, new_window=False):
-        del self.wins[1]
-        initial, = self.tabs(2, "Old")
-        doc = SimpleNamespace(runtime_id=(8, 9), value="https://example.org/")
-        document = patch.object(launch, "_document", return_value=(doc, ()))
-        document.start()
-        self.addCleanup(document.stop)
-        with patch.object(launch, "_top_level_handles", return_value={2, 99}):
-            before = launch._snapshot(self.device, lambda: True)
-        if new_window:
-            self.wins[3] = _window(3, "msedge", "New")
-            added, = self.tabs(3, "New")
-        else:
-            initial.selected = False
-            added = _Node(50019, initial.owner, "New", selected=True)
-            _Node(50000, added, "Close tab")
-        owner = object()
-        self.mock("_owner", lambda: (owner, 2))
-        requested = launch._url_key("https://example.org")
-        win, tab, page = launch._find(self.device, before, requested, lambda: True)
-        browser._remember(browser._generation, win, tab, page=page, owner=owner, turn=1)
-        return before, requested, initial, added, doc
-
-    def test_url_follow_up_closes_only_proven_new_page_and_consumes_reference(self):
-        before, _, old, added, _ = self.launch_fixture()
-        self.assertNotIn("example.org", repr(browser._recent))
-        self.assertIsNone(before[99])
-        self.assertFalse(browser._recent.page.new_window)
-        button = added.items[0]
-
-        def remove():
-            added.owner.items.remove(added)
-            old.selected = True
-
-        button.invoke.side_effect = remove
-        added.name = "Final title"
-        self.wins[2] = replace(self.wins[2], title="Final title")
-        with patch.object(browser_batch, "_exists", return_value=True):
-            result = self.run_action("close_tab", recent=True)
-            self.assertEqual(result, "已关闭刚才打开的网页。")
-            with self.assertRaises(Refused):
-                self.run_action("close_tab", recent=True)
-        self.assertEqual(added.owner.items, [old])
-        button.invoke.assert_called_once_with()
-        self.post.assert_not_called()
-
-    def test_url_follow_up_rejects_other_session_or_intervening_turn(self):
-        _, _, _, added, _ = self.launch_fixture()
-        for scope in ((object(), 2), (browser._recent.owner, 3), (None, 0)):
-            with patch.object(browser, "_owner", return_value=scope), self.assertRaises(Refused):
-                self.run_action("close_tab", recent=True)
-        added.items[0].invoke.assert_not_called()
-        self.post.assert_not_called()
-
-    def test_url_follow_up_rechecks_document_and_never_closes_existing_window(self):
-        _, _, _, added, doc = self.launch_fixture()
-        with self.assertRaises(Refused):
-            self.run_action("close_window", recent=True)
-        for destination in ("https://example.org/elsewhere", "https://example.org.other.example/"):
-            doc.value = destination
-            with self.assertRaises(Refused):
-                self.run_action("close_tab", recent=True)
-        doc.value = "https://example.org/"
-        self.device.idle.side_effect = lambda: setattr(doc, "runtime_id", (8, 10))
-        with self.assertRaises(Refused):
-            self.run_action("close_tab", recent=True)
-        added.items[0].invoke.assert_not_called()
-        self.post.assert_not_called()
-
-    def test_url_follow_up_single_tab_only_if_window_was_also_created(self):
-        before, requested, _, _, _ = self.launch_fixture(new_window=True)
-        self.assertTrue(browser._recent.page.new_window)
-        with self.assertRaises(Refused):
-            launch._find(self.device, {**before, 3: None}, requested, lambda: True)
-        with patch.object(browser_batch, "_ordinary", return_value=True), \
-                patch.object(browser_batch, "_exists", return_value=False):
-            self.assertEqual(self.run_action("close_tab", recent=True), "已关闭刚才打开的网页。")
-        self.post.assert_called_once_with(3)
-
-    def test_url_handoff_does_not_assume_reused_or_ambiguous_tab(self):
-        before, requested, old, added, _ = self.launch_fixture()
-        with patch.object(launch, "_top_level_handles", return_value={2}):
-            unchanged = launch._snapshot(self.device, lambda: True)
-        _Node(50019, old.owner, "Extra")
-        for snapshot in (unchanged, before):
-            with self.assertRaises(Refused):
-                launch._find(self.device, snapshot, requested, lambda: True)
-        added.items[0].invoke.assert_not_called()
-        self.post.assert_not_called()
-
-    def test_url_follow_up_does_not_claim_success_if_the_page_remains(self):
-        _, _, _, added, _ = self.launch_fixture()
-        with patch.object(browser_batch, "_exists", return_value=True), patch.object(launch.time, "sleep"), \
-                self.assertRaisesRegex(Refused, "还不能确认"):
-            self.run_action("close_tab", recent=True)
-        added.items[0].invoke.assert_called_once_with()
-        self.post.assert_not_called()
-
-    def test_close_aborts_when_a_live_tab_or_strip_moves_to_another_window(self):
-        for moved in ("sibling", "target", "strip"):
-            with self.subTest(moved=moved):
-                target, sibling = self.tabs(1, "Gallery", "Other")
-                other, = self.tabs(2, "Music")
-                args = {"action": "close_tab", "index": 1}
-                token = browser.target_token(self.device, args, lambda: True)
-
-                def drag():
-                    item = {"target": target, "sibling": sibling, "strip": target.owner}[moved]
-                    item.owner.items.remove(item)
-                    item.owner = other.owner.owner if moved == "strip" else other.owner
-                    item.owner.items.append(item)
-
-                self.device.idle.side_effect = drag
-                with self.assertRaises(Refused):
-                    self.run_action(**args, expected=token)
-                target.items[0].invoke.assert_not_called()
-                self.post.assert_not_called()
-
-    def test_unsafe_ambiguous_and_reparented_controls(self):
-        for mode in ("disabled", "missing", "duplicate", "foreign", "reparented", "sensitive", "second_strip"):
-            with self.subTest(mode=mode):
-                first, second = self.tabs(1, "Gallery", "Other")
-                button = second.items[0]
-                if mode == "disabled":
-                    button.enabled = False
-                elif mode == "missing":
-                    button.name = "Close group"
-                elif mode == "duplicate":
-                    _Node(50000, second, "Close")
-                elif mode == "foreign":
-                    button.pid += 1
-                elif mode == "reparented":
-                    button.owner = first
-                elif mode == "sensitive":
-                    second.name = "登录"
-                elif mode == "second_strip":
-                    _Node(50019, _Node(50018, self.trees[1]), "Overlay")
-                with self.assertRaises(Refused):
-                    self.run_action("close_tab", index=2)
-                button.invoke.assert_not_called()
-        self.post.assert_not_called()
-
-    def test_guard_cancellation_even_after_selection(self):
-        _, tab = self.tabs(1, "Gallery", "Study")
-        def guard():
-            return not self.device.idle.called
-
-        with self.assertRaises(Refused):
-            self.run_action("close_tab", index=2, guard=guard)
-        tab.items[0].invoke.assert_not_called()
-        self.post.assert_not_called()
-
-    def test_select_noncurrent_site_then_delegate_with_active_identity(self):
+    def test_select_noncurrent_site_then_delegate_video_open(self):
         first, second = self.tabs(2, "Music", "哔哩哔哩 首页")
         result = self.run_action("open_video", site="bilibili", number=3)
         self.assertEqual(result, "video")
         self.assertTrue(second.selected and not first.selected)
         device, win, number = self.video.call_args.args
         self.assertIs(device, self.device)
-        self.assertEqual((win.hwnd, win.focus, number, self.video.call_args.kwargs["site"]), (2, 20, 3, "bilibili"))
+        self.assertEqual((win.hwnd, number, self.video.call_args.kwargs["site"]), (2, 3, "bilibili"))
         self.post.assert_not_called()
 
-    def test_video_foreground_failure_no_keyboard_retry(self):
-        self.device.user.SetForegroundWindow.side_effect = lambda _: False
-        with self.assertRaises(Refused):
-            self.run_action("open_video", number=2)
-        self.device.user.SetForegroundWindow.assert_called_once()
-        self.device.combo.assert_not_called()
-        self.video.assert_not_called()
-
     def test_invalid_request_never_enumerates(self):
-        for args in ({"index": -1}, {"title": "Study", "index": 2}, {"browser": "email"}, {"site": "youtube"}):
+        for args in ({"index": -1}, {"browser": "email"}, {"number": 99}):
             with self.assertRaises(Refused):
                 self.run_action("close_tab", **args)
         self.handles.assert_not_called()

@@ -41,6 +41,11 @@ def _suitable(control, label, chat):
     return not chat or bool(_COMPOSER.search(control) or _LABEL.fullmatch(label.strip()))
 
 
+def _clean_session_label(name):
+    first = (name or "").splitlines()[0] if name else ""
+    return re.sub(r"\s*(?:\[草稿\]|\[Draft\]).*", "", first, flags=re.I).strip()
+
+
 class _Automation:
     """Keep COM references inside this worker, never in a snapshot or token."""
 
@@ -97,6 +102,60 @@ class _Automation:
         require(len(selected) <= 1, _RECIPIENT)
         name = conversation(win, [s[1] for s in selected], recipient)
         return name, selected[0][0] if selected else None
+
+    def check_not_password(self, win):
+        """Verify the UIA focused control in this process is not a password box."""
+        self.guard()
+        focused = self.api.GetFocusedElement()
+        if focused and focused.CurrentProcessId == win.pid:
+            require(not focused.CurrentIsPassword, "当前光标在密码输入框中，为了安全不代输入密码。")
+
+    def chat_snapshot(self, win, recipient=""):
+        """Read-only fingerprint of the active chat target (session selection + focused control)."""
+        self.guard()
+        root = self.api.ElementFromHandle(win.hwnd)
+        require(root.CurrentProcessId == win.pid and root.CurrentNativeWindowHandle == win.hwnd
+                and root.CurrentIsEnabled, _FIELD)
+        session_items = []
+        all_selected = []
+        # Keep navigation selection for drift checks only. A partial scan
+        # cannot establish a unique conversation, so propagate failures.
+        for item in self._find(root, self.selected):
+            if item.CurrentProcessId != win.pid or item.CurrentIsOffscreen:
+                continue
+            ctype = item.CurrentControlType
+            if ctype not in (50007, 50019, 50023):  # ListItem, TabItem, TreeItem
+                continue
+            rid = tuple(item.GetRuntimeId() or ())
+            clean_name = _clean_session_label(item.CurrentName or "")
+            all_selected.append((ctype, rid, clean_name))
+            if ctype == 50007 and _SESSION.search(self._control(item)):
+                session_items.append((rid, clean_name))
+        peer_name = ""
+        if recipient:
+            require(len(session_items) <= 1, _RECIPIENT)
+            peer_name = conversation(win, [s[1] for s in session_items], recipient)
+        elif len(session_items) == 1:
+            peer_name = session_items[0][1]
+        elif not session_items and keyboard_fields.classic_qq(win):
+            # Classic QQ can expose just the contact name in a dedicated
+            # window. Verify the native chat composer and Send button first.
+            try:
+                _, identity = keyboard_fields.qq_box(self, root, win, "")
+                peer_name = identity[1]
+            except Refused:
+                pass
+        focused_id = ()
+        try:
+            focused = self.api.GetFocusedElement()
+            if focused and focused.CurrentProcessId == win.pid:
+                require(not focused.CurrentIsPassword, "当前光标在密码输入框中，为了安全不代输入密码。")
+                focused_id = (focused.CurrentControlType, tuple(focused.GetRuntimeId() or ()))
+        except Refused:
+            raise
+        except Exception:
+            pass
+        return (peer_name, tuple(session_items), tuple(all_selected), focused_id)
 
     def inspect(self, win, recipient, *, minimized=False):
         self.guard()

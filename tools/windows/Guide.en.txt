@@ -1,4 +1,4 @@
-Gemini-chan · 极其猫   0.3.7 · Windows x64
+Gemini-chan · 极其猫   0.3.8 · Windows x64
 
 You write each character's personality and Gemini plays the role. Turn on
 your mic to chat. Each character has her own memories of your conversations

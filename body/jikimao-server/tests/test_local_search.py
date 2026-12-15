@@ -127,34 +127,43 @@ class LocalSearch(IsolatedAsyncioTestCase):
         return c
 
     async def test_application_miss_finds_plain_name_without_rerouting_explicit_launch(self):
-        c = self.conversation()
-        c.ctx.asr_engine.async_transcribe_np.return_value = "打开晴空"
+        from jikimao_server import companion_open, companion_tools as tools
+
+        client = SimpleNamespace()
+        ctx = SimpleNamespace(mcp_client=client)
         (self.base/"晴空旅行").mkdir()
-        with patch.object(pipeline.applications, "_resolve_app", return_value=None):
-            await c.turn("启动晴空应用")
-            self.launch.assert_not_called()
-            self.assertIn("フォルダー", await c.turn(c.samples))
+        with patch.object(companion_open, "_resolve_app", return_value=None):
+            with tools.owner_turn(ctx, "启动晴空应用", True):
+                res = await tools.invoke(client, "open_app", {"name": "晴空"})
+                self.assertEqual(res["content_items"][0]["type"], "error")
+                self.launch.assert_not_called()
+            with tools.owner_turn(ctx, "打开晴空文件夹", True):
+                res = await tools.invoke(client, "open_local_path", {"query": "晴空", "folder": True})
+                self.assertEqual(res["content_items"][0]["type"], "text")
         self.launch.assert_called_once_with(str(self.base/"晴空旅行"), "open")
-        self.assertEqual(c.chats, [])
 
     async def test_choose_never_leaks_paths_to_memory_or_another_client(self):
-        c = self.conversation()
+        from jikimao_server import companion_tools as tools
+
+        client = SimpleNamespace()
+        ctx = SimpleNamespace(mcp_client=client)
         for folder in ("春游记录", "春游照片"):
             (self.base/folder).mkdir()
-        reply = await c.turn("打开春游文件夹")
-        self.assertIn("第几个", reply)
-        self.assertNotIn("春游记录", reply)
-        self.assertNotIn("春游记录", str(c.ctx.agent_engine.remember_local_reply.call_args))
-        self.launch.assert_not_called()
-        session = c.ctx.mcp_client._companion
+        with tools.owner_turn(ctx, "打开春游文件夹", True):
+            res = await tools.invoke(client, "open_local_path", {"query": "春游", "folder": True})
+            self.assertIn("第几个", res["content_items"][0]["text"])
+            self.launch.assert_not_called()
+        session = client._companion
         picked = session.selection.matches[1][0]
-        await c.turn("第二个")
+        with tools.owner_turn(ctx, "第二个", True):
+            pair = await tools.direct_local_action(client)
+            self.assertIsNotNone(pair)
         self.launch.assert_called_once_with(str(picked), "open")
-        self.assertFalse(c.chats)
         self.assertIsNone(session.selection)
-        await c.turn("第二个")
-        await c.turn("打开春游文件夹")
-        c.ctx.mcp_client = SimpleNamespace()
-        await c.turn("第一个")
+        # Re-open choices on client, then confirm another client cannot consume them.
+        with tools.owner_turn(ctx, "打开春游文件夹", True):
+            await tools.invoke(client, "open_local_path", {"query": "春游", "folder": True})
+        other = SimpleNamespace()
+        with tools.owner_turn(SimpleNamespace(mcp_client=other), "第一个", True):
+            self.assertIsNone(await tools.direct_local_action(other))
         self.launch.assert_called_once()
-        self.assertEqual(len(c.chats), 2)

@@ -28,6 +28,12 @@ def _url_key(url):
     return browser._digest(parts.scheme, parts.hostname, port, parts.path or "/", parts.query, parts.fragment)
 
 
+def _origin_key(url):
+    parts = urlsplit(url)
+    port = parts.port if parts.port is not None else (443 if parts.scheme == "https" else 80)
+    return browser._digest(parts.scheme, parts.hostname, port)
+
+
 def _document_key(root, win, requested="", *, named_site=None, warmup=False):
     # Edge can expose the tab strip before publishing the document to a
     # newly attached UIA client. Wait only for this read, never retry a close.
@@ -52,7 +58,10 @@ def _document_key(root, win, requested="", *, named_site=None, warmup=False):
         elif named_site:
             require(site_of(url) == named_site, _ADDRESS)
     key = _url_key(url)
-    require(not requested or requested == key, _MISSING)
+    if requested and requested != key:
+        # _find has already confirmed that this is a newly added, selected
+        # native tab. Never use an old same-site tab or a title as evidence.
+        require(browser._recent_launch == (requested, _origin_key(url)), _MISSING)
     return browser._digest(key, document.runtime_id)
 
 

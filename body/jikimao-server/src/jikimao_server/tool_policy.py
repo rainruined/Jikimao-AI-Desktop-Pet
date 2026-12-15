@@ -122,7 +122,7 @@ RULES = {
         r"哪些(?:程序|应用|软件|窗口)|窗口列表|列出.{0,12}(?:程序|窗口|软件)|前台.{0,6}(?:是什么|程序|窗口)|open windows|ウィンドウ一覧", {}),
     "browser_control": Rule("windows", "操作浏览器",
         "管理浏览器窗口与标签页：action 可选 list_tabs（查看标签列表）、switch_window、close_window、switch_tab、close_tab、close_all_windows、open_video（打开B站/YouTube/niconico列表第 number 个视频）。"
-        "browser 可选 edge/chrome/firefox；title 填窗口或标签标题关键词（如 ChatGPT/B站）；index 从 1 起；关闭刚才打开的网页可传 action='close_tab', recent=true。",
+        "browser 可选 edge/chrome/firefox；title 填窗口或标签标题关键词（如 ChatGPT/B站）；index 从 1 起；关闭刚才打开的网页或刚启动的应用可传 action='close_tab', recent=true。",
         r"浏览器|标签页|标签|网页|页面|tab|browser|ブラウザー?|タブ",
         {"action": BROWSER_ACTION, "browser": OPTION, "title": OPTION, "index": (int, 0),
          "window_title": OPTION, "window_index": (int, 0), "recent": (bool, False),
@@ -411,11 +411,13 @@ def authorize(name, args, owner_text, token, desktop, *, resume=False, typing_dr
     """Permission-based authorization for LLM-dispatched desktop actions."""
     if not allowed(name):
         raise ValueError("该功能已在设置中关闭。")
-    if name == "close_app" and args.get("force"):
-        if not re.search(r"强制|强退|强行|杀掉|结束进程|force|kill|強制", owner_text or "", re.I):
-            args["force"] = False
+    allow_force = bool(
+        name == "close_app"
+        and args.get("force")
+        and re.search(r"强制|强退|强行|杀掉|结束进程|force|kill|強制", owner_text or "", re.I)
+    )
     return dict(
         expected_token=token or "",
         allow_capture=name == "click_on_screen",
-        allow_force=bool(args.get("force")),
+        allow_force=allow_force,
     )

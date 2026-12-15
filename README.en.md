@@ -2,9 +2,13 @@
 
 # Gemini-chan · 极其猫
 
-**[Download for Windows x64](https://github.com/rainruined/jikimao/releases/download/v0.3.7/Gemini-Chan-0.3.7-Windows-x64.exe)** · [v0.3.7 pre-release notes and checksums](https://github.com/rainruined/jikimao/releases/tag/v0.3.7) · [Test results and known limitations](docs/verification-0.3.7.md)
+**AI Role Play · Long-Term Memory · Voice Chat**
 
-**A Windows desktop companion for voice chats, anime watch-alongs, everyday PC help and long-term memories.** Write each character's personality and let Gemini (or DeepSeek, OpenAI-compatible APIs or local models) bring her to life—chatting, listening to music, watching shows, drawing together and picking up right where you left off days later.
+**[Download for Windows x64](https://github.com/rainruined/jikimao/releases/download/v0.3.8/Gemini-Chan-0.3.8-Windows-x64.exe)** · [v0.3.8 release notes and checksums](https://github.com/rainruined/jikimao/releases/tag/v0.3.8) · [Test results and known limitations](docs/verification-0.3.8.md)
+
+**Gemini-chan is a Windows desktop pet for AI roleplay and voice chat.** Give each character a personality, a voice and a shared backstory. Each has her own long-term memory, so she can remember which episode you watched together or pick up a conversation days later.
+
+Use Gemini for character roleplay, or connect DeepSeek, an OpenAI-compatible API or a local model.
 
 [What she can do](#what-she-can-do) · [Install on Windows](#install-on-windows) · [Voice or text](#voice-or-text) · [Choose a model](#choose-a-model) · [Create a character](#create-a-character) · [Try it out](#try-it-out) · [Watch & memory](#how-memory-works) · [Privacy](#privacy-and-backups)
 
@@ -42,7 +46,7 @@ Replies appear as captions by default. To hear your companion speak, open **Voic
 
 You'll need **64-bit Windows**. The installer, setup wizard, control panel and tray menu are available in **Simplified Chinese, English, Japanese and Korean**. This guide uses the English labels.
 
-1. On this repository's GitHub page, open **Releases → v0.3.7 → Assets**. Download `Gemini-Chan-0.3.7-Windows-x64.exe` and `SHA256SUMS.txt`. The installer is unsigned. Check the source and verify the download using the steps below.
+1. On this repository's GitHub page, open **Releases → v0.3.8 → Assets**. Download `Gemini-Chan-0.3.8-Windows-x64.exe` and `SHA256SUMS.txt`. The installer is unsigned. Check the source and verify the download using the steps below.
 2. Double-click the EXE. Pick a language for installation and first launch, then choose an empty folder where you can save files. The installer includes Python and local speech recognition. By default, it creates a desktop shortcut and leaves the microphone off.
 3. Leave **Launch Gemini-chan and open setup** checked and click **Finish**. Next time, use the shortcut or double-click `极其猫.exe` in the installation folder.
 
@@ -52,7 +56,7 @@ You'll need **64-bit Windows**. The installer, setup wizard, control panel and t
 Open your download folder in File Explorer. Type `powershell` in the address bar, press Enter and run this command.
 
 ```powershell
-Get-FileHash -LiteralPath '.\Gemini-Chan-0.3.7-Windows-x64.exe' -Algorithm SHA256
+Get-FileHash -LiteralPath '.\Gemini-Chan-0.3.8-Windows-x64.exe' -Algorithm SHA256
 ```
 
 Open `SHA256SUMS.txt` and find the line for the EXE. Compare the full string of letters and numbers with the **Hash** value in PowerShell. If they differ, don't run the installer.
@@ -236,6 +240,6 @@ ZipZipPipe asks that you **credit the artist and use the artwork only for non-co
 
 ## Further reading
 
-Detailed guides (in Chinese): [Windows guide](docs/windows.md) · [Desktop controls](docs/desktop-controls.md) · [Voices & voiceprints](docs/voices.md) · [Web lookup & anime reviews](docs/research.md) · [Watch recall & parallels](docs/watch-recall.md) · [Memory & routines](docs/companion-growth.md) · [Time awareness](docs/time-awareness.md) · [QQ companion](docs/qq.md) · [Architecture](docs/architecture.md) · [Development](docs/development.md) · [0.3.7 verification](docs/verification-0.3.7.md)
+Detailed guides (in Chinese): [Windows guide](docs/windows.md) · [Desktop controls](docs/desktop-controls.md) · [Voices & voiceprints](docs/voices.md) · [Web lookup & anime reviews](docs/research.md) · [Watch recall & parallels](docs/watch-recall.md) · [Memory & routines](docs/companion-growth.md) · [Time awareness](docs/time-awareness.md) · [QQ companion](docs/qq.md) · [Architecture](docs/architecture.md) · [Development](docs/development.md) · [0.3.8 verification](docs/verification-0.3.8.md)
 
 The [server license](body/jikimao-server/LICENSE) and [component notices](tools/windows/Attributions.txt) cover their respective components.

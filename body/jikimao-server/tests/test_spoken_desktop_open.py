@@ -107,23 +107,12 @@ class SpokenDesktopOpen(unittest.IsolatedAsyncioTestCase):
                 gemini_launch._action({"kind": kind, "name": name}, NS(text=text, spoken=True))
 
     async def test_audio_first_with_offline_fallback_only_on_failure(self):
-        plan = AsyncMock(return_value="{}")
-        bot = NS(client=NS(base_url=GEMINI_API, api_key=""), launch_completion=plan)
+        # Unified LLM-first routing: spoken open requests pass directly to the chat LLM with open_app/open_url offered.
+        bot = NS(client=NS(base_url=GEMINI_API, api_key=""))
         ctx = NS(mcp_client=NS(), agent_engine=NS(_llm=bot))
-        calls = self.stack.enter_context(patch.object(companion_tools, "_execute_open",
-                                                       new=AsyncMock(return_value=("已请求启动应用。", None))))
-        site = self.stack.enter_context(patch.object(companion_open.DesktopActions, "open_url", new=Mock()))
         with companion_tools.owner_turn(ctx, "打开 Edge 浏览器", True, audio=True, wav="fixture"):
             self.assertIsNone(await companion_tools.direct_local_action(ctx.mcp_client))
-        self.assertEqual(plan.await_args.args[0][0]["content"][0]["input_audio"]["data"], "fixture")
-        calls.assert_not_awaited()
-        plan.side_effect = TimeoutError()
-        with companion_tools.owner_turn(ctx, "打开 Edge 浏览器", True, audio=True, wav="fixture"):
-            await companion_tools.direct_local_action(ctx.mcp_client)
-        calls.assert_awaited_once()
-        self.assertEqual(calls.await_args.args[2].args, {"name": "Edge"})
-        with companion_tools.owner_turn(ctx, "打开 Edge 浏览器", True, audio=True, wav="fixture", attached=True):
-            self.assertFalse(companion_tools._current.get().model_launch)
-            self.assertNotIn("open_app", companion_tools._current.get().names)
-        self.assertEqual(plan.await_count, 2)
-        site.assert_not_called()
+            turn = companion_tools._current.get()
+            self.assertFalse(turn.model_launch)
+            self.assertIn("open_app", turn.names)
+            self.assertIn("open_url", turn.names)

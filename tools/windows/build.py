@@ -19,7 +19,7 @@ from packaging.utils import canonicalize_name
 ROOT = Path(__file__).resolve().parents[2]
 SERVER = ROOT / "body" / "jikimao-server"
 FRONT = ROOT / "frontend-app"
-VERSION = "0.3.7"
+VERSION = "0.3.8"
 ELECTRON = "45.7.0"
 ELECTRON_SHA256 = "911cf1d9f6f0af55971f53a3e316b5c22706eaba6c54095f976446932c3cfd82"
 NSIS_SHA256 = "ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8"

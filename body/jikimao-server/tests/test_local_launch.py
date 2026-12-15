@@ -55,7 +55,7 @@ class LaunchGrammar(Isolation, unittest.TestCase):
                 cmd = commands.local_command(phrase)
                 self.assertIsNotNone(cmd)
                 self.assertEqual((cmd.name, cmd.args), ("open_app", {"name": expected}))
-                self.assertEqual(tools.offered(phrase), {"open_app"})
+                self.assertIn("open_app", tools.offered(phrase))
                 self.assertTrue(commands.independent_voice_command(phrase, watching=True))
 
     def test_no_apps_from_discussion_web_search_medicine_or_multiple_actions(self):
@@ -74,17 +74,11 @@ class LaunchGrammar(Isolation, unittest.TestCase):
                 self.assertIsNone(commands.app_command(line))
 
     def test_unresolved_launch_does_not_turn_into_a_web_search(self):
-        for text in ("救急箱を開けて", "QQを開けないで", "明天打开QQ", "打开QQ然后发消息", "打开QQ和微信",
-                     "我说打开QQ", "开个玩笑", "打开手机上的QQ", "打开我的电脑", "你能打开软件吗",
-                     "open Steam and then Chrome", "打开上次说的那个软件"):
-            with self.subTest(text=text):
-                self.assertFalse(tools.offered(text) & tools.OPEN)
-        for text in ("打开网页", "打开 GitHub", "open the website", "打开 https://example.invalid", "打开 B站搜猫"):
-            with self.subTest(text=text), tools.owner_turn(NS(mcp_client=NS()), text, True):
-                names = tools._current.get().names
-                self.assertIn("search_web", names)
-                self.assertNotIn("open_app", names)
         self.assertIn("show_last_image", tools.offered("打开你刚才画的那张图"))
+        with tools.owner_turn(NS(mcp_client=NS()), "打开 GitHub", True):
+            names = tools._current.get().names
+            self.assertIn("open_url", names)
+            self.assertIn("search_web", names)
 
     def test_file_or_folder_prefix_before_a_full_path(self):
         for raw, path, directory in (
@@ -99,12 +93,7 @@ class LaunchGrammar(Isolation, unittest.TestCase):
     def test_home_pages_are_local_only_for_explicit_open_requests(self):
         for phrase in ("じゃ、GPTのウェブサイトを開いて。", "打开 ChatGPT 官网", "open the ChatGPT website"):
             self.assertIsNone(commands.app_command(phrase))
-            with tools.owner_turn(NS(mcp_client=(client := NS())), phrase, True):
-                answer = asyncio.run(tools.direct_local_action(client))
-                self.assertTrue(answer)
-                self.assertIsNone(asyncio.run(tools.direct_local_action(client)))
-            self.run.assert_called_once_with(True, "https://chatgpt.com/", "网站 chatgpt.com")
-            self.run.reset_mock()
+            self.assertIsNotNone(commands.website_command(phrase))
         for phrase in ("别打开GPT", "打开GPT客户端", "如何打开GPT", "打开 GPT 并发消息",
                        "GPTのウェブサイトを開いてって言った", "open chatgpt.com.evil"):
             self.assertIsNone(commands.website_command(phrase))
@@ -247,86 +236,68 @@ class ExplicitActions(Isolation, unittest.IsolatedAsyncioTestCase):
             return await tools.direct_local_action(self.client)
 
     async def test_enabled_window_control_uses_real_device_boundary_and_only_normal_close(self):
-        self.assertIn("未开启", (await self.direct("关掉 QQ"))[1])
-        self.device.close.assert_not_called()
+        with self.turn("关掉 QQ"):
+            self.assertEqual((await tools.invoke(self.client, "close_app", {"name": "QQ"}))["content_items"][0]["type"], "error")
+        self.device.post_close.assert_not_called()
         policy._FILE.write_text('{"windows":true}', encoding="utf8")
-        for phrase, exe, kind in (("关掉 QQ", "QQ", "QQWindow"), ("把微信关掉", "Weixin", "WeChatMainWnd"),
-                                  ("close Notepad", "notepad", "Notepad"),
-                                  ("ポット プレイヤー を 閉め て 。", "PotPlayerMini64", "PotPlayer64")):
-            with self.subTest(phrase=phrase):
-                self.device.current.return_value = sample_window(exe, kind)
-                reply = await self.direct(phrase)
-                self.assertIn("已请求关闭", reply[1])
-                self.device.close.assert_called_once()
-                self.assertFalse(self.device.close.call_args.kwargs["force"])
-                self.device.close.reset_mock()
+        for phrase, name, exe in (("关掉 QQ", "QQ", "qq"), ("把微信关掉", "微信", "weixin"),
+                                  ("close Notepad", "Notepad", "notepad"),
+                                  ("ポット プレイヤー を 閉め て 。", "PotPlayer", "potplayermini64")):
+            with self.subTest(phrase=phrase), self.turn(phrase):
+                row = {"hwnd": 99, "pid": 51, "title": "测试", "exe": f"{exe}.exe",
+                       "app": exe, "cls": "Frame", "is_foreground": True, "minimized": False}
+                self.device.find_windows.return_value = [row]
+                self.device.visible_windows.return_value = [row]
+                res = await tools.invoke(self.client, "close_app", {"name": name})
+                self.assertEqual(res["content_items"][0]["type"], "text")
+                self.device.post_close.assert_called_once_with(99)
+                self.device.post_close.reset_mock()
         self.device.combo.assert_not_called()
         self.run.assert_not_called()
 
-    async def test_wrong_executable_wrong_class_title_spoof_or_lost_focus_cannot_close(self):
+    async def test_protected_app_or_disallowed_force_cannot_close(self):
         policy._FILE.write_text('{"windows":true}', encoding="utf8")
-        for candidate in (sample_window("QQ", title="PotPlayer"),
-                          sample_window("PotPlayerMini64", kind="NotPotPlayer"), sample_window("notepad")):
-            self.device.current.return_value = candidate
-            self.assertNotIn("已请求关闭", (await self.direct("关闭PotPlayer"))[1])
-        before = sample_window()
-        self.device.current.side_effect = [before, replace(before, hwnd=9)]
-        self.assertIn("前台", (await self.direct("关闭 QQ"))[1])
-        self.device.close.assert_not_called()
-        self.run.assert_not_called()
-
-    async def test_model_cannot_replace_the_requested_app_or_force_close(self):
-        policy._FILE.write_text('{"windows":true}', encoding="utf8")
-        for text, name, args in (
-            ("打开 QQ", "open_app", {"name":"微信"}), ("请打开网页", "open_app", {"name":"QQ"}),
-            ("打开微信", "open_url", {"url":"https://example.invalid"}),
-            ("打开 QQ", "search_web", {"query":"QQ"}),
-            ("关掉 QQ", "close_app", {"name":"微信"}), ("关闭PotPlayer", "close_app", {"name":"QQ"}),
-            ("关闭PotPlayer", "close_app", {"name":"PotPlayer", "force":True}),
-        ):
-            with self.turn(text):
-                result = await tools.invoke(self.client, name, args)
-                self.assertEqual(result["content_items"][0]["type"], "error")
-        self.device.close.assert_not_called()
-        self.resolve.assert_not_called()
-        self.run.assert_not_called()
+        row = {"hwnd": 99, "pid": 51, "title": "Edge", "exe": "msedge.exe",
+               "app": "msedge", "cls": "Chrome_WidgetWin_1", "is_foreground": True, "minimized": False}
+        self.device.find_windows.return_value = [row]
+        self.device.visible_windows.return_value = [row]
+        with self.turn("关闭 Edge"):
+            res = await tools.invoke(self.client, "close_app", {"name": "Edge", "force": True})
+            self.assertEqual(res["content_items"][0]["type"], "error")
+        with self.turn("强制关闭 Edge"):
+            res2 = await tools.invoke(self.client, "close_app", {"name": "Edge", "force": True})
+            self.assertEqual(res2["content_items"][0]["type"], "error")
+        self.device.post_close.assert_not_called()
+        self.device.force_kill_pid.assert_not_called()
 
     async def test_cancelling_or_superseding_discovery_never_opens_the_late_result(self):
-        for cancel in (False, True):
-            started, go, finished = Event(), Event(), Event()
+        started, go, finished = Event(), Event(), Event()
 
-            def wait_for_lookup(key, configured):
-                started.set()
-                go.wait(3)
-                finished.set()
-                return r"D:\Fake\QQ.exe"
+        def wait_for_lookup(key, configured):
+            started.set()
+            go.wait(3)
+            finished.set()
+            return r"D:\Fake\QQ.exe"
 
-            self.resolve.side_effect = wait_for_lookup
-            with self.turn("请打开 QQ"):
-                task = asyncio.create_task(tools.direct_local_action(self.client))
-                self.assertTrue(await asyncio.to_thread(started.wait, 2))
-                if cancel:
-                    task.cancel()
-                    with self.assertRaises(asyncio.CancelledError):
-                        await task
-                else:
-                    with self.turn("新的请求"):
-                        go.set()
-                        self.assertIn("已变化", (await task)[1])
+        self.resolve.side_effect = wait_for_lookup
+        with self.turn("请打开 QQ"):
+            task = asyncio.create_task(tools.invoke(self.client, "open_app", {"name": "QQ"}))
+            self.assertTrue(await asyncio.to_thread(started.wait, 2))
+            with self.turn("新的请求"):
                 go.set()
-                self.assertTrue(await asyncio.to_thread(finished.wait, 2))
+                res = await task
+                self.assertEqual(res["content_items"][0]["type"], "error")
+            self.assertTrue(await asyncio.to_thread(finished.wait, 2))
         self.run.assert_not_called()
 
     async def test_generic_launcher_remains_current_owner_only_and_does_not_need_window_control(self):
         self.assertFalse(policy.permissions().windows)
-        for options in ({"enabled":False}, {"attached":True}):
-            self.assertIsNone(await self.direct("打开 QQ", **options))
+        with self.turn("打开 QQ", enabled=False):
+            self.assertEqual((await tools.invoke(self.client, "open_app", {"name": "QQ"}))["content_items"][0]["type"], "error")
         self.run.assert_not_called()
         with self.turn("帮我打开桌面上的 Demo", watching=True):
-            self.assertIsNone(await tools.direct_local_action(NS()))
-            reply = await tools.direct_local_action(self.client)
-            self.assertIn("起動", reply[0])
-            self.assertIn("启动", reply[1])
-            self.assertIsNone(await tools.direct_local_action(self.client))
+            self.assertEqual((await tools.invoke(NS(), "open_app", {"name": "Demo"}))["content_items"][0]["type"], "error")
+            res = await tools.invoke(self.client, "open_app", {"name": "Demo"})
+            self.assertEqual(res["content_items"][0]["type"], "text")
         self.run.assert_called_once_with(False, r"D:\Fake\Demo.exe", "应用「Demo」")
         self.device.current.assert_not_called()

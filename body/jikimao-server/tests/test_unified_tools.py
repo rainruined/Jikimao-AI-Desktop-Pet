@@ -287,7 +287,28 @@ class UnifiedToolsTests(IsolatedAsyncioTestCase):
             self.assertIn("ctrl+w", msg3)
             self.assertEqual(fake_dev.combos[-1], (17, ord("W")))
 
-    async def test_browser_control_background_tab_last_tab_and_recent_fallback(self):
+    async def test_chat_draft_and_separate_enter_are_bound_to_one_recipient(self):
+        row = {"hwnd": 42, "pid": 77, "title": "QQ", "exe": "QQ.exe", "app": "qq",
+               "cls": "Chat", "is_foreground": True, "minimized": False}
+        dev = FakeDevice([row])
+        with patch.object(desktop_mod, "_device", side_effect=lambda: nullcontext(dev)):
+            for initial, final, allowed in (("QQ", "QQ", False), ("QQ", "乙 - QQ", False),
+                                             ("甲 - QQ", "乙 - QQ", False), ("甲 - QQ", "甲 - QQ", True)):
+                with self.subTest(initial=initial, final=final), tools.owner_turn(
+                        self.ctx, "帮我在 QQ 输入你好再回车", True, audio=True):
+                    row["title"] = initial
+                    dev.combos.clear()
+                    dev.pasted.clear()
+                    draft = await tools.invoke(self.client, "type_text",
+                                               {"text": "你好", "window_title": "QQ", "send": False})
+                    self.assertEqual(draft["content_items"][0]["type"], "text")
+                    self.assertEqual(dev.pasted, ["你好"])
+                    row["title"] = final
+                    result = await tools.invoke(self.client, "press_hotkey", {"keys": "enter", "window_title": "QQ"})
+                    self.assertEqual(result["content_items"][0]["type"], "text" if allowed else "error")
+                    self.assertEqual(dev.combos, [(13,)] if allowed else [])
+
+    async def test_browser_control_background_tab_last_tab_and_recent_identity(self):
         win = make_win(hwnd=301, title="Bilibili - Microsoft Edge")
         fake_dev = FakeDevice([{
             "hwnd": 301, "pid": 200, "title": win.title, "exe": "msedge.exe",
@@ -322,12 +343,19 @@ class UnifiedToolsTests(IsolatedAsyncioTestCase):
             self.assertEqual(fake_dev.closed, [301])
             self.assertIn("最后一个标签页", last_res)
 
-            # 4) Recent URL close survives redirects using note_url_launch
+            # 4) A matching caption by itself cannot bind a new launch.
             fake_dev.closed.clear()
             close_gpt.invoked = False
             strip._children = [tab_bili, tab_gpt]
             browser_windows.invalidate_recent()
             browser_windows.note_url_launch("https://chatgpt.com/auth/redirect?x=1", "网站 chatgpt.com")
+            with self.assertRaises(dpolicy.Refused):
+                browser_windows.control(fake_dev, {"action": "close_tab", "recent": True}, lambda: True)
+            self.assertFalse(close_gpt.invoked)
+            # A previous verified selection of this exact tab can still be closed.
+            tab_bili.selected, tab_gpt.selected = False, True
+            target = browser_windows._tabs(fake_dev, win, lambda: True)[1]
+            browser_windows._remember(browser_windows._generation, win, target.tab)
             recent_res = browser_windows.control(fake_dev, {"action": "close_tab", "recent": True}, lambda: True)
             self.assertTrue(close_gpt.invoked)
             self.assertIn("ChatGPT", recent_res)
@@ -347,6 +375,7 @@ class UnifiedToolsTests(IsolatedAsyncioTestCase):
         win_edge = make_win(hwnd=401, title="GitHub - Sign in - Microsoft Edge")
         with patch.object(browser_windows, "_rows", return_value=[win_edge]), \
                 patch.object(browser_windows, "_post_close", side_effect=fake_dev.post_close), \
+                patch.object(browser_batch, "_ordinary", return_value=True), \
                 patch.object(browser_batch, "_exists", return_value=False):
             batch_res = browser_batch.perform(fake_dev, {"action": "close_all_windows", "browser": "edge"}, lambda: True)
             self.assertIn("已全部关闭", batch_res)

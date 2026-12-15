@@ -2,9 +2,13 @@
 
 # 极其猫 · Gemini-chan
 
-**[下载 Windows x64 安装包](https://github.com/rainruined/jikimao/releases/download/v0.3.7/Gemini-Chan-0.3.7-Windows-x64.exe)** · [v0.3.7 预发布说明与校验值](https://github.com/rainruined/jikimao/releases/tag/v0.3.7) · [测试结果与已知限制](docs/verification-0.3.7.md)
+**AI Role Play · Long-Term Memory · Voice Chat**
 
-**极其猫是一款会语音聊天、能陪你追番、能顺手帮你操作电脑、还拥有长期记忆的 Windows 桌宠。** 借助 Gemini（或 DeepSeek、OpenAI 兼容接口与本地模型）的角色扮演能力，你可以养出性格各异的伙伴，和她们聊天、听歌、看番、画画，隔几天再接着聊。
+**[下载 Windows x64 安装包](https://github.com/rainruined/jikimao/releases/download/v0.3.8/Gemini-Chan-0.3.8-Windows-x64.exe)** · [v0.3.8 更新说明与校验值](https://github.com/rainruined/jikimao/releases/tag/v0.3.8) · [测试结果与已知限制](docs/verification-0.3.8.md)
+
+**极其猫是一款支持角色扮演、长期记忆和语音聊天的 Windows AI 桌宠。** 你来写她的性格、说话方式和你们的关系。每个角色都有自己的记忆，能想起你们一起追到了哪一集，也能在几天后接着聊上次没说完的话题。
+
+可以用 Gemini 让她扮演你设定的角色，也可以接入 DeepSeek、OpenAI 兼容接口或本地模型。
 
 [功能一览](#她能陪你做什么) · [安装](#安装) · [录制声纹](#录制声纹) · [选择模型](#选择模型) · [设定角色](#设定角色与桌面互动) · [语音与声线](#语音聊天与声线) · [桌面帮手](#桌面上的日常帮手) · [看番与记忆](#一起看番与长期记忆) · [隐私与备份](#隐私与备份)
 
@@ -40,7 +44,7 @@
 
 ## 安装
 
-1. 在本仓库的 **Releases → v0.3.7 → Assets** 下载 **`Gemini-Chan-0.3.7-Windows-x64.exe`**。适用于 64 位 Windows。安装包尚未签名，请先核对来源和校验值。
+1. 在本仓库的 **Releases → v0.3.8 → Assets** 下载 **`Gemini-Chan-0.3.8-Windows-x64.exe`**。适用于 64 位 Windows。安装包尚未签名，请先核对来源和校验值。
 2. 双击安装包，选好界面语言，再选一个有写入权限的空文件夹。默认创建桌面快捷方式，麦克风默认关闭。无需另装 Python 或 Node.js。
 3. 保留「启动极其猫，打开设置向导」的勾选，点「完成」。以后双击桌面快捷方式或安装目录里的 `极其猫.exe` 即可。
 
@@ -50,7 +54,7 @@
 在下载目录打开 PowerShell，运行下面这条命令。
 
 ```powershell
-Get-FileHash -LiteralPath '.\Gemini-Chan-0.3.7-Windows-x64.exe' -Algorithm SHA256
+Get-FileHash -LiteralPath '.\Gemini-Chan-0.3.8-Windows-x64.exe' -Algorithm SHA256
 ```
 
 对照可信发布页提供的 `SHA256SUMS.txt`，找到 EXE 那一行。整串数字和字母要一致。若有差异，请勿运行。
@@ -235,6 +239,6 @@ Get-FileHash -LiteralPath '.\Gemini-Chan-0.3.7-Windows-x64.exe' -Algorithm SHA25
 
 - 使用指南：[Windows 使用与打包](docs/windows.md) · [桌面操作与工具边界](docs/desktop-controls.md) · [声音、声纹与多音源](docs/voices.md) · [联网查梗、认人与单集评价](docs/research.md)
 - 记忆与陪伴：[陪看与观影回忆](docs/watch-recall.md) · [相处习惯与话题约定](docs/companion-growth.md) · [时间感知与按日回溯](docs/time-awareness.md)
-- 拓展与开发：[独立 QQ 分身](docs/qq.md) · [项目架构](docs/architecture.md) · [开发说明](docs/development.md) · [0.3.7 验收记录](docs/verification-0.3.7.md)
+- 拓展与开发：[独立 QQ 分身](docs/qq.md) · [项目架构](docs/architecture.md) · [开发说明](docs/development.md) · [0.3.8 验收记录](docs/verification-0.3.8.md)
 
 [服务端许可](body/jikimao-server/LICENSE)和[第三方组件声明](tools/windows/Attributions.txt)分别适用于所列部分。使用其他模型、语音和运行库前请核对授权。

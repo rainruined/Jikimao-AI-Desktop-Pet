@@ -1,6 +1,7 @@
 import asyncio
 from contextvars import ContextVar
 from copy import copy
+import re
 from typing import (
     AsyncIterator,
     List,
@@ -55,6 +56,32 @@ def _remember_raw_reply(agent, text):
     # Paired desktop replies are committed by bilingual.render after validation.
     if not getattr(agent, "_bilingual", False) and current_language() == "default":
         agent._add_message(text, "assistant")
+
+
+def _strip_media_from_messages(messages: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Return a copy of messages with bulky input_audio/image attachments dropped on tool follow-up rounds."""
+    cleaned: List[Dict[str, Any]] = []
+    for msg in messages:
+        if msg.get("role") == "user" and isinstance(msg.get("content"), list):
+            cleaned_parts = [
+                p for p in msg["content"]
+                if not (
+                    isinstance(p, dict)
+                    and p.get("type") in ("input_audio", "image_url", "image")
+                )
+            ]
+            if cleaned_parts:
+                cleaned.append({**msg, "content": cleaned_parts})
+                continue
+        cleaned.append(msg)
+    return cleaned
+
+
+def _format_tool_receipt(status: Optional[Dict[str, Any]]) -> str:
+    from ...local_reply_language import local_reply
+    pair = (desktop_answer.receipt(status) if status else None) or desktop_answer._UNKNOWN
+    lang = current_language()
+    return f"【日】{pair[0]}\n【中】{pair[1]}" if lang == "default" else local_reply(*pair, lang)
 
 
 class BasicMemoryAgent(AgentInterface):
@@ -577,6 +604,10 @@ class BasicMemoryAgent(AgentInterface):
 
         return messages
 
+    @staticmethod
+    def _strip_media_from_messages(messages: List[Dict[str, Any]]) -> None:
+        _strip_media_from_messages(messages)
+
     async def _claude_tool_interaction_loop(
         self,
         initial_messages: List[Dict[str, Any]],
@@ -587,6 +618,8 @@ class BasicMemoryAgent(AgentInterface):
         current_turn_text = ""
         pending_tool_calls = []
         current_assistant_message_content = []
+        last_terminal = None
+        ran_tools = False
 
         from ...companion_tools import for_turn
         for _round in range(6):
@@ -594,46 +627,56 @@ class BasicMemoryAgent(AgentInterface):
             stream = self._llm.chat_completion(messages, self._system, tools=active_tools or None)
             pending_tool_calls.clear()
             current_assistant_message_content.clear()
+            current_turn_text = ""
 
-            async for event in stream:
-                if event["type"] == "text_delta":
-                    text = event["text"]
-                    if text:
-                        self._commit_pending_chat_audio()
-                    current_turn_text += text
-                    yield text
-                    if (
-                        not current_assistant_message_content
-                        or current_assistant_message_content[-1]["type"] != "text"
-                    ):
-                        current_assistant_message_content.append(
-                            {"type": "text", "text": text}
+            try:
+                async for event in stream:
+                    if event["type"] == "text_delta":
+                        text = event["text"]
+                        if text:
+                            self._commit_pending_chat_audio()
+                        current_turn_text += text
+                        yield text
+                        if (
+                            not current_assistant_message_content
+                            or current_assistant_message_content[-1]["type"] != "text"
+                        ):
+                            current_assistant_message_content.append(
+                                {"type": "text", "text": text}
+                            )
+                        else:
+                            current_assistant_message_content[-1]["text"] += text
+                    elif event["type"] == "tool_use_complete":
+                        tool_call_data = event["data"]
+                        logger.info(
+                            f"Tool request: {tool_call_data['name']} (ID: {tool_call_data['id']})"
                         )
-                    else:
-                        current_assistant_message_content[-1]["text"] += text
-                elif event["type"] == "tool_use_complete":
-                    tool_call_data = event["data"]
-                    logger.info(
-                        f"Tool request: {tool_call_data['name']} (ID: {tool_call_data['id']})"
-                    )
-                    pending_tool_calls.append(tool_call_data)
-                    current_assistant_message_content.append(
-                        {
-                            "type": "tool_use",
-                            "id": tool_call_data["id"],
-                            "name": tool_call_data["name"],
-                            "input": tool_call_data["input"],
-                        }
-                    )
-                # elif event["type"] == "message_delta":
-                #     if event["data"]["delta"].get("stop_reason"):
-                #         stop_reason = event["data"]["delta"].get("stop_reason")
-                elif event["type"] == "message_stop":
-                    break
-                elif event["type"] == "error":
-                    logger.error(f"LLM API Error: {event['message']}")
-                    yield f"[Error from LLM: {event['message']}]"
+                        pending_tool_calls.append(tool_call_data)
+                        current_assistant_message_content.append(
+                            {
+                                "type": "tool_use",
+                                "id": tool_call_data["id"],
+                                "name": tool_call_data["name"],
+                                "input": tool_call_data["input"],
+                            }
+                        )
+                    elif event["type"] == "message_stop":
+                        break
+                    elif event["type"] == "error":
+                        logger.error(f"LLM API Error: {event['message']}")
+                        yield f"[Error from LLM: {event['message']}]"
+                        return
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                if ran_tools:
+                    logger.warning("Tool follow-up stream failed ({})", type(exc).__name__)
+                    if not current_turn_text.strip():
+                        fallback = _format_tool_receipt(last_terminal)
+                        _remember_raw_reply(self, fallback)
+                        yield fallback
                     return
+                raise
 
             if pending_tool_calls:
                 filtered_assistant_content = [
@@ -667,6 +710,8 @@ class BasicMemoryAgent(AgentInterface):
                     yield "[Error: ToolExecutor not configured]"
                     return
 
+                saw_pending = False
+                saw_unhandled = False
                 tool_executor_iterator = self._tool_executor.execute_tools(
                     tool_calls=pending_tool_calls,
                     caller_mode="Claude",
@@ -678,13 +723,27 @@ class BasicMemoryAgent(AgentInterface):
                             tool_results_for_llm = update.get("results", [])
                             break
                         else:
+                            if update.get("status") in ("completed", "error"):
+                                last_terminal = update
+                                if update.get("pending"):
+                                    saw_pending = True
+                                if update.get("unhandled_error"):
+                                    saw_unhandled = True
                             yield update
                 except StopAsyncIteration:
                     logger.warning(
                         "Tool executor finished without final results marker."
                     )
+                ran_tools = True
+
+                if saw_pending or saw_unhandled:
+                    fallback = _format_tool_receipt(None if saw_unhandled else last_terminal)
+                    _remember_raw_reply(self, fallback)
+                    yield fallback
+                    return
 
                 if tool_results_for_llm:
+                    messages = _strip_media_from_messages(messages)
                     from ...companion_tools import take_watch_frame
                     frame = take_watch_frame()
                     if frame:
@@ -693,9 +752,14 @@ class BasicMemoryAgent(AgentInterface):
                         }})
                     messages.append({"role": "user", "content": tool_results_for_llm})
 
-                # stop_reason = None
                 continue
             else:
+                visible = re.sub(r"<think>.*?</think>", "", current_turn_text, flags=re.S).strip()
+                if not visible and ran_tools and last_terminal and desktop_answer.receipt(last_terminal):
+                    fallback = _format_tool_receipt(last_terminal)
+                    _remember_raw_reply(self, fallback)
+                    yield fallback
+                    return
                 if current_turn_text:
                     _remember_raw_reply(self, current_turn_text)
                 return
@@ -715,6 +779,8 @@ class BasicMemoryAgent(AgentInterface):
         current_turn_text = ""
         pending_tool_calls: Union[List[ToolCallObject], List[Dict[str, Any]]] = []
         current_system_prompt = self._system
+        last_terminal = None
+        ran_tools = False
 
         from ...companion_tools import for_turn
         for _round in range(6):
@@ -743,53 +809,65 @@ class BasicMemoryAgent(AgentInterface):
             detected_prompt_json = None
             goto_next_while_iteration = False
 
-            async for event in stream:
-                if self.prompt_mode_flag:
-                    if isinstance(event, str):
-                        current_turn_text += event
-                        if prompt_dialogue:
-                            yield event
-                        elif not prompt_tools.possible_call(current_turn_text):
-                            prompt_dialogue = True
-                            yield current_turn_text
+            try:
+                async for event in stream:
+                    if self.prompt_mode_flag:
+                        if isinstance(event, str):
+                            current_turn_text += event
+                            if prompt_dialogue:
+                                yield event
+                            elif not prompt_tools.possible_call(current_turn_text):
+                                prompt_dialogue = True
+                                yield current_turn_text
+                        else:
+                            prompt_text_only = False
                     else:
-                        prompt_text_only = False
-                else:
-                    if event == "__API_NOT_SUPPORT_TOOLS__":
-                        logger.warning(
-                            f"LLM {getattr(llm, 'model', '')} has no native tool support. Switching to prompt mode."
-                        )
-                        self.prompt_mode_flag = True
-                        if self._json_detector:
-                            self._json_detector.reset()
-                        goto_next_while_iteration = True
-                        break
-                    if isinstance(event, str):
-                        if event:
-                            self._commit_pending_chat_audio()
-                        current_turn_text += event
-                        yield event
-                    elif isinstance(event, list) and all(
-                        isinstance(tc, ToolCallObject) for tc in event
-                    ):
-                        pending_tool_calls = event
-                        assistant_message_for_api = {
-                            "role": "assistant",
-                            "content": current_turn_text if current_turn_text else None,
-                            "tool_calls": [
-                                {
-                                    "id": tc.id,
-                                    "type": tc.type,
-                                    **({"extra_content": tc.extra_content} if tc.extra_content else {}),
-                                    "function": {
-                                        "name": tc.function.name,
-                                        "arguments": tc.function.arguments,
-                                    },
-                                }
-                                for tc in pending_tool_calls
-                            ],
-                        }
-                        break
+                        if event == "__API_NOT_SUPPORT_TOOLS__":
+                            logger.warning(
+                                f"LLM {getattr(llm, 'model', '')} has no native tool support. Switching to prompt mode."
+                            )
+                            self.prompt_mode_flag = True
+                            if self._json_detector:
+                                self._json_detector.reset()
+                            goto_next_while_iteration = True
+                            break
+                        if isinstance(event, str):
+                            if event:
+                                self._commit_pending_chat_audio()
+                            current_turn_text += event
+                            yield event
+                        elif isinstance(event, list) and all(
+                            isinstance(tc, ToolCallObject) for tc in event
+                        ):
+                            pending_tool_calls = event
+                            assistant_message_for_api = {
+                                "role": "assistant",
+                                "content": current_turn_text if current_turn_text else None,
+                                "tool_calls": [
+                                    {
+                                        "id": tc.id,
+                                        "type": tc.type,
+                                        **({"extra_content": tc.extra_content} if tc.extra_content else {}),
+                                        "function": {
+                                            "name": tc.function.name,
+                                            "arguments": tc.function.arguments,
+                                        },
+                                    }
+                                    for tc in pending_tool_calls
+                                ],
+                            }
+                            break
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                if ran_tools:
+                    logger.warning("Tool follow-up stream failed ({})", type(exc).__name__)
+                    if not current_turn_text.strip():
+                        fallback = _format_tool_receipt(last_terminal)
+                        _remember_raw_reply(self, fallback)
+                        yield fallback
+                    return
+                raise
             if goto_next_while_iteration:
                 continue
 
@@ -817,6 +895,8 @@ class BasicMemoryAgent(AgentInterface):
                         yield "[Error: ToolExecutor/MCPClient not configured for prompt mode]"
                         continue
 
+                    saw_pending = False
+                    saw_unhandled = False
                     tool_executor_iterator = self._tool_executor.execute_tools(
                         tool_calls=parsed_tools,
                         caller_mode="Prompt",
@@ -828,13 +908,27 @@ class BasicMemoryAgent(AgentInterface):
                                 tool_results_for_llm = update.get("results", [])
                                 break
                             else:
+                                if update.get("status") in ("completed", "error"):
+                                    last_terminal = update
+                                    if update.get("pending"):
+                                        saw_pending = True
+                                    if update.get("unhandled_error"):
+                                        saw_unhandled = True
                                 yield update
                     except StopAsyncIteration:
                         logger.warning(
                             "Prompt mode tool executor finished without final results marker."
                         )
+                    ran_tools = True
+
+                    if saw_pending or saw_unhandled:
+                        fallback = _format_tool_receipt(None if saw_unhandled else last_terminal)
+                        _remember_raw_reply(self, fallback)
+                        yield fallback
+                        return
 
                     if tool_results_for_llm:
+                        messages = _strip_media_from_messages(messages)
                         result_strings = [
                             res.get("content", "Error: Malformed result")
                             for res in tool_results_for_llm
@@ -858,6 +952,8 @@ class BasicMemoryAgent(AgentInterface):
                     yield "[Error: ToolExecutor/MCPClient not configured for OpenAI mode]"
                     continue
 
+                saw_pending = False
+                saw_unhandled = False
                 tool_executor_iterator = self._tool_executor.execute_tools(
                     tool_calls=pending_tool_calls,
                     caller_mode="OpenAI",
@@ -869,26 +965,29 @@ class BasicMemoryAgent(AgentInterface):
                             tool_results_for_llm = update.get("results", [])
                             break
                         else:
+                            if update.get("status") in ("completed", "error"):
+                                last_terminal = update
+                                if update.get("pending"):
+                                    saw_pending = True
+                                if update.get("unhandled_error"):
+                                    saw_unhandled = True
                             yield update
                 except StopAsyncIteration:
                     logger.warning(
                         "OpenAI tool executor finished without final results marker."
                     )
+                ran_tools = True
+
+                if saw_pending or saw_unhandled:
+                    fallback = _format_tool_receipt(None if saw_unhandled else last_terminal)
+                    _remember_raw_reply(self, fallback)
+                    yield fallback
+                    return
 
                 if tool_results_for_llm:
                     # 极其猫补丁：工具跑完后的二次回复不再重传庞大的原始音频/截图二进制，
                     # 防止 Gemini 重复处理 400KB WAV + 大图导致 20 秒雷霆大思考！
-                    for msg in messages:
-                        if msg.get("role") == "user" and isinstance(msg.get("content"), list):
-                            cleaned_parts = [
-                                p for p in msg["content"]
-                                if not (
-                                    isinstance(p, dict)
-                                    and p.get("type") in ("input_audio", "image_url")
-                                )
-                            ]
-                            if cleaned_parts:
-                                msg["content"] = cleaned_parts
+                    messages = _strip_media_from_messages(messages)
                     messages.extend(tool_results_for_llm)
                     # The first frame is ephemeral, never tool text, UI events or memory.
                     from ...companion_tools import take_watch_frame
@@ -901,6 +1000,12 @@ class BasicMemoryAgent(AgentInterface):
                 continue
 
             else:
+                visible = re.sub(r"<think>.*?</think>", "", current_turn_text, flags=re.S).strip()
+                if not visible and ran_tools and last_terminal and desktop_answer.receipt(last_terminal):
+                    fallback = _format_tool_receipt(last_terminal)
+                    _remember_raw_reply(self, fallback)
+                    yield fallback
+                    return
                 if current_turn_text:
                     _remember_raw_reply(self, current_turn_text)
                 return

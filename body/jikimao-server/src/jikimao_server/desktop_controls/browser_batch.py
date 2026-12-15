@@ -133,28 +133,19 @@ def _wait_for_destruction(hwnd, guard):
 
 
 def perform(device, args, guard, expected=""):
-    """Close all matching browser windows gently with WM_CLOSE."""
+    """Close all matching ordinary browser windows gently with WM_CLOSE, one by one."""
     brand = _brand(args)
     generation = browser._generation
     guard = browser._guarded(guard, generation, 14)
-    rows = [win for win in browser._rows(device, brand, guard) if win]
-    require(rows, browser._NO_WINDOW)
-    closed = 0
-    for win in rows:
+    windows = _snapshot(device, brand, guard)
+    require(windows, browser._NO_WINDOW)
+    for hwnd, win in windows.items():
         guard()
+        require(browser._safe(win) and _ordinary(hwnd), _BLOCKED)
         try:
-            browser._post_close(win.hwnd)
-            closed += 1
+            browser._post_close(hwnd)
         except Exception:
-            continue
+            raise Refused(_INCOMPLETE) from None
+        _wait_for_destruction(hwnd, guard)
     browser._remember(generation)
-    # Briefly wait for windows to finish closing so we can give accurate feedback.
-    for _ in range(15):
-        guard()
-        if not any(_exists(win.hwnd) for win in rows):
-            return _DONE
-        time.sleep(0.05)
-    remaining = sum(1 for win in rows if _exists(win.hwnd))
-    if remaining == 0:
-        return _DONE
-    return f"已向 {closed} 个浏览器窗口发送关闭请求，尚有 {remaining} 个窗口未关闭（可能有保存提示）。"
+    return _DONE

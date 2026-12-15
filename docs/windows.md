@@ -4,7 +4,7 @@
 
 ## 下载后怎么打开
 
-在 GitHub 的 **Releases** 里展开 0.3.7 的 **Assets**，下载 `Gemini-Chan-0.3.7-Windows-x64.exe`。运行桌宠只需这一个安装包。`Gemini-Chan-0.3.7-Source.zip` 是给想看代码或自己构建的人准备的。
+在 GitHub 的 **Releases** 里展开 0.3.8 的 **Assets**，下载 `Gemini-Chan-0.3.8-Windows-x64.exe`。运行桌宠只需这一个安装包。`Gemini-Chan-0.3.8-Source.zip` 是给想看代码或自己构建的人准备的。
 
 安装包适用于 Windows x64，包含 Python、桌面程序、本地语音识别、语音活动检测和声纹模型。无需管理员权限、旧版程序或代理。安装包尚未签名，请确认下载来源并核对同版 `SHA256SUMS.txt` 中的摘要。
 
@@ -14,16 +14,16 @@
 在文件资源管理器中打开下载目录，点地址栏，输入 `powershell` 并回车。把下面的命令粘贴到新窗口里，再按回车。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath '.\Gemini-Chan-0.3.7-Windows-x64.exe' | Select-Object -ExpandProperty Hash
+Get-FileHash -Algorithm SHA256 -LiteralPath '.\Gemini-Chan-0.3.8-Windows-x64.exe' | Select-Object -ExpandProperty Hash
 ```
 
 对照 `SHA256SUMS.txt` 中 EXE 那一行的整串数字和字母，大小写可以不同。若内容不一致，先别运行，重新核实来源和文件。
 
 </details>
 
-1. 双击下载的 EXE。先确认安装器选择的语言。默认会在安装包旁新建「极其猫 0.3.7」。如果它在「下载」里，而你打算定期清空下载目录，点「浏览」换个地方，例如 `D:\Apps\Jikimao`。请选择可写的空文件夹。
+1. 双击下载的 EXE。先确认安装器选择的语言。默认会在安装包旁新建「极其猫 0.3.8」。如果它在「下载」里，而你打算定期清空下载目录，点「浏览」换个地方，例如 `D:\Apps\Jikimao`。请选择可写的空文件夹。
 2. 在「启动选项」里决定是否创建桌面快捷方式。默认勾选，同名快捷方式会保留。麦克风默认关闭，想打字就保持原样。
-3. 安装结束时，保留「启动极其猫，打开设置向导」的勾选，点「完成」。下次双击桌面的「极其猫 0.3.7」或安装目录里的 `极其猫.exe`。
+3. 安装结束时，保留「启动极其猫，打开设置向导」的勾选，点「完成」。下次双击桌面的「极其猫 0.3.8」或安装目录里的 `极其猫.exe`。
 
 ## 界面语言和回复语言
 
@@ -231,13 +231,13 @@ node --test frontend-app/tests/*.test.cjs frontend-app/src/services/toolFeedback
 
 ```powershell
 $run = 'D:\Build\Jikimao\work\jkm-本次构建的目录名'
-& $python -B tools/export_source.py "$base\out\Gemini-Chan-0.3.7-Source.zip"
+& $python -B tools/export_source.py "$base\out\Gemini-Chan-0.3.8-Source.zip"
 & $python -B tools/check_watch_calendar.py --client "$run\app\client" --temp "$base\tmp" --snapshot "$base\tmp\calendar.png"
-& $python -B tools/windows/release_page.py "$base\out" --version 0.3.7 --example "$base\tmp\calendar.png"
+& $python -B tools/windows/release_page.py "$base\out" --version 0.3.8 --example "$base\tmp\calendar.png"
 ```
 
 源码导出遵循当前目录的 Git 忽略规则。脚本会检查本机数据路径、常见密钥格式和二进制内容，只允许清单中已核对摘要的 PNG 和 GIF，并拒绝覆盖现有压缩包。已经被 Git 跟踪的内容仍会进入检查。自动检查无法识别所有私人内容，发布前请复查清单和文件。
 
 `index.html` 内嵌插画和日历示例，使用同一目录下的相对链接。`SHA256SUMS.txt` 对应公开 EXE 和源码 ZIP。脚本不上传任何文件，发现个人版文件名时会停止生成。若单独在网页上发布，要让页面、校验文件和两个下载链接分别指向可访问的实际文件。
 
-[打开 0.3.7 验收记录](verification-0.3.7.md)
+[打开 0.3.8 验收记录](verification-0.3.8.md)

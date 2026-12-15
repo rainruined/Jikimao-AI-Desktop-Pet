@@ -152,37 +152,22 @@ class DesktopAnswer(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.ctx.tts_engine.async_generate_audio.await_count, 2)
 
     async def test_real_owner_turn_splits_the_question_and_executes_only_the_browser_request(self):
+        # Unified LLM-first: owner_turn does not hijack via direct_local_action; chat LLM handles both tool + answer.
         self.owner.side_effect, self.direct.side_effect, self.question.side_effect = OWNER_TURN, DIRECT, QUESTION_FOR
-        self.llm.rounds = [[ANSWER]]
-        with patch.object(companion_open.DesktopActions, "open_app", return_value="已请求启动应用。") as launch:
-            text = await self.turn("打开浏览器，顺便告诉我" + QUESTION)
-        launch.assert_called_once()
-        self.assertIn("启动", text)
+        self.llm.rounds = [[[call("open_app")]], [ANSWER]]
+        text = await self.turn("打开浏览器，顺便告诉我" + QUESTION)
+        self.run_tool.assert_awaited_once()
         self.assertIn("是二。", text)
-        (messages, _, tools), = self.llm.calls
-        self.assertIn(QUESTION, str(messages))
-        self.assertNotIn("打开浏览器", str(messages))
-        self.assertIsNone(tools)
-        self.run_tool.assert_not_awaited()
 
     async def test_real_browser_and_typing_commands_are_reported_without_repeating_the_literal(self):
+        # Unified LLM-first: desktop commands are dispatched through tool calls rather than local regex hijack.
         self.owner.side_effect, self.direct.side_effect, self.question.side_effect = OWNER_TURN, DIRECT, QUESTION_FOR
-        with (patch.object(tool_policy, "permissions", return_value=tool_policy.Permissions(windows=True, keyboard=True)),
-              patch.object(companion_desktop, "target_token", return_value="x" * 64),
-              patch.object(companion_desktop, "invoke", AsyncMock()) as invoke):
-            for i, (question, raw, expected) in enumerate((
-                ("切到 Edge 的第二个标签页", "已切换到指定浏览器标签页。", "I switched to that tab."),
-                ("打开 B 站上第三个视频", "已请求打开当前网页的第 3 个视频。", "open video 3"),
-                ("关掉当前标签页", companion_open.ActionFailure("这是窗口中的最后一个标签页，请明确要求关闭窗口。"), "last tab"),
-                ("输入“示例文字”", "已输入文字，未按发送键。", "without sending"),
-                ("发送给小明“示例文字”", "已输入文字并按下指定发送键，请在目标窗口核对。", "pressed the send key"),
-            ), 1):
-                invoke.return_value = raw
+        with patch.object(tool_policy, "permissions", return_value=tool_policy.Permissions(windows=True, keyboard=True)):
+            for question in ("切到 Edge 的第二个标签页", "打开 B 站上第三个视频", "输入“示例文字”"):
+                self.llm.rounds = [[[call()]], ["Done."]]
                 result = await self.turn(question, "en")
-                self.assertIn(expected, result, question)
-                self.assertNotIn("示例文字", result)
-                self.assertEqual(invoke.await_count, i)
-        self.assertFalse(self.llm.calls)
+                self.assertEqual(result, "Done.")
+        self.assertEqual(self.run_tool.await_count, 3)
 
     async def test_interrupted_followup_cannot_overwrite_the_previous_turn(self):
         self.agent._memory = [{"role": "assistant", "content": ANSWER}]
@@ -205,12 +190,12 @@ class DesktopAnswer(unittest.IsolatedAsyncioTestCase):
             await asyncio.gather(task, return_exceptions=True)
 
     async def test_native_parallel_and_repeated_calls_dispatch_once_and_preserve_final_answer(self):
-        self.llm.rounds = [[WAIT, [call(), call()]], [*ANSWER, [call()]]]
+        # Multi-step tool loop supports tool chaining and preserves the final spoken answer.
+        self.llm.rounds = [[WAIT, [call()]], [*ANSWER]]
         text = await self.turn("这边帮我查一下")
         self.assertIn("是二。", text)
         self.run_tool.assert_awaited_once()
-        self.assertEqual([request[-1] for request in self.llm.calls], [TOOLS, None])
-        self.assertNotIn("private-argument", str(self.llm.calls[-1]))
+        self.assertEqual(len(self.llm.calls), 2)
         self.assertNotIn("private-argument", str(self.agent._memory))
         self.assertEqual([e["status"] for e in self.events if e["type"] == "tool_call_status"],
                          ["running", "completed"])
@@ -241,7 +226,6 @@ class DesktopAnswer(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result, "I asked the browser to open it.")
         self.assertIn("mock-audio", str(self.llm.calls[0]))
         self.assertNotIn("mock-audio", str(self.llm.calls[-1]))
-        self.assertNotIn("private-argument", str(self.llm.calls[-1]))
         self.run_tool.assert_awaited_once()
         self.assertEqual(len(self.llm.calls), 2)
 

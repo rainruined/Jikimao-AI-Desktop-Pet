@@ -82,7 +82,8 @@ def target_label() -> str:
 
 
 class _Action:
-    def __init__(self, name, args, expected, still_allowed):
+    def __init__(self, name, args, expected, still_allowed, chat_draft=None):
+        self.chat_draft = chat_draft
         self.name = name
         self.args = args
         self.expected = expected
@@ -185,7 +186,8 @@ class _Action:
                 return browser_windows.control(device, self.args, self.active, expected=self.expected)
             if self.name in {"type_text", "press_hotkey"}:
                 from .desktop_controls import keyboard_target
-                return keyboard_target.execute(device, self.name, self.args, self.expected, self.active)
+                return keyboard_target.execute(device, self.name, self.args, self.expected, self.active,
+                                               draft=self.chat_draft)
             if self.name == "close_app":
                 return window_targets.close(device, self.args, self.active)
             win = self.check(device)
@@ -233,7 +235,7 @@ class _Action:
 async def invoke(
     name: str, args: dict, *, base_url: str, api_key: str, model: str,
     expected_token: str = "", allow_capture: bool = False, allow_force: bool = False,
-    still_allowed: Callable[[], bool] | None = None,
+    still_allowed: Callable[[], bool] | None = None, chat_draft=None,
 ) -> str:
     """Execute only a validated, owner-authorized request. Never queue stale input."""
     try:
@@ -242,7 +244,7 @@ async def invoke(
             require(allow_force is True, "需要明确要求强制关闭。")
         if name == "click_on_screen":
             require(allow_capture is True, "本轮未请求视觉定位。")
-        action = _Action(name, values, expected_token, still_allowed)
+        action = _Action(name, values, expected_token, still_allowed, chat_draft)
         require(_busy.acquire(blocking=False), "另一项桌面操作尚未结束。")
         try:
             if name == "click_on_screen":

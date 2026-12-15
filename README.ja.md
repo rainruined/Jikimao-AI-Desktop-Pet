@@ -2,9 +2,13 @@
 
 # とてもねこ（Totemo Neko）
 
-**[Windows x64 版をダウンロード](https://github.com/rainruined/jikimao/releases/download/v0.3.7/Gemini-Chan-0.3.7-Windows-x64.exe)** · [v0.3.7 プレビュー版のリリースノートとチェックサム](https://github.com/rainruined/jikimao/releases/tag/v0.3.7) · [テスト結果と既知の制限](docs/verification-0.3.7.md)
+**AI ロールプレイ · 長期記憶 · 音声チャット**
 
-**とてもねこは、おしゃべり・アニメの同時視聴・日常のPC操作のお手伝い・長期記憶までそなえた Windows 用のデスクトップペットです。** Gemini（ほか DeepSeek、OpenAI 互換 API、ローカルモデル対応）のロールプレイを活かして、いろんな性格の子を育て、会話や音楽、アニメ、お絵かきを楽しみながら、何日たっても話の続きを楽しめます。
+**[Windows x64 版をダウンロード](https://github.com/rainruined/jikimao/releases/download/v0.3.8/Gemini-Chan-0.3.8-Windows-x64.exe)** · [v0.3.8のリリースノートとチェックサム](https://github.com/rainruined/jikimao/releases/tag/v0.3.8) · [テスト結果と既知の制限](docs/verification-0.3.8.md)
+
+**とてもねこは、好きなキャラクターと声で話せる Windows 用の AI デスクトップペットです。** 性格や口調、あなたとの関係を自由に設定できます。思い出はキャラクターごとに残るので、一緒にアニメを何話まで観たかを聞いたり、数日前の話の続きをしたりできます。
+
+ロールプレイには Gemini のほか、DeepSeek、OpenAI 互換 API、ローカルモデルも使えます。
 
 **会話例**　あなた「ただいま。今日はもうくたくた」
 
@@ -52,7 +56,7 @@
 
 Windows x64 に対応しています。Python や Node.js を別途インストールする必要はありません。
 
-1. このリポジトリの **Releases** で **v0.3.7** を開き、**Assets** から `Gemini-Chan-0.3.7-Windows-x64.exe` をダウンロードします。
+1. このリポジトリの **Releases** で **v0.3.8** を開き、**Assets** から `Gemini-Chan-0.3.8-Windows-x64.exe` をダウンロードします。
 2. インストーラーにはコード署名がありません。入手元を確かめ、下の手順で同じリリースの `SHA256SUMS.txt` と照合してから、EXE をダブルクリックしてください。
 3. インストーラーで「日本語」を選ぶと、そのまま日本語で初期設定を進められます。インストール先を変更する場合は、書き込み可能な空のフォルダーを選んでください。初期設定ではデスクトップにショートカットが作成され、「起動時にマイクを自動でオンにする」はオフです。
 4. 「とてもねこを起動して初期設定を開く」にチェックを入れたまま「完了」を押すと、初期設定が始まります。次回からはデスクトップのショートカットか、インストール先の `极其猫.exe` をダブルクリックします。
@@ -63,7 +67,7 @@ Windows x64 に対応しています。Python や Node.js を別途インスト�
 EXE を保存したフォルダーで PowerShell を開き、次のコマンドを実行します。表示された `Hash` の値と、`SHA256SUMS.txt` で同じ EXE の名前がある行の値を見比べてください。一致しない場合は実行を控えてください。
 
 ```powershell
-Get-FileHash -LiteralPath '.\Gemini-Chan-0.3.7-Windows-x64.exe' -Algorithm SHA256
+Get-FileHash -LiteralPath '.\Gemini-Chan-0.3.8-Windows-x64.exe' -Algorithm SHA256
 ```
 </details>
 
@@ -133,7 +137,7 @@ Get-FileHash -LiteralPath '.\Gemini-Chan-0.3.7-Windows-x64.exe' -Algorithm SHA25
 
 ## どんな子と過ごしたいですか？
 
-v0.3.7 に付属する「軽量版」の jikimao は、まばたきをしたり、なでると表情を変えたり、おしゃべりに合わせて口を動かしたりします。ちびキャラ姿（chibi）を表情ごとにあらかじめ画像にして切り替えるので、Live2D Cubism Core は不要です。
+v0.3.8 に付属する「軽量版」の jikimao は、まばたきをしたり、なでると表情を変えたり、おしゃべりに合わせて口を動かしたりします。ちびキャラ姿（chibi）を表情ごとにあらかじめ画像にして切り替えるので、Live2D Cubism Core は不要です。
 
 ![公開版に付属する「軽量版」の jikimao が表情を変える様子](docs/media/light.gif)
 

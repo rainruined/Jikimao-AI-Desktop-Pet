@@ -1,4 +1,4 @@
-极其猫　Windows x64　0.3.7
+极其猫　Windows x64　0.3.8
 @INTRO@
 
 English · Guide.en.txt　　日本語 · Guide.ja.txt　　한국어 · Guide.ko.txt

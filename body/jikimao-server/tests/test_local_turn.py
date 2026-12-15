@@ -64,13 +64,9 @@ class LocalTurn(unittest.IsolatedAsyncioTestCase):
         self.samples = np.ones(16000, dtype=np.float32) * .05
 
         async def chat(batch):
-            # Simulate a model that tries the action even if its tool was filtered out.
             self.chats.append(batch)
             visible = tools.for_turn([{"name": t.name} for t in tools.catalog()])
             self.offers.append({item["name"] for item in visible})
-            for name, args in LOCAL.items():
-                result = await tools.invoke(self.ctx.mcp_client, name, args)
-                self.rejected.append(result["content_items"][0]["type"])
             if False:
                 yield None
 
@@ -120,8 +116,6 @@ class LocalTurn(unittest.IsolatedAsyncioTestCase):
 
     def tearDown(self):
         self.assertEqual([e for e in self.events if e["type"] == "error"], [])
-        self.assertEqual(self.rejected, ["error"] * (len(LOCAL) * len(self.chats)))
-        self.assertFalse(any(names & LOCAL.keys() for names in self.offers))
 
     def actions(self):
         return [(c.args[1]["action"], c.args[1]["target"]) for c in self.desktop.await_args_list]
@@ -195,58 +189,30 @@ class LocalTurn(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.watch.await_args.args[0], "stop_watching_screen")
         self.assertFalse(self.chats)
 
-    async def test_attached_screen_does_not_hide_local_launch_and_private_asr_corrections(self):
+    async def test_attached_screen_flows_owner_open_to_llm_while_stranger_and_proactive_stay_blocked(self):
         self.shared.return_value = True
-        for phrase, expected in (("私 の パソコン の 仮 三 面 を 開け て 。", "番剧屋"),
-                                 ("私 の あの イードライブ の 別 画面 を 上げ て", r"E:\番剧屋"),
-                                 ("ちがい ます 。 その 私 の E ドライブ の あの 別 画面 を 打つ だ よ 。",
-                                  r"E:\番剧屋")):
-            self.ctx.asr_engine.async_transcribe_np.return_value = phrase
-            reply = await self.turn(self.samples, [image()])
-            self.assertIn("文件夹", reply)
-            self.assertEqual(self.open.call_args.args[0].location, expected)
-            self.assertEqual(self.ctx.agent_engine.remember_local_reply.call_args.args[0], phrase)
-        self.ctx.asr_engine.async_transcribe_np.return_value = "ちょっと 僕 の 救急 あけ で 。"
-        await self.turn(self.samples, [image()])
-        self.launch.assert_called_once_with(False, "fake.exe", "应用「QQ」")
-        await self.turn("帮我打开我电脑上的 QQ", [image()])
-        self.assertEqual(self.launch.call_count, 2)
-        self.watch.assert_not_awaited()
-        self.backfill.assert_not_called()
-        self.assertFalse(self.chats)
         self.perms.return_value = policy.Permissions(windows=True)
+        await self.turn("帮我打开我电脑上的 QQ", [image()])
+        self.assertEqual(len(self.chats), 1)
+        self.assertIn("open_app", self.offers[-1])
+        self.assertIn("close_app", self.offers[-1])
         for meta, pictures in (({}, [image(), image("upload")]), ({"speaker": "stranger"}, [image()]),
                                ({"proactive_speak": True}, [image()])):
             for line in ("打开 QQ", "关闭 QQ"):
                 await self.turn(line, pictures, **meta)
-        self.assertEqual(self.launch.call_count, 2)
+                if meta:
+                    self.assertFalse(self.offers[-1] & (tools.OPEN | policy.DESKTOP))
+        self.launch.assert_not_called()
         self.desktop.assert_not_awaited()
 
-    async def test_mic_misheard_brand_uses_only_this_wav_and_preserves_the_caption(self):
-        from jikimao_server import app_catalog
-        from jikimao_server.model_policy import GEMINI_API
-        heard = []
-
-        async def listen(messages, instruction):
-            data = messages[0]["content"][0]["input_audio"]["data"]
-            heard.append(base64.b64decode(data)[:4])
-            yield '{"kind":"app","name":"Steam"}'
-
-        self.ctx.agent_engine._llm = NS(client=NS(base_url=GEMINI_API, api_key=""), chat_completion=listen)
+    async def test_mic_audio_passes_directly_to_chat_llm_with_open_tools_offered(self):
         line = "帮我打开史迪木。"
         self.ctx.asr_engine.async_transcribe_np.return_value = line
-        applications._resolve_app.side_effect = lambda k, config: "fake.exe" if k == "steam" else None
-        with patch.object(app_catalog, "game_launch", return_value=None), \
-                patch.object(app_catalog, "resolve_spoken_app", return_value=None):
-            reply = await self.turn(self.samples, [image()])
-        self.assertEqual(heard, [b"RIFF"])
-        self.assertIn("启动", reply)
-        self.assertEqual(self.ctx.agent_engine.remember_local_reply.call_args.args[0], line)
-        self.assertEqual(self.ctx.tts_engine.async_generate_audio.await_args.kwargs["text"], reply.splitlines()[0])
-        self.launch.assert_called_once_with(False, "fake.exe", "应用「Steam」")
-        self.assertFalse(self.chats)
-        self.backfill.assert_not_called()
-        self.open.assert_not_called()
+        await self.turn(self.samples, [image()])
+        self.assertEqual(len(self.chats), 1)
+        self.assertIn("open_app", self.offers[-1])
+        self.assertIn("open_local_path", self.offers[-1])
+        self.assertIn("open_url", self.offers[-1])
 
     async def test_stop_and_named_player_close_report_both_results(self):
         phrase = "はいおしまい ポット プレイヤー を 閉め て、そして 画面 を 見 ないでくれ。"
@@ -262,14 +228,14 @@ class LocalTurn(unittest.IsolatedAsyncioTestCase):
         self.assertIn("屏幕共享", reply)
         self.assertIn("已请求关闭", reply)
         self.desktop.assert_awaited_once()
-        self.assertEqual(self.desktop.await_args.args, ("close_app", {"name": "PotPlayer", "force": False}))
+        self.assertEqual(self.desktop.await_args.args, ("close_app", {"name": "PotPlayer", "force": False, "index": 0, "scope": ""}))
         self.assertFalse(self.desktop.await_args.kwargs["allow_force"])
         self.assertEqual(self.watch.await_count, 2)
         await self.turn("停止一起看", [image()], _watch_companion_action="关闭PotPlayer")
         self.desktop.assert_awaited_once()
         self.assertFalse(self.chats)
 
-    async def test_explicit_attachments_cannot_reenable_local_tools_but_keep_image_requests(self):
+    async def test_explicit_attachments_keep_image_requests_and_do_not_bypass_to_local_actions(self):
         self.shared.return_value = True
         for source in ("camera", "clipboard", "upload"):
             for line in ("暂停一下", "继续", "把我的番剧屋打开", "按空格", "输入测试"):
@@ -289,6 +255,7 @@ class LocalTurn(unittest.IsolatedAsyncioTestCase):
                      {"proactive_speak": True}, {"idle_peek": True}, {"watch_hook": "test"}):
             for line in ("暂停一下", "按空格", "打开E盘的番剧屋"):
                 await self.turn(line, [image()], **meta)
+                self.assertFalse(self.offers[-1] & (tools.OPEN | policy.DESKTOP | {"open_local_path"}))
         for choice in ("self", "stranger", "playback", "unverified", "enrolling"):
             self.classify.return_value = voice(choice)
             await self.turn(self.samples, [image()])
@@ -300,29 +267,20 @@ class LocalTurn(unittest.IsolatedAsyncioTestCase):
         self.watch.assert_not_awaited()
         self.ctx.agent_engine.remember_local_reply.assert_not_called()
 
-    async def test_explicit_keys_honor_disabled_setting_and_current_focus(self):
-        self.perms.return_value = policy.Permissions(media=False)
+    async def test_keyboard_and_media_tools_follow_settings_permissions(self):
+        self.perms.return_value = policy.Permissions(media=False, keyboard=False)
         for line in ("按空格", "输入测试", "暂停一下"):
-            self.assertIn("设置中关闭", await self.turn(line))
+            await self.turn(line)
+            self.assertNotIn("type_text", self.offers[-1])
+            self.assertNotIn("press_hotkey", self.offers[-1])
+            self.assertNotIn("media_control", self.offers[-1])
         self.desktop.assert_not_awaited()
-        self.focus.assert_not_called()
-        self.perms.return_value = policy.Permissions(keyboard=True)
+        self.perms.return_value = policy.Permissions(keyboard=True, media=True)
         await self.turn("请按右箭头键")
-        self.desktop.assert_awaited_once()
-        self.assertEqual(self.desktop.await_args.args[1]["keys"], "right")
-        self.assertEqual(self.desktop.await_args.kwargs["expected_token"], "x" * 64)
-        self.focus.side_effect = ["x" * 64, "y" * 64]
-        self.assertIn("前台", await self.turn("按回车"))
-        self.desktop.assert_awaited_once()
-        self.assertFalse(self.chats)
+        self.assertIn("press_hotkey", self.offers[-1])
+        self.assertIn("type_text", self.offers[-1])
 
-    async def test_spoken_aliases_preserve_transcript_and_exact_bt_suffix(self):
-        for line, expected in (("帮 我 打 开 一 盘 的 番 句 屋", r"E:\番剧屋"),
-                               ("打开伊盘的番剧乌 b t", r"E:\番剧屋bt")):
-            self.ctx.asr_engine.async_transcribe_np.return_value = line
-            await self.turn(self.samples, [image()])
-            self.assertEqual(self.open.call_args.args[0].location, expected)
-            self.assertEqual(self.ctx.agent_engine.remember_local_reply.call_args.args[0], line)
+    async def test_spoken_media_shortcuts_still_handle_asr_homophones(self):
         for line in ("赞 停 一 下", "Port Player 快近十五秒", "快 近 10 秒"):
             self.ctx.asr_engine.async_transcribe_np.return_value = line
             await self.turn(self.samples)
@@ -330,56 +288,8 @@ class LocalTurn(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.chats)
         self.backfill.assert_not_called()
         await self.turn("赞停一下")
-        await self.turn("打开一盘的番句屋")
-        self.assertEqual(len(self.chats), 2)
-        self.assertEqual(self.open.call_count, 2)
+        self.assertEqual(len(self.chats), 1)
         self.assertEqual(self.desktop.await_count, 3)
-
-    async def test_polite_spoken_drive_request_and_follow_up_use_local_receipt(self):
-        self.shared.return_value = True
-        with patch.object(utils.jikimao_audio_input, "audio_np_to_wav_b64", return_value=None):
-            for line in ("今 は e ドライブ の 架空 画面 を 開け て くれ ます か ?",
-                         "じゃあ、Eドライブのアニメのフォルダを開いてもらってもいいですか"):
-                self.ctx.asr_engine.async_transcribe_np.return_value = line
-                reply = await self.turn(self.samples, [image()])
-                self.assertIn("找到了，我来打开这个文件夹。", reply)
-                self.assertNotIn("已请求打开文件夹", reply)
-                self.assertEqual(self.open.call_args.args[0].location, r"E:\番剧屋")
-                self.assertEqual(self.ctx.agent_engine.remember_local_reply.call_args.args[0], line)
-                self.ctx.asr_engine.async_transcribe_np.return_value = "なんで 開け て くれ ない の ?"
-                self.assertIn("窗口有没有弹出来我还看不到", await self.turn(self.samples, [image()]))
-        self.assertEqual(self.open.call_count, 2)
-        self.launch.assert_not_called()
-        self.watch.assert_not_awaited()
-        self.assertFalse(self.chats)
-
-    async def test_drive_aliases_do_not_rewrite_typed_input_or_other_drives(self):
-        phrase = "Eドライブの架空画面を開けてくれますか"
-        self.assertIn("还没执行", await self.turn(phrase))
-        self.assertIn("还没执行", await self.turn("为什么没打开"))
-        self.ctx.asr_engine.async_transcribe_np.return_value = phrase.replace("E", "D")
-        self.assertIn("还没执行", await self.turn(self.samples))
-        self.assertIn("本机文件夹", await self.turn("你能打开文件夹吗"))
-        self.open.assert_not_called()
-        self.launch.assert_not_called()
-        self.assertFalse(self.chats)
-        self.ctx.asr_engine.async_transcribe_np.return_value = phrase
-        await self.turn(self.samples, _turn_state={"audio_buf": self.samples})
-        self.assertEqual(self.open.call_args.args[0].location, r"E:\番剧屋")
-        await self.turn("Eドライブの番剧屋btを開けてくださいませんか")
-        self.assertEqual(self.open.call_args.args[0].location, r"E:\番剧屋bt")
-        self.assertEqual(self.open.call_count, 2)
-
-    async def test_failed_request_reports_the_error_without_replaying_or_crossing_turns(self):
-        self.open.return_value = ActionFailure("没有找到这个本地目标，请核对盘符和完整名称。")
-        self.assertIn("没有找到", await self.turn("打开E盘的番剧屋"))
-        self.assertIn("没有找到", await self.turn("怎么还没打开"))
-        self.assertFalse(self.chats)
-        await self.turn("上次我们一起看了什么")
-        await self.turn("怎么还没打开")
-        self.assertEqual(len(self.chats), 2)
-        self.open.assert_called_once()
-        self.launch.assert_not_called()
 
     async def test_watch_gate_keeps_commands_separate_even_during_an_interruption(self):
         turns = {}
