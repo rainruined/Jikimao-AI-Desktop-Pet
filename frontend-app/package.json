@@ -1,0 +1,30 @@
+{
+  "name": "jikimao-desktop-pet",
+  "version": "1.0.0",
+  "description": "Clean open-source Live2D desktop pet frontend (React + TypeScript + Vite + Electron) for jikimao-server compatible backends.",
+  "main": "./electron/main.cjs",
+  "private": false,
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "vite build",
+    "deploy": "node scripts/deploy.mjs",
+    "build:deploy": "npm run build && npm run deploy"
+  },
+  "dependencies": {
+    "@ricky0123/vad-web": "^0.0.24",
+    "lucide-react": "^0.460.0",
+    "onnxruntime-web": "1.14.0",
+    "pixi-live2d-display-lipsyncpatch": "^0.5.0-ls-8",
+    "pixi.js": "^7.4.2",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11"
+  }
+}

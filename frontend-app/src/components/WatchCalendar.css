@@ -1,0 +1,108 @@
+.watch-calendar { display: grid; gap: 12px; font-size: 12px; color: #f4efff; }
+.watch-calendar * { min-width: 0; }
+.watch-calendar button {
+  appearance: none; border: 0; border-radius: 7px; background: transparent;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: inherit; font: inherit; cursor: pointer; padding: 4px 7px; font-size: 12px;
+}
+.watch-calendar button:focus-visible { outline: 2px solid #dfccff; outline-offset: 1px; }
+.watch-calendar button:hover:not(:disabled) { background-color: rgba(207,188,255,.18); }
+.watch-calendar button:disabled { opacity: .32; cursor: default; }
+.wc-bar, .wc-month, .wc-month-foot, .wc-bar h3, .wc-entry header, .watch-calendar h4 {
+  display: flex; align-items: center; gap: 6px;
+}
+.wc-bar h3 { margin-right: auto; font-size: 14px; font-weight: 600; }
+.wc-bar svg, .watch-calendar h4 svg, .wc-empty svg { color: #cbb3ff; }
+.wc-bar button { background-color: rgba(255,255,255,.07); }
+.watch-calendar .wc-icon { width: 26px; height: 26px; padding: 0; }
+.wc-sheet {
+  padding: 10px 11px 7px; border-radius: 16px;
+  background: linear-gradient(135deg, rgba(147,110,218,.19), rgba(76,79,122,.16));
+  border: 1px solid rgba(224,205,255,.17);
+}
+.wc-month { justify-content: space-between; font-size: 14px; margin: 0 0 8px; }
+.wc-grid { display: grid; grid-template-columns: repeat(7,1fr); justify-items: center; row-gap: 3px; }
+.wc-grid > span { color: #c6bcd9; font-size: 11px; line-height: 18px; }
+.wc-grid > button {
+  width: min(100%, 32px); height: 29px; font-variant-numeric: tabular-nums;
+  font-size: 13px; border-radius: 9px; padding: 0 0 2px; position: relative; color: #e2dced;
+}
+.wc-grid button[data-watched] { color: #fff; background: rgba(179,145,255,.17); }
+.wc-grid button[data-watched]::after {
+  content: ""; position:absolute; bottom: 2px; left: calc(50% - 2px);
+  background: #7cf1cb; width: 4px; height: 4px; border-radius: 50%;
+}
+.wc-grid button[aria-current] { box-shadow: inset 0 0 0 1px #b9a5e9; }
+.wc-grid button[aria-pressed=true], .wc-grid button[aria-pressed=true]:hover:not(:disabled) {
+  color: #281b44; background: #dccbff; font-weight: 700;
+}
+.wc-grid button[data-watched][aria-pressed=true]::after { background: #54359e; }
+.wc-month-foot { border-top: 1px solid #ffffff18; padding: 7px 0 0; margin-top: 8px; min-height: 29px; }
+.wc-month-foot span { color: #d8cde8; margin-right: auto; }
+.wc-month-foot button, .wc-empty button { color: #e2d2ff; padding-inline: 4px; text-decoration: underline; text-underline-offset: 3px; }
+.watch-calendar h4 { font-size: 13px; margin: 2px 0 9px; font-weight: 600; }
+.watch-calendar h4 span { margin-left: auto; font-size: 11px; color: #d5cde5; font-weight: 400; }
+.wc-entry { border-radius: 13px; padding: 12px; background: #ffffff0c; border: 1px solid #ffffff1f; }
+.wc-entry + .wc-entry { margin-top: 9px; }
+.wc-entry header { align-items: flex-start; gap: 10px; }
+.wc-entry header strong { flex: 1; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.wc-entry header span { color: #e3d4ff; font-size: 11px; border-radius: 6px; background: #ac87ec26; padding: 2px 6px; }
+.wc-time { display: flex; gap: 10px; margin-top: 3px; color: #c6badb; font-variant-numeric: tabular-nums; font-size: 11px; }
+.wc-entry p { line-height: 1.7; color: #f0ebfa; margin-top: 7px; overflow-wrap: anywhere; user-select: text; }
+.wc-words { margin-top: 9px; display: grid; grid-template-columns: 33px 1fr; align-items: baseline; color: #b7e7dd; }
+.wc-words + .wc-words { color: #dac2ff; }
+.wc-words p { border-left: 2px solid #ffffff30; padding-left: 9px; color: #f6f3ff; }
+.wc-words p:first-child { margin-top: 0; }
+.wc-empty { padding: 12px 14px; display: grid; justify-items: center; gap: 7px; text-align: center; }
+.wc-empty strong { font-size: 13px; }
+.wc-empty p, .wc-hint, .wc-muted { line-height: 1.7; color: #d2c7df; }
+.wc-hint { font-size: 11px; text-align: center; }
+
+.console-shell .watch-calendar {grid-template-columns:minmax(295px,.9fr) minmax(0,1.16fr); gap:20px 26px; align-items:start; font-size:14px}
+.console-shell .wc-bar {grid-column:1/-1;gap:10px}
+.console-shell .wc-bar h3 {font-size:19px;gap:10px;margin-block:0}
+.console-shell .wc-bar button {height:30px;min-width:30px;padding-inline:10px}
+.console-shell .wc-sheet {padding:16px;grid-column:1; grid-row:2}
+.console-shell .wc-month {font-size:16px; margin:0 0 18px}
+.console-shell .wc-grid {gap:5px}
+.console-shell .wc-grid button {position:relative;min-height:38px;font-size:14px}
+.console-shell .wc-grid button[data-note]::before {
+  content:"";position:absolute;top:5px;right:6px;width:5px;height:5px;background:#ffc9a7;transform:rotate(45deg);
+}
+.console-shell .wc-grid button[data-note][aria-pressed=true]::before {background:#7c436e}
+.console-shell .wc-month-foot {margin-top:16px;font-size:12px}
+.console-shell .wc-timeline {grid-column:2;grid-row:2/span 2}
+.console-shell .wc-hint {grid-column:1;grid-row:3;font-size:12px}
+.console-shell .wc-entry {padding:14px 16px}
+.console-shell .wc-entry header strong {font-size:16px}
+.console-shell .watch-calendar h4 {font-size:15px;gap:8px}
+.console-shell .wc-words {grid-template-columns:42px minmax(0,1fr)}
+.console-shell .wc-empty {padding:28px 12px;line-height:1.75}
+.console-shell .wc-empty strong {font-size:15px}
+.console-shell .diary-note {background:#ffffff08;border:1px solid #ffffff20;padding:14px 16px;border-radius:15px;margin-bottom:20px}
+.diary-note > div {display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:#ded1ff}
+.diary-note > div span {font-size:12px;color:#beb6d4}
+.diary-note > div strong {margin-right:auto;font-size:15px;color:#f6f4ff}
+.diary-note textarea {
+  width:100%;min-height:100px;max-height:260px;resize:vertical;font:inherit;line-height:1.8;
+  margin:12px 0 9px;padding:10px 12px;background:#211e2e;color:white;
+  border:1px solid #ffffff1f;border-radius:10px;user-select:text;
+}
+.diary-note textarea:focus {outline:1px solid #b9a1ff}
+.diary-note textarea::placeholder {color:#a59bb8}
+.diary-note .diary-actions span {margin-right:auto}
+.diary-note .diary-actions button {background:#ffffff0c;padding:7px 10px;gap:5px}
+.diary-note .diary-actions .diary-save {color:#261b42;background:#c4adfc;font-weight:600}
+.diary-note .diary-actions .diary-save:hover:not(:disabled) {background:#d5c5ff}
+@media(max-width:840px) {
+  .console-shell .watch-calendar {display:flex;flex-direction:column;align-items:stretch;gap:14px}
+  .console-shell .wc-grid button {min-height:29px}
+}
+
+.watch-calendar :is(.wc-month-foot,.wc-time,h4) { flex-wrap:wrap }
+.watch-calendar :is(.wc-empty,.wc-muted,.diary-actions span,.wc-hint) { overflow-wrap:anywhere }
+.watch-calendar .wc-words { grid-template-columns:minmax(33px,max-content) minmax(0,1fr); column-gap:8px }
+.wc-muted button,.wc-empty button { margin-inline-start:4px }
+.diary-note .diary-actions { justify-content:flex-end }
+.diary-note .diary-actions span { line-height:1.5 }
+.diary-note .diary-actions button { flex-shrink:0 }

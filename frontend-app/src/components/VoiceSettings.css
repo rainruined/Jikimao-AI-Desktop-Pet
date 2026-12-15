@@ -1,0 +1,97 @@
+.panel-tabs.has-voice-tab { grid-template-columns:1.12fr 1.1fr .72fr 1.08fr; gap:2px; padding-inline:7px }
+.panel-tabs.has-voice-tab button { padding-inline:2px; gap:4px; white-space:nowrap }
+.voice-link,.voice-current,.voice-title,.voice-engine,.voice-preset,.voice-controls,.voice-refresh,.voice-controls .ghost-btn {
+  display:flex; align-items:center; gap:7px;
+}
+.voice-link,.voice-current {
+  background:linear-gradient(118deg,#b598ff36,#a18afe0a); padding:11px;
+  border:1px solid #c8adff4d; border-radius:12px; color:#f2ecff; font-size:13px;
+}
+.voice-link { cursor:pointer }
+.voice-link span { margin-left:auto; font-size:12px; color:#e2d4ff }
+.voice-current { gap:12px; margin-bottom:2px }
+.voice-current svg,.voice-link svg { color:#d9c5ff; flex-shrink:0 }
+.voice-current div { min-width:0 }
+.voice-current b { display:block; margin-top:2px }
+.voice-settings small { font-size:11px; color:#d1c9e5 }
+.voice-settings .voice-engines,.voice-settings .voice-presets { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px }
+.voice-engine,.voice-preset {
+  border:1px solid #ffffff21; border-radius:10px; color:#f5f2fc; background:#ffffff09;
+  padding:8px 10px; cursor:pointer; text-align:left; font-size:12px;
+}
+.voice-engine span { display:grid; gap:1px }
+.voice-engine svg,.voice-preset svg { color:#ccbcff; flex-shrink:0 }
+.voice-preset { padding:9px 8px; gap:6px }
+.voice-preset small { margin-left:auto; white-space:nowrap }
+.voice-settings :is(.voice-engine,.voice-preset)[aria-pressed=true] { background:#ae90ff35; border-color:#c7aeff }
+.voice-settings :is(.voice-engine,.voice-preset):enabled:hover { background:#a98aff49; border-color:#c7aeffab }
+.voice-settings :is(button,select,input):focus-visible { outline:2px solid #cbb6ff; outline-offset:1px }
+.voice-title { font-size:12px; color:#dbcaff; margin-top:2px }
+.voice-title .select-input { width:auto; padding:4px 6px }
+.voice-refresh { margin-left:auto; background:transparent; color:#dbcaff; font-size:11px; border:0; cursor:pointer; padding:3px 0 }
+.voice-controls .ghost-btn { font-size:12px }
+.voice-settings p[role=status] { padding:8px 10px; background:#b794ff1f; border-radius:8px; color:#f1eafa }
+.voice-settings .slider-row { margin:2px 0 }
+.voice-settings .voice-feature {
+  padding:10px; gap:10px; border-color:#c7aef84f;
+  background:linear-gradient(120deg,#9e76d82b,#75549118)
+}
+.voice-settings .voice-feature b { font-size:14px; letter-spacing:.04em }
+.voice-settings .voice-feature:last-child svg { color:#f6badc }
+.voice-settings .voice-title small { margin-left:auto }
+.voice-settings .voice-more { color:#d1c9e5; font-size:12px }
+.voice-settings .voice-more summary { cursor:pointer; padding:2px 0 }
+.voice-settings .voice-more[open] summary { margin-bottom:6px }
+.voice-settings .voice-tones { display:grid; grid-template-columns:repeat(3,minmax(0,1fr));gap:5px }
+.voice-tones .voice-engine { padding:7px 3px; gap:4px; justify-content:center }
+.voice-settings .voice-featured .voice-feature { padding:7px 9px;gap:7px }
+.voice-settings .voice-compare .voice-engine { justify-content:center; padding:10px 7px }
+.voice-settings .voice-compare .voice-engine[data-bii=natural] { border-color:#bea6ff70 }
+.voice-settings .voice-compare .voice-engine[data-bii=natural][aria-pressed=true] { background:#a687ff4d; border-color:#d4c3ff }
+.voice-settings .voice-delivery { display:flex;align-items:center;justify-content:space-between;gap:5px }
+.voice-settings .voice-delivery button { padding:6px 9px }
+.voice-settings .voice-delivery button span { color:#dfceff }
+.voice-settings .voice-delivery small { text-align:right }
+.voice-settings .voice-featured .voice-feature:first-child:nth-last-child(odd) { grid-column:1/-1 }
+.voice-settings .voice-featured .voice-feature:first-child:nth-last-child(odd) span {
+  display:flex; align-items:center; flex-wrap:wrap; gap:2px 10px
+}
+.voice-settings .voice-tones .voice-follow { grid-column:1/-1; gap:7px; padding:8px }
+.voice-settings .voice-follow small { color:#ded2f8; font-size:11px }
+
+.voice-japanese {
+  display:grid; gap:7px; min-width:0; padding:10px; border-radius:12px;
+  border:1px solid #bda3ff5c; background:linear-gradient(115deg,#8f6dc723,#67489312);
+}
+.voice-japanese .select-input { width:100%; max-width:100%; text-overflow:ellipsis }
+.voice-japanese .voice-credit { overflow-wrap:anywhere; color:#f4edff; user-select:text }
+.voice-japanese small { line-height:1.45 }
+.voice-pack-switch {
+  justify-self:start; color:#dfccff; border:0; background:transparent;
+  cursor:pointer; font-size:12px; padding:2px 0;
+}
+.voice-pack-switch:hover { text-decoration:underline }
+
+/* Give translated engine names and user-defined voice labels room to wrap. */
+.voice-settings { container-type:inline-size; overflow-wrap:anywhere }
+.voice-settings :is(fieldset,.voice-japanese) { grid-template-columns:minmax(0,1fr) }
+.voice-settings :is(.voice-engine,.voice-preset,.voice-title,.voice-delivery,.voice-current) > :not(svg) {
+  min-width:0; max-width:100%
+}
+.voice-settings :is(.voice-engine,.voice-preset,.voice-pack-switch,.voice-controls button) {
+  min-width:0; max-width:100%; white-space:normal; overflow-wrap:anywhere; line-height:1.4
+}
+.voice-settings :is(.voice-title,.voice-controls,.voice-delivery,.voice-follow) { flex-wrap:wrap }
+.voice-settings .voice-delivery small { margin-left:auto }
+.voice-settings .voice-title small { text-align:right }
+.voice-settings :is(small, p) { line-height:1.5 }
+.voice-settings .select-input { text-overflow:ellipsis }
+@container (max-width:420px) {
+  .voice-settings .voice-preset { display:grid; grid-template-columns:auto minmax(0,1fr); row-gap:0 }
+  .voice-settings .voice-preset small { grid-column:2; margin-left:0; white-space:normal }
+  .voice-settings .voice-tones { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
+@container (max-width:310px) {
+  .voice-settings :is(.voice-engines,.voice-presets,.voice-tones,.voice-source) { grid-template-columns:minmax(0,1fr) }
+  .voice-settings .voice-title small { margin-left:0; text-align:left }
+}

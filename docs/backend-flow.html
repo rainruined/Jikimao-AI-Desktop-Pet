@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>极其猫 · 一次对话怎样发生</title>
+<style>
+:root{--ink:#172d3a;--muted:#4a6271;--fresh:#00695e;--soft:#e3f4ee;--line:#d6e2e3;--old:#465e78}
+*{box-sizing:border-box}
+body{margin:0;background:#f5f8f8;color:var(--ink);font:16px/1.6 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1180px;padding:30px 36px 48px;margin:auto}
+header,.brand,nav,.tag,.num,.point{display:flex;align-items:center}
+header{justify-content:space-between;gap:14px}
+.brand{font-weight:760;font-size:17px;gap:10px;color:var(--fresh)}
+.stamp{color:var(--muted);font-size:13px}
+.logo{display:grid;place-items:center;background:#0c7268;width:32px;height:32px;border-radius:10px;color:white}
+.logo i{display:block;background:white;width:7px;height:7px;border-radius:50%;box-shadow:-5px -5px 0 -1px white,5px -5px 0 -1px white}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(26px,3.2vw,40px);letter-spacing:-.025em;line-height:1.25;margin:20px 0 8px}
+.intro{font-size:15px;color:var(--muted)}
+nav{gap:8px;flex-wrap:wrap;margin:24px 0 17px}
+button{border:1px solid #bdcfce;border-radius:28px;background:white;font:inherit;line-height:1.25;font-size:15px;font-weight:650;color:#384e5c;cursor:pointer;padding:10px 19px}
+button:hover{border-color:var(--fresh)}
+button[aria-pressed=true]{background:var(--fresh);border-color:var(--fresh);color:white}
+button:focus-visible{outline:3px solid #ef9456;outline-offset:3px}
+.flow{display:grid;grid-template-columns:34% 1fr;gap:16px 44px;padding:0 0 20px}
+.tag{justify-content:space-between;gap:4px;font-weight:700;padding:12px 18px;border-radius:14px;color:white;background:var(--old);font-size:17px}
+.tag small{font-weight:500;opacity:.9;font-size:13px}
+.tag.dev{background:var(--fresh)}
+.block{position:relative;background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 18px;box-shadow:0 2px 2px #19393404}
+.block.new{border-color:#b5d8cf}
+h3{font-size:17px;line-height:1.42}
+.block p{margin-top:5px;font-size:14px;color:var(--muted)}
+.block.new h3{color:var(--fresh)}
+.num{font-size:13px;display:inline-flex;justify-content:center;font-weight:740;font-variant-numeric:tabular-nums;color:var(--old);width:23px;margin-right:8px}
+.old:after{position:absolute;left:100%;top:calc(50% - 1px);content:"";height:2px;width:44px;background:#91aaa9}
+.new:before{content:"";display:block;border:solid #779794;border-width:0 2px 2px 0;padding:4px;transform:rotate(-45deg);position:absolute;left:-13px;top:calc(50% - 5px)}
+.down:after{content:"";position:absolute;height:17px;top:100%;width:2px;left:50%;background:#89b6a9}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.chips span{background:var(--soft);border-radius:7px;padding:4px 10px;font-size:13px;color:#125b51}
+.chips span+span:before{content:"→";font-weight:600;margin-right:7px;opacity:.75}
+.note{display:grid;grid-template-columns:1fr 1.3fr;align-items:center;gap:22px;background:#173748;border-radius:18px;color:white;padding:20px 24px}
+.note h2{font-size:19px;font-weight:660}
+.note p{color:#d0e0eb;font-size:14px;margin-top:6px}
+.point{display:grid;grid-template-columns:minmax(78px,auto) 1fr 84px;gap:12px;font-size:14px;margin:10px 0}
+.point b{font-variant-numeric:tabular-nums;text-align:right;font-weight:620}
+.bar{height:10px;background:#ffffff18;border-radius:6px;overflow:hidden}
+.bar em{display:block;background:#b4c9e8;height:100%;border-radius:6px}
+.point:last-child em{background:#79e9c7}
+.totals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.stat{padding:13px 16px;border-radius:12px;background:#ffffff0e;border:1px solid #ffffff20}
+.stat small{display:block;color:#d0e0eb;font-size:13px}.stat b{display:block;color:#90f0ce;line-height:1.6;font-size:clamp(18px,3vw,26px);font-variant-numeric:tabular-nums}
+footer{font-size:13px;color:var(--muted);margin-top:18px}
+footer strong{color:var(--ink)}
+@media(max-width:780px){main{padding:20px 16px 35px}.flow{gap:12px 22px;grid-template-columns:38% 1fr}.tag{padding:10px 12px;flex-wrap:wrap}.old:after{width:22px}.block{padding:12px}.num{display:none}.note{grid-template-columns:1fr;gap:8px}.down:after{height:13px}nav{margin:16px 0}button{padding:9px 15px}}
+@media(max-width:560px){.flow{display:block}.tag{display:none}.block{margin:0;border-radius:0}.old{margin-top:14px;border-radius:12px 12px 0 0;background:#f0f4f9}.new{border-radius:0 0 12px 12px}.new:before,.down:after,.old:after{display:none}.block h3:before{content:"原版 · ";font-size:12px;color:var(--old)}.revised .old h3:before{content:"之前 · "}.new h3:before{content:"开发版 · ";color:var(--fresh)}.stamp{font-size:12px}button{padding:8px 12px;font-size:14px}.note{padding:16px}.point{grid-template-columns:auto 1fr auto;gap:8px}}
+@media print{body{background:white}main{padding:0}nav button:not([aria-pressed=true]){display:none}.tag,.note{print-color-adjust:exact}.block,.note{break-inside:avoid}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="brand"><span class="logo" aria-hidden="true"><i></i></span>极其猫</div><span class="stamp">后端结构对照　·　API 开发版</span></header>
+<h1>一句话怎样变成回应</h1>
+<p class="intro">选一个场景，看看桌宠怎样接收输入、找回记忆，再开口说话。</p>
+<nav aria-label="切换场景"></nav>
+<section aria-live="polite" id="diagram"></section>
+<footer><strong>同一角色，一份记忆。</strong> 换外观不会换掉角色的记忆。不同角色只共享你在设置里明确填写的名字和称呼。历史库保存在本机。使用 API 聊天时，选中的上下文会交给当前服务。此图仅展示虚构示例，离线可看。 <a href="memory-cases.html" style="color:var(--fresh)">查看 52 道记忆题与回答</a></footer>
+</main>
+<script>
+const examples = [
+{tab:"日常问候",title:"我回来啦！",rows:[
+["输入由聊天窗口触发","桌宠使用本机原版服务。","识别这是一句简单问候","保留原聊天窗口。本机判断意图，纯问候省去工具说明和额外分类请求。",["用户文字","判断是否需要看图、听音或回忆"]],
+["沿用近期对话","聊天、角色和窗口状态有部分复用。","只带必要的短期信息","快速回应保留角色设定、核心记忆、称呼和简短近况。同一聊天的另一个窗口也能接上。",["同一角色与会话","最近最多 8 条","精简事实卡"]],
+["使用原配置中的模型","原安装通过本机代理转发。","简单输入走 Flash-Lite","普通对话用 Flash。涉及情绪、看番或历史的话题继续用主模型。",["本地选择","3.5 Flash-Lite","minimal"]],
+["合成并发送声音","使用本机 VOICEVOX。","日文就绪时开始合成","继续接收中文字幕，音频与字幕按顺序发送。已有语音服务会被复用。",["日文首句","猫使ビィ · 显卡合成","音频和字幕"]]],
+metric:["问候到首包音频","每条路径各 6 句，均直连 Gemini，使用同一预热的猫使ビィ声线。问候加速主要来自自动选择轻量模型。同主模型这轮更慢。普通聊天各 3 句，原版 2,762 ms，开发版 2,025 ms。未计扬声器播放。","原版 · Flash",2044.5,"新版 · Flash",2783,"ms","新版 · 自动",576]},
+{tab:"接续旧会话",title:"翻翻以前的聊天，风铃放在哪儿？",rows:[
+["本机已有分段记录","每段聊天放在单独的 JSON 文件，事实与追番摘要保留在 Markdown。","先做本机预演和备份","关闭两个版本，在私有目录检查原件。正式迁移只写入没有个人数据的开发版，原版仍可用。",["选择本角色","逐文件校验","独立备份"]],
+["按会话打开记录","重新打开某段会话可以看见这段对话。","保存每段聊天的原本边界","导入时保留角色、原文、时间戳与附加信息。逐段导出比对，核对最近消息及本地索引。",["原版 JSON","SQLite","回读核对"]],
+["启动时读取历史","其他会话的细节可能没有写入长期画像。","窗口与形态都能接续","两个窗口可以接上这个角色最近的同一段对话。所有形态沿用同一份长期记忆。待确认的桌面动作由各窗口分别处理。",["最近一段","普通聊天最多 24 条","本轮单独处理"]],
+["查找旧记录","过去聊过的物品可能已经离开短期上下文。","明确要求翻旧聊天才跨会话","“刚才”只查这段。说“翻翻以前的聊天”后，会在同角色历史中查本人原话，排除旁人、助手猜测和已归档的线索。",["只读本机记录","不开网页","按线索引用"]]],
+metric:["合成记忆题通过数","两版各 52 题。核对交给模型的证据和应排除的信息，覆盖角色隔离、旧话、追番与留白。跨会话请求另做功能测试。这个分数只反映固定题目的检索表现。","原版",12,"开发版",52,"/52"]},
+{tab:"找回旧话",title:"还记得那条贝壳项链挂在哪吗？",rows:[
+["载入一段历史","整份聊天以 JSON 文件管理，长对话的读写随文件变慢。","先定位角色和会话","换形态仍是同一个角色。当前消息有独立编号，只读当前消息之前的对话。",["角色 ID","会话 ID","消息编号"]],
+["最近记录优先","时间久了，关键词可能落到最近窗口之外。","有回忆意图才检索更早的话","本地索引找候选，再核对原文。只取用户证据，不把桌宠的猜测当作主人说过的话。",["SQLite 全文索引","原句复核","最多 3 条原话"]],
+["事实与聊天分开读","旧条目、改口和同名人物容易混在一起。","检查对象、时间和归档状态","区分同一人的项链与铜钱。查最初记录和问现在的答案分开处理。",["排除旁人和已归档线索","保留明确更正"]],
+["模型生成回答","证据不足时可能把相关片段拼成答案。","有依据时复述，没依据时留白","项链挂在衣架左边。换成从没提过的手镯，回答“记不清”。",["引用仅用于本轮","不重复写回历史"]]],
+metric:["查找一万条旧消息中的线索","同一 SQLite 会话，8 个低频线索、25 轮本地中位数。只统计检索。","普通扫描",16.67,"全文索引",1.04,"ms"]},
+{tab:"陪看吐槽",slug:"watch",title:"一起来看番吧",baseline:"改动前的开发版",rows:[
+["说话和插话争用同一连接","语音识别还没出结果时，自动回应有时会抢先开始。","先听清你说了什么","本人语音正在识别时，先不插话。收到开看确认后等第一帧，听到“好的，今天就到这里”则结束本次共享。",["本人语音优先","等共享回执","结束后丢弃旧音频"]],
+["只等高分镜头","默认档要求安静至少三分钟，再等一个高分片段。","按剧情决定多久接一句","自然档约一分钟，有明显反差可以早点接话。暂停、片尾、重复镜头和已经讲过的话题都可以跳过。",["轻量观察","最近三个话题","静默档不插话"]],
+["观察和发言采用同一模型","连续取样和偶尔认真说一句需要的能力不同。","发言前再看一眼","默认 Gemini 直连用 Lite 观察、Hydrogen 接话。打开制作资料选项后，只用可靠的片名查 Bangumi。若最新画面已经无关就安静。",["核对新画面","可选制作资料","一句日语与中文"]],
+["发起尝试就开始等待","即使没有发出声音，也可能错过下一次适合接话的机会。","等有效回应再计入发言间隔","空回复、忙碌和失败只作短暂退让。看番关闭或你开口时，撤回仍在准备的发言。",["过期请求作废","失败时短暂等待","继续看新镜头"]]],
+summary:["480 次该怎么理解？","电脑本地时间午夜重置。每次观察、自动点评或重试各计一次。按每 25 秒观察、每分钟点评一次估算，可连续看约 2 小时 20 分钟。手动聊天不占这笔用量。",[["每日看番上限","480 次"],["后台总上限","600 次"]]]},
+{tab:"人物弧光",slug:"arc",title:"这家伙，像不像我们以前看过的千岁？",baseline:"早期开发版",rows:[
+["记下一段剧情摘要","几句概括未必说明当时是谁做了什么。","保留具体的行动和处境","例如，起初他在人前抢风头，后来同伴被围住，他先走了出去。人物的选择和我们当时的看法分开记录。",["画面里的动作","双方各自的原话","对应的作品"]],
+["按片名和进度取回记录","记不清集数，人物之前的选择就容易被漏掉。","记不清集号，也能讲那一幕","平时可以依据共同观看时间回想片段。剧情顺序不明时保留疑问。重看时按已确认的进度排除后续情节。",["核对同一角色","按观看时间回忆","重看防剧透"]],
+["相似的词容易带出其他人","指定人物时，泛指的“像以前谁”可能覆盖你说的名字。","先认清你点名的是谁","先核对作品、人物和叫法，再比具体动作和反差。若没有证据就留白，不拿另一个相似的人替代。",["明确点名优先","同名歧义留白","可以追问哪里像"]],
+["一句玩笑容易变成固定设定","只听到一个人说过的外号，不能确认两个人都这样叫。","分清谁说过“嘉豪”","自己临时起梗、你单方面使用和双方用过的称呼分开处理。你纠正后旧线索要退让，角色核心设定保持不变。",["各自的看法","双方都用过的梗","依据新经历改观"]]],
+summary:["558 场虚构观影记录","51 个独立情景。正例要求同时找对人物、作品和对应场次。另检查同作、重看、其他角色与无关动作。只验证检索，不代表真实视频识别率。",[["正确联想","16 / 16"],["没有误触","35 / 35"]]]},
+{tab:"操作和字幕",slug:"controls",title:"暂停一下",baseline:"改动前的开发版",rows:[
+["整屏透明窗口","立绘只在角落显示，透明区域仍可能影响播放器或浏览器。","只保留立绘和气泡占用的区域","平时窗口不争键盘焦点。打开输入框或控制台才接收键盘。面板默认停靠在立绘旁边，也能手动拖动。",["紧凑窗口","鼠标经过不激活","置顶可切换"]],
+["依赖模型选工具","说出清楚的单个操作时，也可能收到一段解释。","明确的单条请求在本机核对","分别说“暂停一下”和“打开 E 盘的动画收藏”。PotPlayer 直接查询和控制播放，网页需要唯一可识别的系统媒体会话。",["确认本人指令","核对目标与权限","实际结果再回复"]],
+["按句号拆开文字","分析示例、分段或缺译可能挤掉应该显示的中文。","按语种成对交付","先过滤分析和示例。日文就绪可预合成。正式回复只缺最后一行翻译时，只把那一句交给同一模型服务补译一次。",["提前合成","配齐双语字幕","再进对话记忆"]],
+["恢复播放可能沿用旧声音","暂停或换集后，尚未交付的旧片段仍可能赶来。","保留剧情，清除过期的内容","暂停保留当集笔记。恢复后只收新音频。切换角色、换番和断线也会让迟到的回包失效。",["旧音频失效","分角色保存","本人随时可打断"]]],
+summary:["六轮中日语音指令","真实语音识别和隔离的桌面窗口使用合成语音与虚拟画布。没有录真实桌面、控制真实播放器或验证浏览器硬件叠加。",[["取得新画面","3 / 3"],["确认停止共享","3 / 3"]]]},
+{tab:"一起看番",title:"《星灯》第三集，我们各自猜了什么？",rows:[
+["根据观看状态触发","看番与聊天都可能触发桌宠发言。","先确认输入来源","看番与日常偷看各自授权，主动说话共用冷却与预算。",["本轮允许的素材","观察","是否需要插话"]],
+["近期剧情滚动更新","长时间后，早期画面和双方猜测可能掉出窗口。","分开记录画面和两人的发言","结束时选出有依据的名场面、预测及后续揭晓。作品资料与共同经历分开。",["短期时间线","片名、季别和集数","角色专属档案"]],
+["按近期作品寻找相关信息","同名作品与外传可能互相干扰。","先筛作品和进度，再找证据","只问进度时只给日期、片名和集数。未收录的外传不借用正篇剧情。",["正篇和外传分开","限定剧集","分辨发言人"]],
+["按已有资料回复","一段摘要难以还原当时的分歧。","保留不同意见","主人猜守门人会回港口，桌宠猜会留在月球。联网补充的资料不会自动变成一起看过的经历。",["主人原话","桌宠原话","按进度回答"]]],
+metric:["片名和集数匹配","450 个虚构组合，比较本轮检索修改前后。这里只测查档，不测画面理解。","修改前",342,"修改后",450,"/450"]},
+{tab:"调用工具",title:"请帮我打开计算器",rows:[
+["工具列表随对话提供","应用、浏览器等功能由工具处理。","只提供这句话需要的操作","读取当前用户的直接请求。旧聊天、画面和旁人的话都不能替主人授权打开应用。",["当前用户","动作意图","工具清单"]],
+["模型决定调用参数","工具与聊天可能共用较长的上下文。","先准备参数，再交给本地执行","快速模型适合简单单步操作。参数不完整、超时或被截断时停止执行。",["生成参数","验证类型与结束标志","检查重复调用"]],
+["调用外部工具","执行结果回到聊天窗口。","陌生网站先确认","陌生网址先请求确认，本机应用先核对安装信息和权限。待确认目标只属于提出请求的窗口。",["已有授权或本轮确认","本地操作","返回结果"]],
+["再生成回复","工具执行和说话分成多个步骤。","整轮沿用同一服务","中途切换接口不会把工具结果送给另一个服务。得到结果后才报告成功或失败。",["保持本轮连接","读取工具结果","发出声音"]]],
+metric:["模型给出工具参数的时间","开发版各 1 次，工具执行器模拟成功，没有打开真实软件。本组只作示例。","3.8 Flash",1928,"3.5 Flash-Lite",468,"ms"]}
+];
+const area=document.getElementById("diagram"),nav=document.querySelector("nav");
+const node=(parent,tag,cls,text)=>{const el=document.createElement(tag);el.className=cls;if(text!=null)el.textContent=text;parent.append(el);return el};
+function draw(i){
+ const current=examples[i];area.replaceChildren();
+ [...nav.children].forEach((button,k)=>button.setAttribute("aria-pressed",String(k===i)));
+ document.querySelector("h1").textContent="“"+current.title+"”";
+ const flow=node(area,"div",current.baseline?"flow revised":"flow");
+ node(node(flow,"div","tag",current.baseline||"原版"),"small","",current.baseline?"":"本机 12393");
+ node(node(flow,"div","tag dev","开发版"),"small","","本机 12493");
+ current.rows.forEach(([a,b,c,d,e],k)=>{
+  const left=node(flow,"article","block old"),h=node(left,"h3","");
+  node(h,"span","num","0"+(k+1));h.append(a);node(left,"p","",b);
+  const right=node(flow,"article","block new"+(k<3?" down":""));
+  node(right,"h3","",c);node(right,"p","",d);
+  const chips=node(right,"div","chips");e.forEach(x=>node(chips,"span","",x));
+ });
+ if(current.summary){
+   const [title,detail,figures]=current.summary;
+   const note=node(area,"aside","note"),copy=node(note,"div","");
+   node(copy,"h2","",title);node(copy,"p","",detail);
+   const chart=node(note,"div","totals");
+   for(const [label,value] of figures){
+     const info=node(chart,"div","stat");
+     node(info,"small","",label);node(info,"b","",value);
+   }
+   return;
+ }
+ const [t,sub,first,x,second,y,unit,third,z]=current.metric;
+ const note=node(area,"aside","note"),copy=node(note,"div","");
+ node(copy,"h2","",t);node(copy,"p","",sub);
+ const chart=node(note,"div","");
+ const points=[[first,x],[second,y]];
+ if(third) points.push([third,z]);
+ const max=Math.max(...points.map(pair=>pair[1]));
+ for(const [label,n] of points){
+  const row=node(chart,"div","point");node(row,"span","",label);
+  node(node(row,"div","bar"),"em","").style.width=(100*n/max)+"%";
+  node(row,"b","",String(n)+(unit.startsWith("/")?"":" ")+unit);
+ }
+}
+function selectScene(){
+  const id=location.hash.slice(1);
+  const index=examples.findIndex((scene,i)=>(scene.slug||String(i+1))===id);
+  draw(index<0?0:index);
+}
+examples.forEach(({tab,slug},i)=>{
+  const button=node(nav,"button","",tab);
+  button.type="button";
+  button.onclick=()=>{location.hash=slug||String(i+1)};
+});
+window.addEventListener("hashchange",selectScene);
+selectScene();
+</script>
+</body>
+</html>

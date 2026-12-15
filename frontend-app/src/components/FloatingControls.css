@@ -1,0 +1,42 @@
+/* The compact pet window can be only 416px wide. Keep the toolbar above the text box. */
+.floating-pill .pill-btn { white-space: nowrap; }
+.floating-pill .pill-btn svg { flex: none; }
+.agy-pill [role="status"] {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pet-root .quick-input-bar,
+.pet-root .agy-opening { width: min(346px, calc(100vw - 32px)); }
+.pet-root .boot-splash.has-error {
+  width: min(344px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+}
+.boot-splash .boot-sub.err {
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.boot-splash .boot-err-actions { flex-wrap: wrap; justify-content: center; }
+.boot-splash .boot-err-actions button { white-space: nowrap; }
+@media (max-width: 520px) {
+  .floating-pill .pill-actions { gap: 3px; }
+  .floating-pill .pill-btn { gap: 3px; padding-inline: 5px; }
+}
+@media (max-width: 440px) {
+  .floating-pill .pill-btn { font-size: 11px; gap: 2px; padding-inline: 4px; }
+}
+@media (max-width: 390px) {
+  .floating-pill .pill-actions .pill-btn span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .floating-pill .pill-btn { padding-inline: 8px; }
+}
+@media (max-height: 320px) {
+  .boot-splash.has-error .boot-paw-wrap { display: none; }
+}

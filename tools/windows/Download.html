@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';img-src data:;style-src 'unsafe-inline';base-uri 'none';form-action 'none'">
+<title>极其猫 · Windows 版下载</title>
+<style>
+:root{color-scheme:light;--ink:#292143;--sub:#655c7d;--violet:#6045ce;--deep:#3e289a;--edge:#e2dff1}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:26px}
+body{margin:0;color:var(--ink);font:16px/1.72 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;background:#faf9fe}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:4px}
+a:focus-visible,summary:focus-visible{outline:3px solid #087764;outline-offset:6px}
+a:hover{color:var(--violet)}
+.wrap{width:min(1130px,90%);margin-inline:auto}
+header,.brand,nav,.links,.btn,.byline,.version,.kicker,.foot{display:flex;align-items:center}
+header{height:84px;justify-content:space-between}
+.brand{gap:10px;letter-spacing:.5px;font-weight:900;font-size:23px;text-decoration:none}
+.brand img{width:42px;height:42px;object-fit:contain}
+nav{gap:32px;font-weight:600;color:#544a72;font-size:14px}
+nav a,.links a,.byline a{text-decoration:none}
+nav a:hover,.byline a:hover{text-decoration:underline}
+.intro{position:relative;overflow:hidden;background:linear-gradient(119deg,#fffefa 0,#faf6ff 33%,#e8e7ff 65%,#dfeeff 100%);border:1px solid #e1ddf5;border-radius:34px;display:grid;grid-template-columns:53% 47%;isolation:isolate}
+.lead{z-index:2;align-self:center;padding:66px 0 68px clamp(30px,5.4vw,76px)}
+.version{font-weight:650;color:var(--deep);font-size:14px;gap:11px;line-height:1}
+.version span{padding:7px 13px 8px;color:#4a338e;border-radius:30px;background:#e7e1ff;font:700 13px/1.1 "Segoe UI",sans-serif}
+h1,h2,p,h3{margin:0}
+h1{font-size:clamp(48px,5.45vw,73px);line-height:1.19;font-weight:900;margin:22px 0 20px;letter-spacing:-2px}
+h1 b{color:var(--violet)}
+.lead p{color:#574e70;font-size:17px;max-width:398px}
+.links{gap:15px;flex-wrap:wrap;margin-top:32px}
+.btn{justify-content:center;gap:10px;min-height:55px;padding:12px 24px;background:var(--violet);border-radius:17px;box-shadow:0 4px 0 var(--deep);color:white;font-size:17px;font-weight:700}
+.btn:hover{color:white;background:#5337c4;transform:translateY(-1px)}
+.btn svg{width:20px;height:20px}
+.zip{background:#fffc;border:1px solid #d3cbe9;box-shadow:none;color:var(--ink);font-size:16px}
+.zip:hover{color:var(--deep);background:white}
+.byline{margin-top:21px;gap:9px;font-size:13px;line-height:1.7;color:var(--sub);flex-wrap:wrap}
+.byline a{font-weight:600;color:var(--deep)}
+.art{display:flex;align-items:flex-end;justify-content:center;position:relative;min-height:100%}
+.pet{width:118%;max-width:none;flex:none;align-self:end;mask-image:linear-gradient(to right,transparent,#000 21%),linear-gradient(to bottom,transparent,#000 11%);mask-composite:intersect}
+.demos{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin:0 0 44px}
+.demos figure{margin:0}
+.demos img{width:100%;border-radius:22px;display:block}
+.demos figcaption{margin:12px 6px;color:var(--sub);line-height:1.6;font-size:15px}
+.start{display:grid;grid-template-columns:1fr 1fr 1fr;gap:45px;padding:54px 34px 58px}
+.step{padding-left:18px;border-left:2px solid var(--edge)}
+.step b{font-size:12px;color:var(--violet);font-weight:800;letter-spacing:.8px}
+.step h3{font-size:19px;margin:3px 0 7px}
+.step p,.terms p{font-size:15px;color:var(--sub)}
+kbd{font:600 .88em "Segoe UI",sans-serif;color:#463774;border-radius:6px;border:1px solid #ccc3e8;border-bottom-width:2px;padding:1px 5px;background:#fff}
+.memory{border-radius:32px;overflow:hidden;background:radial-gradient(ellipse at 86% 100%,#483269 0,transparent 58%),linear-gradient(125deg,#251f37,#342b4f);color:#fff;display:grid;grid-template-columns:1fr 1.27fr;align-items:center;padding:46px clamp(30px,6vw,84px);gap:6%}
+.kicker{gap:9px;font-size:14px;font-weight:650;color:#b6f2d6;margin-bottom:12px}
+.kicker:before{content:"";width:9px;height:9px;background:#85e7bc;border-radius:50%;box-shadow:0 0 0 5px #85e7bc18}
+h2{font-size:clamp(25px,3vw,39px);line-height:1.32;letter-spacing:-.5px}
+.memory p{max-width:430px;margin:17px 0 23px;color:#d8d1ea}
+.chat{max-width:400px;display:flex;flex-direction:column;align-items:flex-start;gap:10px;line-height:1.65}
+.chat span{border-radius:15px 15px 15px 4px;background:#faf8ff;color:#302749;padding:11px 17px;max-width:92%;font-size:15px}
+.chat span:nth-child(odd){background:#d3c3ff;align-self:flex-end;border-radius:15px 15px 4px 15px}
+.memory small{display:block;margin-top:18px;font-size:13px;color:#c1b9d4}
+.calendar{justify-self:center;width:100%;border:1px solid #e8daff3b;border-radius:22px;box-shadow:0 12px 32px #11072538}
+.terms{max-width:915px;margin:64px auto 32px}
+.terms h2{font-size:27px;margin-bottom:22px}
+.terms p{margin:11px 0}
+.terms strong{color:var(--ink)}
+.terms pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;line-height:1.8;color:var(--sub)}
+details{margin-top:24px;border-block:1px solid var(--edge);padding:20px 0}
+summary{cursor:pointer;font-weight:700;font-size:16px;color:#473398}
+code{overflow-wrap:anywhere;font:14px/1.7 Consolas,monospace}
+.hash{display:block;background:#f0edf8;padding:10px 15px;border-radius:10px;color:#3d335f}
+.foot{max-width:915px;margin:34px auto 46px;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--sub)}
+@media(max-width:960px){
+  .lead{padding:46px 0 48px 36px}.lead p{font-size:16px}.btn{min-height:50px;padding:10px 16px;font-size:15px}.links{gap:10px}.start{gap:20px;padding-inline:10px}.step{padding-left:12px}
+}
+@media(max-width:760px){
+  .demos{grid-template-columns:1fr;gap:12px}
+  .wrap{width:92%}header{height:70px;padding:0 5px}.brand{font-size:19px;gap:6px}.brand img{width:34px;height:34px}nav{gap:16px;font-size:13px}nav a:first-child{display:none}
+  .intro,.memory,.start{grid-template-columns:1fr}.intro{border-radius:25px;text-align:center}.version,.byline,.links{justify-content:center}
+  .lead{padding:30px 18px 5px}.lead p{font-size:15px;margin:auto}.links{margin-top:24px}
+  h1{font-size:clamp(36px,9.6vw,54px);margin:18px 0 15px}
+  .art{width:80%;margin:auto;max-width:350px}.pet{width:93%}.byline{gap:6px;font-size:12px;margin-top:17px}
+  .start{padding:33px 12px;gap:19px}.step h3{margin:0 0 3px}.memory{padding:32px 24px;gap:28px}
+  .memory p,.step p,.terms p{font-size:14px}.memory .calendar{max-width:570px}
+  .terms{margin:36px 10px 0}.foot{margin:26px 10px 30px}
+}
+@media(max-width:415px){.btn{padding-inline:14px;font-size:14px;gap:6px}.lead{padding-inline:12px}.zip{padding-inline:13px}.links{gap:8px}.btn svg{width:16px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header id="top">
+ <a href="#top" class="brand"><img src="@@ICON@@" alt="">极其猫</a>
+ <nav aria-label="页内导航"><a href="#start">开始使用</a><a href="#together">日记</a><a href="#before">下载须知</a></nav>
+</header>
+<main>
+ <section class="intro" aria-labelledby="title">
+  <div class="lead">
+   <div class="version"><span>v@@VERSION@@</span> Windows 64 位 · 桌面陪伴</div>
+   <h1 id="title">「我回来了」<br><b>她会怎么答？</b></h1>
+   <p>爱拌嘴的青梅竹马，还是温柔的深夜电台主播？用 Gemini 的角色扮演能力，养一只属于你的桌宠。开麦跟她聊聊今天的事。隔上几天，她还能回想起你们的约定。</p>
+   <div class="links">
+    <a class="btn" download href="@@EXE@@"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>下载 Windows 版</a>
+    <a class="btn zip" href="@@SOURCE@@" download>源码 ZIP</a>
+   </div>
+   <div class="byline">EXE · @@SIZE@@ MB <span>·</span> 未签名 <span>·</span> <a href="SHA256SUMS.txt">校验值 ↗</a></div>
+   <div class="byline"><a href="#guide-en" lang="en">English</a> · <a href="#guide-ja" lang="ja">日本語</a> · <a href="#guide-ko" lang="ko">한국어</a></div>
+  </div>
+  <div class="art"><img class="pet" alt="jikimao 常态 Live2D 演示立绘" src="@@CAT@@"></div>
+ </section>
+
+ <section class="start" id="start" aria-label="开始使用">
+  <div class="step"><b>01</b><h3>双击安装，选好语言</h3><p>支持简体中文、英文、日文和韩文。想让她认出你的声音，就按提示读 6 句。也可以跳过录制，以后在设置里补录。</p></div>
+  <div class="step"><b>02</b><h3>选一个聊天模型</h3><p>有密钥就选云端 API。可以用 Gemini，也可以通过兼容接口接入 DeepSeek。电脑上已经运行推理服务，就选本地模型。</p></div>
+  <div class="step"><b>03</b><h3>写下她的性格</h3><p>留空就用默认设定，她会叫你「ご主人様」。按住 <kbd>Ctrl</kbd> + <kbd>Alt</kbd> 右键点她，开启麦克风。想听她说话，再到「声线」选择并应用音色。</p></div>
+ </section>
+
+ <section class="demos" aria-label="桌面互动演示">
+  <figure><img src="@@DESKTOP@@" alt="让她打开 B 站和记事本的对话演示"><figcaption>跟她说「帮我打开 B 站」。换了衣服，还是同一个 jikimao。安装包内置「轻量版」，沿用 Q 版造型。演示用的 Live2D 模型文件由作者自备。</figcaption></figure>
+  <figure><img src="@@WATCH@@" alt="PotPlayer 陪看吐槽示例"><figcaption>看番时，听听她怎么吐槽千岁同学。播放器、原创球场画面和对话均为演示。</figcaption></figure>
+ </section>
+ <section class="memory" id="together" aria-labelledby="topic">
+  <div>
+   <div class="kicker">共同观看记忆</div>
+   <h2 id="topic">还记得那一幕吗？</h2>
+   <p>点开日记里的日期，就能重温一起看过的片段，看看当时谁猜中了结局。没看视频的日子，也可以写一段只留在本机的随记。</p>
+   <div class="chat"><span>昨天一起看视频，哪一幕最让你难忘？</span><span>《晴空之约》。澪终于站上投手丘了。</span><span>那天我怎么说的？</span><span>你说「我就知道她会回来！」</span></div>
+   <small>示例采用虚构剧情。实际回忆取决于保存下来的记录。</small>
+  </div>
+  <img class="calendar" alt="日记的虚构示例，选择日期就能看到当天的故事和两人的看法" src="@@CALENDAR@@">
+ </section>
+
+ <section class="terms" id="before">
+  <h2>下载前请了解</h2>
+  <p><strong>角色原画</strong>　感谢 B 站 UP 主 ZipZipPipe（UID 4168597）分享的 Gemini 猫娘原画。原图收录于《AI娘化》，原作者要求注明作者、不可商用。原作链接见安装包里的 notices/README.txt。</p>
+  <p><strong>CLIProxy 风险提示与免责声明</strong>　第三方代理可能记录或转发对话、记忆、语音和画面。请先核实授权、上游条款与费用。账号可能受限或停用。极其猫不提供代理、账号或授权，不保证第三方服务的安全性和可用性。仅在了解并愿意承担风险时主动确认。此连接仅用于前台。</p>
+  <p><strong>模型和费用</strong>　报时和查看日记可以离线使用。自然对话和自动陪看需要自己的模型接口，可能产生费用。后台任务需要另行开启，退出后不会保存接口密钥。</p>
+  <p><strong>隐私和权限</strong>　声纹登记时，点「开始录制」才会临时开麦。登记录音只在本机处理，不保留原声。确认后保存的声纹没有额外加密。自动开麦默认关闭。跳过录制也能开麦聊天，此时无法区分说话人。</p>
+  <p><strong>界面、回复和声线</strong>　向导、控制台和托盘都可以切换语言。在「设置 & API」单独设置她的回复语言，再到「声线」挑选音色。默认回复保留日中双语。</p>
+  <p><strong>聊天和朗读</strong>　启用相关功能后，对话、记忆摘录、画面或语音可能发给你选择的服务。在线声线需要发送朗读文本。</p>
+  <p><strong>一起听歌</strong>　只有 Windows 确认受支持的音乐播放器正在放歌，且该播放器在默认音频设备上持续出声时，她才会在空闲时跳舞。播放器或设备静音、状态不明时都不会跳。只在本机检查播放状态和音量，无需开麦或调用模型。可在「桌面外观」关闭「播放音乐时跳舞」。</p>
+  <p><strong>浏览器和视频</strong>　在「设置 &amp; API → 联网与桌面工具」按需开启权限。可以按序号或标题切换、关闭常用浏览器已打开的窗口和标签页。打开 B 站、YouTube 或 niconico 后，试试「打开当前网页第二个视频」。只计入当前画面里 Windows 辅助功能能识别和打开的视频链接。</p>
+  <p><strong>回消息</strong>　先打开对方的聊天窗口。「输入『我到了』」只填文字。明确说「给小王发消息说我到了」，她才会在核对收件人和正文后按发送键。</p>
+  <p><strong>一起学梗</strong>　开启「联网查询和网页阅读」并接入支持搜索的 Gemini，试试「帮我学一下『电子榨菜』这个梗」。查询词会发给搜索服务。</p>
+  <p><strong>本机文件</strong>　程序目录会保存你的记录，请先退出再备份。只分享下载时的原始安装包。使用其他模型或声音前请先确认授权。</p>
+  <details><summary>怎么检查安装包是否完整？</summary>
+   <p>打开保存安装包的目录，在 PowerShell 中运行下面的命令，把结果与可信来源提供的 SHA-256 摘要逐位核对。</p>
+   <code class="hash">Get-FileHash -LiteralPath '.\@@EXE@@' -Algorithm SHA256</code>
+   <p>本页对应的 Windows 安装包摘要为</p>
+   <code class="hash">@@SHA@@</code>
+  </details>
+ </section>
+ <section class="terms" id="guides" aria-label="使用指南">
+  @@GUIDES@@
+ </section>
+</main>
+<footer class="foot"><span>极其猫　v@@VERSION@@　·　Windows x64</span><a href="#top">返回顶部 ↑</a></footer>
+</div>
+</body>
+</html>

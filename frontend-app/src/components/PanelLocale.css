@@ -1,0 +1,76 @@
+/* Keep the language selector outside the draggable and icon-only buttons. */
+.glass-panel.console-shell[lang="en"] { font-family: "Segoe UI", sans-serif }
+.glass-panel.console-shell[lang="ja"] { font-family: var(--font-ja) }
+.glass-panel.console-shell[lang="ko"] { font-family: "Malgun Gothic", "Segoe UI", sans-serif }
+.console-shell .console-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  -webkit-app-region: no-drag;
+}
+.console-shell .console-actions .ui-language { color: #e2dcf3 }
+.console-shell .panel-title,
+.console-shell .console-actions,
+.console-shell .panel-tabs button span { min-width: 0 }
+.console-shell .panel-tabs button {
+  white-space: normal;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: start;
+  text-wrap: balance;
+}
+.console-shell .panel-tabs svg,
+.console-shell .connection-warning svg,
+.console-shell .connection-heading svg,
+.console-shell .panel-section-stack .card-label svg { flex-shrink: 0 }
+.console-shell .panel-toast,
+.console-shell .panel-section-stack :is(.card-label, .skin-name, .skin-desc, .chip-btn, .outfit-choice,
+    .outfit-title, .feed-role, .feed-text, .field-row, .toggle-row, .slider-row, .connection-check) {
+  overflow-wrap: anywhere;
+}
+.console-shell .panel-section-stack :is(.chip-btn, .ghost-btn, .primary-btn, .outfit-choice) {
+  max-width: 100%;
+  white-space: normal;
+  line-height: 1.45;
+}
+.console-shell .panel-section-stack :is(.btn-row, .voice-link) { flex-wrap: wrap }
+.console-shell .panel-section-stack .field-row .card-label { gap: 5px }
+.console-shell .panel-section-stack .voice-link { text-align: start }
+.console-shell .panel-section-stack .voice-link span { text-align: end }
+.console-shell .panel-section-stack .skin-desc.mic-optional {
+  color: #d4c9f2;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.console-shell .connection-card .connection-check { overflow-wrap: anywhere }
+.console-shell .connection-card .connection-check input[type="checkbox"] { flex-shrink: 0 }
+.console-shell .connection-card .field-row small { overflow-wrap: anywhere }
+
+@media (min-width: 1021px) {
+  .glass-panel.console-shell[lang="en"] { --rail: 176px }
+  .glass-panel.console-shell[lang="ko"] { --rail: 166px }
+}
+@media (max-width: 1020px) {
+  .glass-panel.console-shell:not([lang="zh"]) { --rail: 90px }
+  .console-shell .panel-tabs button { text-align: center; line-height: 1.35 }
+}
+@media (max-width: 670px) {
+  .glass-panel.console-shell { grid-template-rows: 46px auto minmax(0,1fr) }
+  .console-shell .panel-header { padding-inline: 12px }
+  .console-shell .console-actions { gap: 8px }
+  .console-shell .panel-title span { display: none }
+  .console-shell .panel-tabs { padding-block: 3px }
+  .console-shell .panel-tabs button { line-height: 1.3; padding-block: 7px }
+  .console-shell .panel-tabs button span { font-size: 11px }
+}
+@media (max-width: 490px) {
+  .console-shell .panel-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px }
+  .console-shell .panel-tabs button { flex-direction: row; justify-content: center; gap: 5px; padding-inline: 3px }
+  .console-shell .panel-tabs button svg { width: 15px; height: 15px }
+  .console-shell .panel-tabs button:last-child { margin: 0 }
+  .console-shell .panel-title { font-size: 14px; gap: 6px }
+}
+@media (max-width: 360px) {
+  .console-shell .console-actions .ui-language svg, .console-shell .panel-title svg { display: none }
+  .console-shell .panel-header { padding-inline: 7px }
+}

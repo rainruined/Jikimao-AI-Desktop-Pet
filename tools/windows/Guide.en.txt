@@ -1,0 +1,227 @@
+Gemini-chan · 极其猫   0.3.7 · Windows x64
+
+You write each character's personality and Gemini plays the role. Turn on
+your mic to chat. Each character has her own memories of your conversations
+and the shows you watch together.
+
+EXAMPLE DIALOGUE
+
+You say “I'm home. Today wiped me out.”
+
+Your childhood friend who'd never admit she worries
+“Took you long enough. There's soup on the stove, and no, I wasn't waiting
+up for you.”
+
+A soft-spoken late-night radio host
+“Welcome home. This next song's for you, and I'll be right here when it ends.”
+
+Replies appear as captions by default. To hear your companion speak, open
+Voice in the control panel. Pick a voice, click Preview, then Apply voice.
+
+FIRST LAUNCH
+
+Leave “Launch Gemini-chan and open setup” checked and click Finish. Next
+time, use the desktop shortcut or double-click 极其猫.exe in the installation
+folder.
+
+The installer, setup wizard, control panel and tray menu are available in
+Simplified Chinese, English, Japanese and Korean. The app starts in the
+language you picked during installation. To switch, use the selector in
+the wizard or control panel, or choose Language from the tray menu.
+
+VOICE OR TEXT
+
+A voiceprint is optional. Choose “Skip recording” to go straight to model
+selection. You can still type or turn on the mic for voice chat. Without a
+voiceprint, she may respond to other speakers too.
+
+The mic is off by default. If you checked “Turn on the microphone at
+startup” during installation, it turns on automatically once you finish
+or dismiss the wizard, even if you skipped recording.
+
+A voiceprint helps her tell your voice apart from other people nearby or
+voices in a video. To record one in the wizard, mute your speakers first.
+1. Click Start recording. Allow mic access if Windows asks.
+2. Say six sentences naturally, at least 1.5 seconds each. You can use
+   your own words. Pause and wait for the next prompt after each one.
+3. The mic turns off after the sixth sentence. Click Save voiceprint
+   within three minutes of starting, or Cancel recording to discard the
+   samples.
+4. Once saved, click Choose a model.
+
+The app processes enrollment audio on your PC. It never uploads or keeps
+the recordings. Only after you confirm does it save voiceprint features
+and metadata in 记忆/声纹 inside the installation folder. These files are
+unencrypted. Regular voice chat may send audio to your chosen service.
+
+To record later, turn on the mic first. In the control panel, open
+Settings & API → My voiceprint and click “Set up voiceprint”. The wizard
+skips enrollment if you already have a voiceprint. To change it, click
+“Record again”. Your original stays in place until you click “Replace
+voiceprint” and the save succeeds.
+
+To try it offline, choose “Set up later” on the model selection screen.
+Right-click the Gemini-chan icon by the Windows clock and choose “Show or
+hide text box”. Type “What time is it?” and press Enter.
+
+Hold Ctrl + Alt and right-click your companion, or choose Open control
+panel from the tray menu. Go to Settings & API → Reopen setup to return
+to model selection.
+
+REPLY LANGUAGE AND VOICE
+
+Open Settings & API → Reply language. Keep Japanese and Chinese (default)
+or pick English, 简体中文, 日本語 or 한국어. The change takes effect from
+the next message. The interface language stays the same.
+
+For spoken replies, open Voice and choose an engine and voice that support
+your reply language. If the voice doesn't support it, you'll see captions
+only. Your speech recognition model determines which languages you can
+speak into the mic.
+
+CHOOSING A CONNECTION
+
+The installer doesn't include a chat model or API key. Choose one option.
+
+Cloud API
+Choose Google Gemini, xAI Grok or an OpenAI-compatible service. Check the
+address, paste your key and enter a model name your account can use.
+Custom cloud addresses must use HTTPS. Your provider may charge for usage.
+
+Local model
+Load a model in Ollama, LM Studio or llama.cpp on your PC. Choose the
+matching preset and check the port. Click “List models” or type the model
+name. Leave the key blank if your server doesn't require one.
+
+DeepSeek
+Under Cloud API, choose Other OpenAI-compatible cloud service. Enter
+https://api.deepseek.com as the base URL, then your own API key and a
+model such as deepseek-flash. Leave off /chat/completions.
+The app transcribes speech locally and sends text to the official DeepSeek
+chat API. Screen sharing needs a model that can read images.
+
+CLIProxy — HIGH RISK AND DISCLAIMER
+Even a proxy running on your PC can log or forward conversations, memory
+excerpts, audio and screen images. Using a proxy may violate your provider's
+terms and lead to account restrictions, suspension or unexpected charges.
+Gemini-chan supplies no proxy, account or authorization and cannot guarantee
+a third party's security or availability. Check the source and your
+provider's terms. If in doubt, choose the official API or a local model.
+
+Start your own proxy at http://127.0.0.1:8317/v1. Enter only the proxy
+access key if required. Never enter a password or session token. You must
+check the box confirming you've read the disclaimer, have permission and
+accept the risks. This mode supports foreground chat only. Background
+model tasks, including shared viewing, stay off.
+
+After choosing a connection, click “Apply and continue”. Send a message
+after setup to test it. Quitting clears the connection settings and key.
+Reconnect in Settings & API next time. Your character and memories stay on
+your PC.
+
+YOUR CHARACTER
+
+Enter a nickname in “What to call you”. In “Character description”, try
+“You host a late-night radio show. Speak softly. When I come home tired,
+give me a moment before asking about my day.”
+
+Leave both fields blank on first launch for the default personality.
+She'll call you ご主人様.
+
+Choose Start chatting or Go to desktop. To create your character first,
+choose “Skip the connection and set up my character” on the model selection
+screen. Edit her personality later in Studio → Character settings.
+
+The built-in Lightweight version uses pre-rendered frames of jikimao in her
+chibi outfit. She blinks, reacts to touch and moves her mouth as she speaks
+without needing Cubism Core. Her regular and chibi outfits share the same
+memories. Each new character has separate chats and viewing memories.
+The previews use the creator's own Live2D models. The installer doesn't
+include those model files. The conversations and player window are demos.
+
+THINGS TO TRY
+
+Click “Type” on the floating toolbar to open the text box. For voice chat,
+click “Mic off”. When it reads “Mic on”, start talking. If the toolbar is
+hidden, hold Ctrl + Alt, right-click your companion and select “Turn on
+microphone”. Try “Open ChatGPT” or, if you have Steam installed, “Could
+you launch Steam for me?”
+
+In Settings & API → Web and desktop tools, enable the tools you want
+and click “Save tool permissions”.
+
+Enable “Manage windows, browser tabs and apps”. Try “Switch to the second
+tab in Edge” or “Close the Chrome window titled GitHub”. In supported
+Windows browsers, you can switch to or close an open window or tab by
+number or title.
+
+With a page open, try “Open the third video on YouTube”. On Bilibili,
+YouTube and niconico, she counts only visible video links that Windows
+accessibility tools can identify and open.
+
+To reply to a friend, enable “Typing and keyboard shortcuts”. Open Alice’s
+chat in a supported desktop app and click the empty message box.
+Say “Type ‘I’m here’” to leave a draft. If you say “Send ‘I’m here’ to
+Alice”, she presses Send only if she can verify the recipient and the full
+message. She won’t search your contacts. Check the chat app to see whether
+it went through.
+
+Ask “What does the ‘touch grass’ meme mean?” to learn where it came from
+and how people use it. This uses “Search and read web pages” and requires
+a Gemini connection with search support. The search service receives
+your query.
+
+Try the Spotify or Apple Music desktop app. Windows must report that the
+app is playing Music, and that same app must be producing sound continuously
+through your default output device. If either the app or the device is
+muted, or Windows can’t confirm playback, she’ll stay still.
+
+When idle, she’ll sway in her Lightweight outfit or dance in other
+supported outfits about every 9–14 seconds. The app checks playback status
+and volume locally, without recording audio, sharing your screen or calling
+a model. To give her a break, turn off Appearance → Dance when music plays.
+
+To watch a show together, choose a model that accepts images. Enable
+background tasks in Settings & API → More options and apply the settings.
+Hide private windows first, play an episode in PotPlayer and say
+一起来看视频吧 (Let's watch together). Choose “Stop screen sharing” from
+the tray menu when you're done.
+
+WHAT SHE REMEMBERS
+
+Topics for next time
+Say “Let's talk about seaside photography next time” (下次聊海边摄影吧).
+A few days later, ask “What did we say we'd talk about next time?”
+(上次说好下次聊什么？). Even in a new chat with the same character, she can
+recall up to three topics you suggested. Tell her when you've finished one
+so she knows to leave it out next time. This doesn't schedule a reminder.
+
+Everyday habits
+Say good night to each other on at least two different days and she may
+recognize it as a routine. What you ask for today still comes first.
+With chat memory enabled, habits and topics depend on this character's
+most recent 384 messages, going back up to 60 days.
+
+Watching together
+Ask 昨天我们一起看了什么番？ (What anime did we watch yesterday?) and then
+那天我怎么吐槽的？ (What did I say about it that day?). Open Diary and pick
+a date to revisit saved scenes and comments. Some scenes may have no
+dialogue. Deleting a chat leaves the viewing diary intact. Anything you
+write in “My notes” stays on your PC and isn't sent to the chat model.
+
+PRIVACY AND BACKUPS
+
+Your provider may receive messages and relevant memories. Voice and screen
+features may send audio or images. Online voices receive the text they read.
+Even with a local chat model, voice services and web tools have their own
+network settings.
+
+Choose Quit Gemini-chan from the tray and copy the installation folder as a
+backup. It can contain chats, diary entries, character settings and enrolled
+voiceprints. The app doesn't separately encrypt these files. Install updates
+in a new empty folder. Deleting the old folder also deletes the memories
+inside it. Share only the original installer. See the notices folder for
+third-party credits and terms.
+
+Original Gemini catgirl artwork by ZipZipPipe (Bilibili UID 4168597).
+Please credit the artist. Non-commercial use only. See notices/README.txt.

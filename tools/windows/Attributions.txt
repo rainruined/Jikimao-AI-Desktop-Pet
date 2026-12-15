@@ -1,0 +1,63 @@
+极其猫 · Component sources and notices
+
+The desktop and server include modifications to the upstream software.
+The upstream MIT notice is in Application.txt. External services, optional
+models, voices and SDKs have their own terms. No API access is bundled.
+
+Character artwork
+  Original Gemini catgirl artwork and character design by ZipZipPipe
+  Bilibili UID 4168597  https://space.bilibili.com/4168597
+  AI娘化  https://www.pixiv.net/artworks/148186519
+  大AI和小AI们  https://www.bilibili.com/video/BV1tE9XBbErS/
+  The artist requests attribution and non-commercial use only.
+
+  The bundled lightweight jikimao uses pre-rendered poses of the chibi
+  outfit. The Live2D model files and Cubism Core are not included in the
+  public installer. Artwork and icons are separate from the software
+  licenses. Check permissions before redistributing these assets.
+
+Local automatic speech recognition
+  Alibaba Group, Tongyi Lab / FunAudioLLM, SenseVoiceSmall
+  https://github.com/FunAudioLLM/SenseVoice
+  https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE
+  See FunASR.txt, including attribution requirements and restrictions.
+  The int8 ONNX conversion and token file are used unchanged.
+  https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17
+  https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models
+
+Local speaker verification
+  ModelScope / 3D-Speaker, CAM++ speaker verification
+  3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx
+  https://github.com/modelscope/3D-Speaker
+  https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-recongition-models
+  See 3D-Speaker.txt and sherpa-onnx.txt.
+
+Speech detection and bundled runtime
+  Silero Team, Silero VAD. See Silero-VAD.txt.
+  https://github.com/snakers4/silero-vad
+  https://github.com/ricky0123/vad
+  https://github.com/microsoft/onnxruntime
+  See vad-web.txt, onnxruntime.txt and javascript.txt.
+
+Live2D Cubism Web Framework
+  Copyright (c) Live2D Inc. All rights reserved.
+  The optional character renderer includes Framework code via
+  pixi-live2d-display-lipsyncpatch. The public package excludes Cubism Core.
+  https://github.com/Live2D/CubismWebFramework/blob/develop/LICENSE.md
+  https://www.live2d.com/eula/live2d-open-software-license-agreement_en.html
+  https://www.live2d.com/en/sdk/license/
+
+Desktop, web UI and Python
+  Electron 45.7.0, Chromium, Node.js and third-party software.
+  https://github.com/electron/electron/releases/tag/v45.7.0
+  See client/LICENSE and client/LICENSES.chromium.html.
+  Frontend package notices are in javascript.txt.
+  CPython and included libraries are listed in python-packages.txt.
+  See python/LICENSE.txt, python/Lib/site-packages/*dist-info,
+  win32/license.txt, win32com/License.txt, pythonwin/license.txt,
+  adodbapi/license.txt, loguru.txt and sherpa-onnx.txt.
+  Python package sources are available at https://pypi.org/ by package name
+  and version, including https://pypi.org/project/tqdm/4.67.1/#files
+  and https://pypi.org/project/edge-tts/7.3.1/#files.
+  Mozilla Public License 2.0 https://www.mozilla.org/MPL/2.0/
+  Self-extracting package created with NSIS 3.13. See NSIS.txt.

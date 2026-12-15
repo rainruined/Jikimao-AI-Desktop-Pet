@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>极其猫 · 正常形态</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#2c2849;background:radial-gradient(ellipse at 9% 4%,#fff8ef 0,transparent 43%),linear-gradient(125deg,#f5f1ff,#e9edff);font:15px/1.55 'Microsoft YaHei UI',sans-serif;min-height:100vh;display:grid;place-items:center}
+main{width:min(1180px,96vw);display:grid;grid-template-columns:38% 1fr;align-items:center;padding:24px 12px;gap:24px}
+h1{font-size:32px;letter-spacing:.045em;line-height:1.35;margin:6px 0}
+h2{font-size:17px;margin:25px 0 10px}
+small{font:700 12px/1.5 'Segoe UI',sans-serif;letter-spacing:.22em;color:#615799}
+p{margin:6px 0;color:#635f82}
+figure{margin:0;position:sticky;top:8px;display:grid;justify-items:center;align-self:center}
+#hero{width:100%;max-height:81vh;object-fit:contain;filter:drop-shadow(0 12px 15px #39356b20)}
+figcaption{font-weight:bold;padding:.4em 1.25em;border-radius:100px;color:#fff;background:#504280}
+nav{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}
+button{appearance:none;cursor:pointer;background:#ffffffad;color:inherit;font:600 13px/1.4 "Microsoft YaHei UI",sans-serif;border:1px solid #635ba423;border-radius:14px;display:grid;justify-items:center;gap:3px;padding:6px 4px 9px}
+button[aria-pressed=true],button:hover{background:#fff;border-color:#7661bc;box-shadow:0 3px 12px #4b32961a}
+button[aria-pressed=true]{outline:2px solid #7661bc;outline-offset:-2px;color:#533aa5}
+.crop{width:100%;aspect-ratio:1;position:relative;overflow:hidden;display:block;border-radius:10px}
+.crop img{width:260%;max-width:none;position:absolute;left:-80%;top:-28%}
+#touch{grid-template-columns:repeat(6,1fr)}
+#extras{grid-template-columns:repeat(5,1fr)}
+#extras .crop img,#touch .crop img{width:128%;left:-14%;top:-10%}
+footer{font-size:13px;color:#645f83;margin-top:22px}
+@media(max-width:900px){main{grid-template-columns:32% 1fr;gap:8px}nav{grid-template-columns:repeat(5,1fr)}#touch{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:650px){main{display:block}figure{position:static}#hero{height:46vh}h1{font-size:23px}section{padding-top:15px}nav{grid-template-columns:repeat(4,1fr)}}
+</style>
+<main>
+  <figure><img id="hero" src="cheekWink.png" alt="Gemini Chan抬手戳脸并眨眼"><figcaption aria-live="polite">连续戳脸</figcaption></figure>
+  <section>
+    <small>GEMINI CHAN　✦　交互图鉴</small>
+    <h1>极其猫 · 正常形态</h1>
+    <p>点选下方的实机截图，查看动作定格和表情细节。</p>
+    <h2>触摸反应</h2>
+    <nav id="touch" aria-label="触摸反应"></nav>
+    <div id="new-motions"><h2>日常动作</h2><nav id="extras" aria-label="日常动作"></nav></div>
+    <h2>表情</h2>
+    <nav id="faces" aria-label="表情"></nav>
+    <footer>在「换装与角色」中可以切换正常形态和 Q 版，也可以播放完整动作。点击「回到待机」结束预览。</footer>
+  </section>
+</main>
+<script>
+const hero = document.getElementById("hero");
+function options(id, map) {
+  for (const [key,name] of Object.entries(map)) {
+    const btn=document.createElement("button");
+    const icon=document.createElement("span");
+    icon.className="crop";
+    const img=new Image();
+    img.src=key+".png";
+    img.alt="";
+    icon.append(img);
+    btn.append(icon,name);
+    btn.setAttribute("aria-pressed",String(key==="cheekWink"));
+    btn.onclick=()=>{
+      hero.src=img.src;
+      hero.alt=name;
+      document.querySelector("figcaption").textContent=name;
+      for (const el of document.querySelectorAll("button")) el.setAttribute("aria-pressed",String(el===btn));
+    };
+    document.getElementById(id).append(btn);
+  }
+}
+options("touch",{head:"摸头",cheek:"戳脸颊",cheekWink:"连续戳脸",hand:"点手",body:"碰身体",pout:"连续轻戳"});
+if(location.hash==="#legacy") document.getElementById("new-motions").hidden=true;
+else options("extras",{think:"托腮思考",skirt:"整理裙摆",stretch:"伸懒腰",beat:"星光律动",pastime:"闲时小动作"});
+options("faces",{normal:"自然",smile:"微笑",grin:"露齿笑",surprise:"惊讶",happy:"眯眼笑",sleepy:"困倦",star:"星星眼",tears:"含泪",sad:"难过",stunned:"呆住",jealous:"鼓腮",wink:"眨右眼",left:"眨左眼",signature:"招牌戳脸"});
+</script>
+</html>

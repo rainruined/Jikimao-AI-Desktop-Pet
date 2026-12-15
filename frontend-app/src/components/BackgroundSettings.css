@@ -1,0 +1,44 @@
+/* The settings card can be full width or share a row with connection settings. */
+details.bg-settings {
+  container-type: inline-size;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+details.bg-settings .bg-line {
+  grid-template-columns: minmax(0, 1fr) minmax(92px, 30%);
+  align-items: end;
+}
+
+details.bg-settings .bg-route {
+  grid-template-columns: minmax(0, 1fr) minmax(136px, 42%);
+}
+
+details.bg-settings .bg-check input,
+details.bg-settings summary svg {
+  flex-shrink: 0;
+}
+
+details.bg-settings .bg-check span,
+details.bg-settings .primary-btn {
+  white-space: normal;
+}
+
+details.bg-settings :is(.field-row, .bg-check, summary) {
+  line-height: 1.45;
+}
+
+details.bg-settings:lang(ko) {
+  word-break: keep-all;
+}
+
+@container (max-width: 280px) {
+  details.bg-settings .bg-line,
+  details.bg-settings .bg-route {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  details.bg-settings .bg-columns {
+    display: none;
+  }
+}
