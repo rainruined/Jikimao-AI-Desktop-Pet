@@ -1,0 +1,371 @@
+{
+	"Version": 3,
+	"Parameters": [
+		{
+			"Id": "ParamAngleX",
+			"GroupId": "",
+			"Name": "角度 X"
+		},
+		{
+			"Id": "ParamAngleY",
+			"GroupId": "",
+			"Name": "角度 Y"
+		},
+		{
+			"Id": "ParamAngleZ",
+			"GroupId": "",
+			"Name": "角度 Z"
+		},
+		{
+			"Id": "ParamEyeLOpen",
+			"GroupId": "",
+			"Name": "左眼 开闭"
+		},
+		{
+			"Id": "ParamEyeLSmile",
+			"GroupId": "",
+			"Name": "左眼 微笑"
+		},
+		{
+			"Id": "ParamEyeROpen",
+			"GroupId": "",
+			"Name": "右眼 开闭"
+		},
+		{
+			"Id": "ParamEyeRSmile",
+			"GroupId": "",
+			"Name": "右眼 微笑"
+		},
+		{
+			"Id": "ParamEyeBallX",
+			"GroupId": "",
+			"Name": "眼珠 X"
+		},
+		{
+			"Id": "ParamEyeBallY",
+			"GroupId": "",
+			"Name": "眼珠 Y"
+		},
+		{
+			"Id": "ParamBrowLY",
+			"GroupId": "",
+			"Name": "左眉 上下"
+		},
+		{
+			"Id": "ParamBrowRY",
+			"GroupId": "",
+			"Name": "右眉 上下"
+		},
+		{
+			"Id": "ParamBrowLX",
+			"GroupId": "",
+			"Name": "左眉 左右"
+		},
+		{
+			"Id": "ParamBrowRX",
+			"GroupId": "",
+			"Name": "右眉 左右"
+		},
+		{
+			"Id": "ParamBrowLAngle",
+			"GroupId": "",
+			"Name": "左眉 角度"
+		},
+		{
+			"Id": "ParamBrowRAngle",
+			"GroupId": "",
+			"Name": "右眉 角度"
+		},
+		{
+			"Id": "ParamBrowLForm",
+			"GroupId": "",
+			"Name": "左眉 変形"
+		},
+		{
+			"Id": "ParamBrowRForm",
+			"GroupId": "",
+			"Name": "右眉 変形"
+		},
+		{
+			"Id": "ParamMouthForm",
+			"GroupId": "",
+			"Name": "嘴 变形"
+		},
+		{
+			"Id": "ParamMouthOpenY",
+			"GroupId": "",
+			"Name": "嘴 开闭"
+		},
+		{
+			"Id": "ParamCheek",
+			"GroupId": "",
+			"Name": "脸颊泛红"
+		},
+		{
+			"Id": "ParamBodyAngleX",
+			"GroupId": "",
+			"Name": "身体旋转 X"
+		},
+		{
+			"Id": "ParamBodyAngleY",
+			"GroupId": "",
+			"Name": "身体旋转 Y"
+		},
+		{
+			"Id": "ParamBodyAngleZ",
+			"GroupId": "",
+			"Name": "身体旋转 Z"
+		},
+		{
+			"Id": "ParamBreath",
+			"GroupId": "",
+			"Name": "呼吸"
+		},
+		{
+			"Id": "ParamHairFront",
+			"GroupId": "",
+			"Name": "摇动 前发"
+		},
+		{
+			"Id": "ParamHairSide",
+			"GroupId": "",
+			"Name": "摇动 侧发"
+		},
+		{
+			"Id": "ParamHairBack",
+			"GroupId": "",
+			"Name": "摇动 后发"
+		},
+		{
+			"Id": "ParamArmL",
+			"GroupId": "",
+			"Name": "左臂抬手"
+		},
+		{
+			"Id": "ParamArmR",
+			"GroupId": "",
+			"Name": "右臂抬手"
+		},
+		{
+			"Id": "ParamPoseCheek",
+			"GroupId": "",
+			"Name": "抬手至脸颊 · 双臂"
+		},
+		{
+			"Id": "ParamTail",
+			"GroupId": "",
+			"Name": "摇动 猫尾"
+		},
+		{
+			"Id": "ParamSkirt",
+			"GroupId": "",
+			"Name": "摇动 裙摆"
+		},
+		{
+			"Id": "ParamExprStar",
+			"GroupId": "",
+			"Name": "表情 星星眼"
+		},
+		{
+			"Id": "ParamExprTears",
+			"GroupId": "",
+			"Name": "表情 流泪"
+		},
+		{
+			"Id": "ParamExprSad",
+			"GroupId": "",
+			"Name": "表情 委屈"
+		},
+		{
+			"Id": "ParamExprStunned",
+			"GroupId": "",
+			"Name": "表情 震惊"
+		},
+		{
+			"Id": "ParamExprJealous",
+			"GroupId": "",
+			"Name": "表情 吃醋"
+		},
+		{
+			"Id": "ParamExprSurprised",
+			"GroupId": "",
+			"Name": "表情 惊讶O"
+		},
+		{
+			"Id": "ParamTailTip",
+			"GroupId": "",
+			"Name": "尾尖摆动"
+		},
+		{
+			"Id": "ParamLidAltL",
+			"GroupId": "",
+			"Name": "L眼睑差分"
+		},
+		{
+			"Id": "ParamLidAltR",
+			"GroupId": "",
+			"Name": "R眼睑差分"
+		},
+		{
+			"Id": "ParamCheekReach",
+			"GroupId": "",
+			"Name": "食指靠近脸颊"
+		},
+		{
+			"Id": "ParamElbowL",
+			"GroupId": "",
+			"Name": "画面左前臂弯曲"
+		},
+		{
+			"Id": "ParamWristL",
+			"GroupId": "",
+			"Name": "画面左手腕摆动"
+		},
+		{
+			"Id": "ParamElbowR",
+			"GroupId": "",
+			"Name": "画面右前臂弯曲"
+		},
+		{
+			"Id": "ParamWristR",
+			"GroupId": "",
+			"Name": "画面右手腕摆动"
+		},
+		{
+			"Id": "ParamShoulderLift",
+			"GroupId": "",
+			"Name": "提肩 · 画面左"
+		},
+		{
+			"Id": "ParamHipShift",
+			"GroupId": "",
+			"Name": "胯部移重心"
+		},
+		{
+			"Id": "ParamTailSweep",
+			"GroupId": "",
+			"Name": "尾巴横摆 · 微调"
+		},
+		{
+			"Id": "ParamTailLag",
+			"GroupId": "",
+			"Name": "尾巴收摆 · 尾尖跟随"
+		},
+		{
+			"Id": "ParamCheekPuff",
+			"GroupId": "",
+			"Name": "脸颊鼓起"
+		},
+		{
+			"Id": "ParamClenchL",
+			"GroupId": "",
+			"Name": "L 握拳"
+		},
+		{
+			"Id": "ParamClenchR",
+			"GroupId": "",
+			"Name": "R 握拳"
+		},
+		{
+			"Id": "ParamStartle",
+			"GroupId": "",
+			"Name": "受惊 · 起伏"
+		},
+		{
+			"Id": "ParamSkirtPress",
+			"GroupId": "",
+			"Name": "裙摆 · 按压"
+		},
+		{
+			"Id": "ParamGuardFlare",
+			"GroupId": "",
+			"Name": "受惊 · 外张"
+		},
+		{
+			"Id": "ParamGuardL",
+			"GroupId": "",
+			"Name": "护裙 · 画面左"
+		},
+		{
+			"Id": "ParamGuardR",
+			"GroupId": "",
+			"Name": "护裙 · 画面右"
+		},
+		{
+			"Id": "ParamLoveFlight",
+			"GroupId": "",
+			"Name": "红心 · 飘升"
+		},
+		{
+			"Id": "ParamLoveOn",
+			"GroupId": "",
+			"Name": "红心 · 显示"
+		},
+		{
+			"Id": "ParamIdleLean",
+			"GroupId": "",
+			"Name": "待机 · 重心侧倾"
+		},
+		{
+			"Id": "ParamIdleDrape",
+			"GroupId": "",
+			"Name": "待机 · 衣摆张合"
+		},
+		{
+			"Id": "ParamHemLift",
+			"GroupId": "",
+			"Name": "受惊 · 裙摆轻扬"
+		}
+	],
+	"ParameterGroups": [],
+	"Parts": [
+		{
+			"Id": "Part",
+			"Name": "11_Expressions_Override"
+		},
+		{
+			"Id": "Part2",
+			"Name": "10_Head_Accessories_OverHair"
+		},
+		{
+			"Id": "Part3",
+			"Name": "09_FrontHair_3Piece"
+		},
+		{
+			"Id": "Part4",
+			"Name": "08_Mouth_Expressions"
+		},
+		{
+			"Id": "Part5",
+			"Name": "07_Eyes_Detail"
+		},
+		{
+			"Id": "Part6",
+			"Name": "06_Face_Skin"
+		},
+		{
+			"Id": "Part7",
+			"Name": "05_SideHair_Ears"
+		},
+		{
+			"Id": "Part8",
+			"Name": "04_UpperBody_Arms"
+		},
+		{
+			"Id": "Part9",
+			"Name": "03_Skirt_Front"
+		},
+		{
+			"Id": "Part10",
+			"Name": "02_Legs_Shoes"
+		},
+		{
+			"Id": "Part11",
+			"Name": "01_Torso_Inner"
+		},
+		{
+			"Id": "Part12",
+			"Name": "00_Back_Layers"
+		}
+	]
+}

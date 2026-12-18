@@ -1,0 +1,150 @@
+{
+  "Version": 3,
+  "FileReferences": {
+    "Moc": "Gemini_Chan.moc3",
+    "Textures": [
+      "Gemini_Chan.4096/texture_00.png"
+    ],
+    "Physics": "Gemini_Chan.physics3.json",
+    "DisplayInfo": "Gemini_Chan.cdi3.json",
+    "Expressions": [
+      {
+        "Name": "00 默认",
+        "File": "Expressions/Neutral.exp3.json"
+      },
+      {
+        "Name": "01 张嘴 A",
+        "File": "Expressions/01OpenA.exp3.json"
+      },
+      {
+        "Name": "02 露齿笑",
+        "File": "Expressions/02Grin.exp3.json"
+      },
+      {
+        "Name": "03 惊讶 O",
+        "File": "Expressions/03SurprisedO.exp3.json"
+      },
+      {
+        "Name": "04 闭眼笑",
+        "File": "Expressions/04Laugh.exp3.json"
+      },
+      {
+        "Name": "05 困倦",
+        "File": "Expressions/05Sleepy.exp3.json"
+      },
+      {
+        "Name": "06 星星眼",
+        "File": "Expressions/06Star.exp3.json"
+      },
+      {
+        "Name": "07 流泪",
+        "File": "Expressions/07Tears.exp3.json"
+      },
+      {
+        "Name": "08 委屈",
+        "File": "Expressions/08Sad.exp3.json"
+      },
+      {
+        "Name": "09 震惊",
+        "File": "Expressions/09Stunned.exp3.json"
+      },
+      {
+        "Name": "10 吃醋",
+        "File": "Expressions/10Jealous.exp3.json"
+      }
+    ],
+    "Motions": {
+      "Idle": [
+        {
+          "File": "Motions/Idle.motion3.json"
+        }
+      ],
+      "ExpressionDemo": [
+        {
+          "File": "Motions/ExpressionDemo.motion3.json"
+        }
+      ],
+      "TapHead": [
+        {
+          "File": "Motions/TapHead.motion3.json",
+          "FadeInTime": 0.15,
+          "FadeOutTime": 0.35
+        }
+      ],
+      "TapBody": [
+        {
+          "File": "Motions/TapBody.motion3.json",
+          "FadeInTime": 0.15,
+          "FadeOutTime": 0.35
+        }
+      ]
+    }
+  },
+  "Groups": [
+    {
+      "Target": "Parameter",
+      "Name": "EyeBlink",
+      "Ids": [
+        "ParamEyeLOpen",
+        "ParamEyeROpen"
+      ]
+    },
+    {
+      "Target": "Parameter",
+      "Name": "LipSync",
+      "Ids": [
+        "ParamMouthOpenY"
+      ]
+    }
+  ],
+  "HitAreas": [
+    {
+      "Id": "Original_Paint_EDITABLE_MASK",
+      "Name": "Head1"
+    },
+    {
+      "Id": "Original_Paint_EDITABLE_MASK2",
+      "Name": "Head2"
+    },
+    {
+      "Id": "Clean_Complete_Rig_Paint3",
+      "Name": "Head3"
+    },
+    {
+      "Id": "Complete_Hair_One_Piece_Editable_Mask3",
+      "Name": "Head4"
+    },
+    {
+      "Id": "Complete_Hair_One_Piece_Editable_Mask2",
+      "Name": "Head5"
+    },
+    {
+      "Id": "Complete_Hair_One_Piece_Editable_Mask",
+      "Name": "Head6"
+    },
+    {
+      "Id": "Face_Blank_Complete",
+      "Name": "Head7"
+    },
+    {
+      "Id": "Torso_Original_Ink_Complete_Under_Charms",
+      "Name": "Body1"
+    },
+    {
+      "Id": "L_Sleeve_Shoulder_Tab_Cuff_And_Hand",
+      "Name": "Body2"
+    },
+    {
+      "Id": "R_Sleeve_Shoulder_Tab_Cuff_And_Hand",
+      "Name": "Body3"
+    },
+    {
+      "Id": "Rear_Skirt_Complete_With_Hidden_Fabric",
+      "Name": "Body4"
+    },
+    {
+      "Id": "Complete_Tail_Uniform_Scale",
+      "Name": "Body5"
+    }
+  ]
+}

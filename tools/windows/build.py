@@ -19,7 +19,7 @@ from packaging.utils import canonicalize_name
 ROOT = Path(__file__).resolve().parents[2]
 SERVER = ROOT / "body" / "jikimao-server"
 FRONT = ROOT / "frontend-app"
-VERSION = "0.3.8"
+VERSION = "0.3.9"
 ELECTRON = "45.7.0"
 ELECTRON_SHA256 = "911cf1d9f6f0af55971f53a3e316b5c22706eaba6c54095f976446932c3cfd82"
 NSIS_SHA256 = "ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8"
@@ -177,7 +177,7 @@ def public_character():
     cat = doc["character_config"]
     defaults = yaml.safe_load((SERVER / "config_templates/conf.ZH.default.yaml").read_text("utf-8-sig"))["character_config"]
     cat.update(conf_name="jikimao", conf_uid="jikimao_001", character_name="jikimao",
-               live2d_model_name="jikimao_orbit", avatar="", human_name=defaults["human_name"],
+               live2d_model_name="StarCat_Reactions", avatar="", human_name=defaults["human_name"],
                persona_prompt=defaults["persona_prompt"].rstrip())
     if cat["human_name"] != "ご主人様" or cat["persona_prompt"] != PUBLIC_PERSONA:
         raise ValueError("Unexpected public character defaults")
@@ -214,15 +214,14 @@ def server_tree(stage, inputs):
         copy(ROOT / "tools" / name, stage / "tools" / name, ROOT / "tools")
     copy(ROOT / "tools/windows/serve.py", stage / "tools/serve.py", ROOT)
     copy(SERVER / "LICENSE", stage / "notices" / "Application.txt", ROOT)
+    copy(SERVER / "LICENSE-Live2D.md", stage / "notices" / "Live2D.md", ROOT)
     for name, digest in ATTRIBUTIONS.items():
         copy(require(inputs / name, digest), stage / "notices" / name, inputs)
     for name, digest in SPEECH.items():
         model = SERVER / "models" / name
         base = SERVER if model.is_file() and sha(model) == digest else inputs
         copy(require(base / "models" / name, digest), dest / "models" / name, base)
-    sys.path.insert(0, str(SERVER / "src"))
-    from jikimao_server.skin_library import orbit_model
-    save(dest / "model_dict.json", json.dumps([orbit_model()], ensure_ascii=False, indent=2))
+    add_default_outfits(stage)
     save(dest / "conf.yaml", public_character())
 
 def app_notices(stage, inputs):
@@ -296,13 +295,11 @@ def frontend(stage, dist, personal=False):
         original = FRONT / "node_modules" / package / "dist" / name
         copy(original, app / "dist/libs" / name, FRONT)
     index = (dist / "index.html").read_text("utf-8")
-    if not personal:
-        index = index.replace('<script src="./libs/live2d.min.js"></script>', '')
-        # There is deliberately no proprietary library in the download.
-        save(app / "dist/libs/live2dcubismcore.min.js", "// Optional SDK location. See the local guide.\n")
-    else:
-        for name in ("live2dcubismcore.min.js", "live2d.min.js"):
-            copy(dist / "libs" / name, app / "dist/libs" / name, dist)
+    # Include Live2D runtimes from the local frontend public/libs folder for the bundled Live2D models.
+    libs_src = dist / "libs" if personal else FRONT / "public/libs"
+    libs_base = dist if personal else FRONT
+    for name in ("live2dcubismcore.min.js", "live2d.min.js"):
+        copy(libs_src / name, app / "dist/libs" / name, libs_base)
     save(app / "dist/index.html", index)
     # Keep the original multi-size Windows icon for the installer, launcher,
     # window and tray. The character frames belong to the renderer only.
@@ -321,19 +318,39 @@ def windows_entry(stage):
                     str(ROOT / "tools/windows/Launcher.cs")], check=True)
 
 
-def add_own_outfits(stage):
-    """Explicit local-only variant. Use references from the two named runtime exports."""
+def default_live2d_relpaths():
+    """Exact audited runtime files for the two bundled default Live2D outfits."""
+    sys.path.insert(0, str(SERVER / "src"))
+    from jikimao_server import skin_library as library
+    by_name = {item["name"]: item for item in library.read(library.MANIFEST)}
+    allowed = {"body/jikimao-server/live2d-models/ATTRIBUTION.md"}
+    for name in ("StarCat_Reactions", "jikimao"):
+        for p in library.files(library.manifest_path(SERVER, by_name[name])):
+            allowed.add("body/jikimao-server/" + p.relative_to(SERVER).as_posix())
+    return allowed
+
+
+def add_default_outfits(stage):
+    """Bundle the two default Live2D runtime outfits (regular + chibi) without source .psd/.cmo3 files."""
     sys.path.insert(0, str(SERVER / "src"))
     from jikimao_server import skin_library as library
     models = library.read(library.MANIFEST)
     by_name = {item["name"]: item for item in models}
     dest = stage / "body/jikimao-server"
-    selected = [by_name[name] for name in ("jikimao", "StarCat_Reactions")]
+    selected = [by_name[name] for name in ("StarCat_Reactions", "jikimao")]
     for item in selected:
         for p in library.files(library.manifest_path(SERVER, item)):
             copy(p, dest / p.relative_to(SERVER), SERVER)
+    attr = SERVER / "live2d-models/ATTRIBUTION.md"
+    if attr.is_file():
+        copy(attr, dest / "live2d-models/ATTRIBUTION.md", SERVER)
     save(dest / "model_dict.json", json.dumps(selected, ensure_ascii=False, indent=2))
-    save(dest / "skin.local.json", '{"name": "StarCat_Reactions"}')
+
+
+def add_own_outfits(stage):
+    """Explicit local-only variant."""
+    add_default_outfits(stage)
+    save(stage / "body/jikimao-server/skin.local.json", '{"name": "StarCat_Reactions"}')
 
 
 def installer(payload, scratch, inputs, output, *, personal=False):
@@ -416,7 +433,9 @@ def audit(stage, *, personal=False):
     app = "client/resources/app/"
     body = "body/jikimao-server/"
     reserved = {p.casefold() for p in ("probe.cjs", "mcp_servers.json", "start-mic.flag", "ui-language.txt", "test-only.fixture")}
-    forbidden = ("Live2D-models/".lower(), "live2d.min.js", ".moc3", ".motion3.json", ".model3.json")
+    allowed_live2d = {p.casefold() for p in default_live2d_relpaths()}
+    allowed_runtime_libs = {(app + "dist/libs/live2dcubismcore.min.js").casefold(), (app + "dist/libs/live2d.min.js").casefold()}
+    forbidden = ("live2d-models/", "live2d.min.js", ".moc3", ".motion3.json", ".model3.json")
     issues, paths = [], {}
     for file in stage.rglob("*"):
         if file.is_symlink() or not file.resolve().is_relative_to(stage):
@@ -430,9 +449,10 @@ def audit(stage, *, personal=False):
         # A fixed lookup table used by scipy.stats. No other .npz data may enter the build.
         public_table = (rel == "python/Lib/site-packages/scipy/stats/_sobol_direction_numbers.npz"
                         and sha(file) == "4859931147d42ce465b8605cb277f957d98b839d03194fdf06579357906d193b")
+        is_allowed_live2d = name in allowed_live2d or name in allowed_runtime_libs
         if (len(rel) > 166 or name in paths or file.name.casefold() in reserved or
                 (ban.search(rel) and not public_table and not (personal and rel == body + "skin.local.json")) or
-                (not personal and any(part in name for part in forbidden))):
+                (not personal and not is_allowed_live2d and any(part in name for part in forbidden))):
             issues.append(("excluded file", rel))
         if file.suffix.lower() == ".pem" and not name.endswith("/certifi/cacert.pem"):
             issues.append(("unexpected cert", rel))
@@ -443,10 +463,10 @@ def audit(stage, *, personal=False):
             issues.extend((reason, rel) for reason in secret_reasons(file.read_bytes()))
         paths[name] = rel
     core = stage / app / "dist/libs/live2dcubismcore.min.js"
-    if not personal and core.read_text("utf-8") != "// Optional SDK location. See the local guide.\n":
-        issues.append(("unexpected core", core.name))
+    if not core.is_file() or core.stat().st_size < 100_000:
+        issues.append(("missing or placeholder core", core.name))
     models = json.loads((stage / body / "model_dict.json").read_text("utf-8"))
-    if {m["name"] for m in models} != ({"jikimao", "StarCat_Reactions"} if personal else {"jikimao_orbit"}):
+    if {m["name"] for m in models} != {"jikimao", "StarCat_Reactions"}:
         issues.append(("unexpected model", "model_dict"))
     if issues:
         raise ValueError(issues[:12])

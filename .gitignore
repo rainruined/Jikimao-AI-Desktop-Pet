@@ -15,11 +15,13 @@ body/jikimao-server/characters/
 body/jikimao-server/.rig-*/
 body/jikimao-server/frontend/
 body/jikimao-server/generated-images/
-body/jikimao-server/live2d-models/
+body/jikimao-server/live2d-models/*
+!body/jikimao-server/live2d-models/jikimao/
+!body/jikimao-server/live2d-models/StarCat_Reactions/
+!body/jikimao-server/live2d-models/ATTRIBUTION.md
 body/jikimao-server/models/
 body/jikimao-server/web_tool/
 body/jikimao-server/uv.lock
-body/jikimao-server/model_dict.json
 brain/
 记忆/
 chat_history/
@@ -41,6 +43,8 @@ migration-*/manifest.json
 incomplete-chat_history/
 incomplete-记忆/
 *.moc3
+!body/jikimao-server/live2d-models/jikimao/**/*.moc3
+!body/jikimao-server/live2d-models/StarCat_Reactions/**/*.moc3
 *.npy
 *.onnx
 *.bat.local

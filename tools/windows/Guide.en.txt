@@ -1,4 +1,4 @@
-Gemini-chan · 极其猫   0.3.8 · Windows x64
+Gemini-chan · 极其猫   0.3.9 · Windows x64
 
 You write each character's personality and Gemini plays the role. Turn on
 your mic to chat. Each character has her own memories of your conversations
@@ -132,12 +132,11 @@ Choose Start chatting or Go to desktop. To create your character first,
 choose “Skip the connection and set up my character” on the model selection
 screen. Edit her personality later in Studio → Character settings.
 
-The built-in Lightweight version uses pre-rendered frames of jikimao in her
-chibi outfit. She blinks, reacts to touch and moves her mouth as she speaks
-without needing Cubism Core. Her regular and chibi outfits share the same
-memories. Each new character has separate chats and viewing memories.
-The previews use the creator's own Live2D models. The installer doesn't
-include those model files. The conversations and player window are demos.
+Both default Live2D outfits of jikimao (regular and chibi) are bundled directly
+in the Windows installer and ready to use out of the box. Switch outfits anytime
+from the right-click menu—her regular and chibi outfits share the same memories.
+Each new character has separate chats and viewing memories. You can also import
+your own Live2D (.model3.json) models in Studio → Wardrobe.
 
 THINGS TO TRY
 
@@ -176,8 +175,8 @@ app is playing Music, and that same app must be producing sound continuously
 through your default output device. If either the app or the device is
 muted, or Windows can’t confirm playback, she’ll stay still.
 
-When idle, she’ll sway in her Lightweight outfit or dance in other
-supported outfits about every 9–14 seconds. The app checks playback status
+When idle, she’ll dance in supported outfits (including the bundled regular
+Live2D outfit) about every 9–14 seconds. The app checks playback status
 and volume locally, without recording audio, sharing your screen or calling
 a model. To give her a break, turn off Appearance → Dance when music plays.
 

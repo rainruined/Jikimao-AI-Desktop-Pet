@@ -1,4 +1,4 @@
-极其猫　Windows x64　0.3.8
+极其猫　Windows x64　0.3.9
 @INTRO@
 
 English · Guide.en.txt　　日本語 · Guide.ja.txt　　한국어 · Guide.ko.txt
@@ -86,7 +86,7 @@ https://learn.microsoft.com/zh-cn/cpp/windows/latest-supported-vc-redist
 放首歌吧
 
 用网易云音乐、QQ 音乐或 Spotify 桌面版试试。只有 Windows 明确显示该播放器正在播放音乐，
-而且它在默认音频设备上持续出声，空闲时她才会隔 9～14 秒跳一小段。轻量版会跟着摇摆。
+而且它在默认音频设备上持续出声，空闲时她才会隔 9～14 秒跳一小段。
 播放器或设备静音、状态不明、立绘没有对应动作时都不会跳。
 跳舞只在本机检查播放状态和音量，无需开麦、共享屏幕或调用模型。
 想让她歇一会儿，在「桌面外观」关掉「播放音乐时跳舞」。
@@ -104,10 +104,9 @@ https://learn.microsoft.com/zh-cn/cpp/windows/latest-supported-vc-redist
 今天问一句「昨天我们一起看了什么番？」，接着问「那天我怎么吐槽的？」她会接着昨天那一集聊。
 她能回想起多少，取决于当时留下的片段。只知道片名时，她也可能认不出画面里的人。
 换衣服沿用同一角色的经历。创建新角色后，聊天和共同观看的记录彼此分开。
-下载版自带 jikimao 的「轻量版」，用 Q 版的预渲染表情和动作回应你，无需 Cubism Core。演示中的两套 Live2D 模型文件由作者自备。
+下载版默认内置 jikimao 的「常态」与「Q 版」两套完整 Live2D 立绘，安装后即可直接使用，右键随时切换形态。
 Gemini 猫娘原画来自 ZipZipPipe（B 站 UID 4168597）的《AI娘化》。原作者要求注明作者、不可商用，详见 notices/README.txt。
-要导入 .model3.json，请自行取得可用的 Live2D Cubism Core。
-将相应的 live2dcubismcore.min.js 放入 client/resources/app/dist/libs，再完整退出并重开。
+也支持在「角色工坊 → 立绘衣橱」导入你自己有权使用的其他 Live2D（.model3.json）模型。
 请按授权使用模型、音色和运行库。参考 https://www.live2d.com/en/sdk/license/
 
 数据、迁移与删除

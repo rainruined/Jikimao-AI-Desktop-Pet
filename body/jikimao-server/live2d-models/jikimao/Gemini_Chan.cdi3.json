@@ -1,0 +1,943 @@
+{
+	"Version": 3,
+	"Parameters": [
+		{
+			"Id": "ParamAngleX",
+			"GroupId": "",
+			"Name": "角度 X"
+		},
+		{
+			"Id": "ParamAngleY",
+			"GroupId": "",
+			"Name": "角度 Y"
+		},
+		{
+			"Id": "ParamAngleZ",
+			"GroupId": "",
+			"Name": "角度 Z"
+		},
+		{
+			"Id": "ParamEyeLOpen",
+			"GroupId": "",
+			"Name": "左眼 开闭"
+		},
+		{
+			"Id": "ParamEyeLSmile",
+			"GroupId": "",
+			"Name": "左眼 微笑"
+		},
+		{
+			"Id": "ParamEyeROpen",
+			"GroupId": "",
+			"Name": "右眼 开闭"
+		},
+		{
+			"Id": "ParamEyeRSmile",
+			"GroupId": "",
+			"Name": "右眼 微笑"
+		},
+		{
+			"Id": "ParamEyeBallX",
+			"GroupId": "",
+			"Name": "眼珠 X"
+		},
+		{
+			"Id": "ParamEyeBallY",
+			"GroupId": "",
+			"Name": "眼珠 Y"
+		},
+		{
+			"Id": "ParamBrowLY",
+			"GroupId": "",
+			"Name": "左眉 上下"
+		},
+		{
+			"Id": "ParamBrowRY",
+			"GroupId": "",
+			"Name": "右眉 上下"
+		},
+		{
+			"Id": "ParamBrowLX",
+			"GroupId": "",
+			"Name": "左眉 左右"
+		},
+		{
+			"Id": "ParamBrowRX",
+			"GroupId": "",
+			"Name": "右眉 左右"
+		},
+		{
+			"Id": "ParamBrowLAngle",
+			"GroupId": "",
+			"Name": "左眉 角度"
+		},
+		{
+			"Id": "ParamBrowRAngle",
+			"GroupId": "",
+			"Name": "右眉 角度"
+		},
+		{
+			"Id": "ParamBrowLForm",
+			"GroupId": "",
+			"Name": "左眉 変形"
+		},
+		{
+			"Id": "ParamBrowRForm",
+			"GroupId": "",
+			"Name": "右眉 変形"
+		},
+		{
+			"Id": "ParamMouthForm",
+			"GroupId": "",
+			"Name": "嘴 变形"
+		},
+		{
+			"Id": "ParamMouthOpenY",
+			"GroupId": "",
+			"Name": "嘴 开闭"
+		},
+		{
+			"Id": "ParamCheek",
+			"GroupId": "",
+			"Name": "脸颊泛红"
+		},
+		{
+			"Id": "ParamBodyAngleX",
+			"GroupId": "",
+			"Name": "身体旋转 X"
+		},
+		{
+			"Id": "ParamBodyAngleY",
+			"GroupId": "",
+			"Name": "身体旋转 Y"
+		},
+		{
+			"Id": "ParamBodyAngleZ",
+			"GroupId": "",
+			"Name": "身体旋转 Z"
+		},
+		{
+			"Id": "ParamTail",
+			"GroupId": "",
+			"Name": "尾巴摆动"
+		},
+		{
+			"Id": "ParamBreath",
+			"GroupId": "",
+			"Name": "呼吸"
+		},
+		{
+			"Id": "ParamHairFront",
+			"GroupId": "",
+			"Name": "摇动 前发"
+		},
+		{
+			"Id": "ParamHairSide",
+			"GroupId": "",
+			"Name": "摇动 侧发"
+		},
+		{
+			"Id": "ParamHairBack",
+			"GroupId": "",
+			"Name": "摇动 后发"
+		},
+		{
+			"Id": "ParamSkirtSway",
+			"GroupId": "",
+			"Name": "裙摆摆动"
+		},
+		{
+			"Id": "ParamEarSway",
+			"GroupId": "",
+			"Name": "猫耳摆动"
+		},
+		{
+			"Id": "ParamHairAhoge",
+			"GroupId": "",
+			"Name": "呆毛摆动"
+		},
+		{
+			"Id": "ParamArmLA",
+			"GroupId": "",
+			"Name": "左臂摆动"
+		},
+		{
+			"Id": "ParamArmRA",
+			"GroupId": "",
+			"Name": "右臂摆动"
+		},
+		{
+			"Id": "ParamExpr01OpenA",
+			"GroupId": "",
+			"Name": "01 张嘴 A"
+		},
+		{
+			"Id": "ParamExpr02Grin",
+			"GroupId": "",
+			"Name": "02 露齿笑"
+		},
+		{
+			"Id": "ParamExpr03SurprisedO",
+			"GroupId": "",
+			"Name": "03 惊讶 O"
+		},
+		{
+			"Id": "ParamExpr04Laugh",
+			"GroupId": "",
+			"Name": "04 闭眼笑"
+		},
+		{
+			"Id": "ParamExpr05Sleepy",
+			"GroupId": "",
+			"Name": "05 困倦"
+		},
+		{
+			"Id": "ParamExpr06Star",
+			"GroupId": "",
+			"Name": "06 星星眼"
+		},
+		{
+			"Id": "ParamExpr07Tears",
+			"GroupId": "",
+			"Name": "07 流泪"
+		},
+		{
+			"Id": "ParamExpr08Sad",
+			"GroupId": "",
+			"Name": "08 委屈"
+		},
+		{
+			"Id": "ParamExpr09Stunned",
+			"GroupId": "",
+			"Name": "09 震惊"
+		},
+		{
+			"Id": "ParamExpr10Jealous",
+			"GroupId": "",
+			"Name": "10 吃醋"
+		},
+		{
+			"Id": "ParamExprBaseMouth",
+			"GroupId": "",
+			"Name": "默认 嘴型"
+		},
+		{
+			"Id": "ParamExprBaseEyes",
+			"GroupId": "",
+			"Name": "默认 睁眼"
+		},
+		{
+			"Id": "ParamExprBaseBlink",
+			"GroupId": "",
+			"Name": "默认 闭眼线"
+		},
+		{
+			"Id": "ParamExprBaseBrows",
+			"GroupId": "",
+			"Name": "默认 眉毛"
+		},
+		{
+			"Id": "ParamExprBaseIrises",
+			"GroupId": "",
+			"Name": "默认 虹膜"
+		},
+		{
+			"Id": "ParamExprBaseLids",
+			"GroupId": "",
+			"Name": "默认 眼睑线"
+		}
+	],
+	"ParameterGroups": [],
+	"Parts": [
+		{
+			"Id": "Part59",
+			"Name": "Gemini_No_Fang_Mouths.psd"
+		},
+		{
+			"Id": "Part",
+			"Name": "18_Hair_Ornaments"
+		},
+		{
+			"Id": "Part5",
+			"Name": "17_Ahoge"
+		},
+		{
+			"Id": "Part7",
+			"Name": "16_Front_Bangs"
+		},
+		{
+			"Id": "Part12",
+			"Name": "15_Facial_Features"
+		},
+		{
+			"Id": "Part24",
+			"Name": "14_Face"
+		},
+		{
+			"Id": "Part26",
+			"Name": "13_Shoulder_Curls"
+		},
+		{
+			"Id": "Part29",
+			"Name": "12_Cat_Ears"
+		},
+		{
+			"Id": "Part33",
+			"Name": "11_Hair_Buns"
+		},
+		{
+			"Id": "Part36",
+			"Name": "10_Movable_Accessories"
+		},
+		{
+			"Id": "Part37",
+			"Name": "09_Arms"
+		},
+		{
+			"Id": "Part40",
+			"Name": "08_Front_Skirt"
+		},
+		{
+			"Id": "Part45",
+			"Name": "06_Torso"
+		},
+		{
+			"Id": "Part47",
+			"Name": "05_Neck"
+		},
+		{
+			"Id": "Part49",
+			"Name": "04_Legs"
+		},
+		{
+			"Id": "Part52",
+			"Name": "03_Back_Cape"
+		},
+		{
+			"Id": "Part54",
+			"Name": "02_Tail"
+		},
+		{
+			"Id": "Part56",
+			"Name": "01_Back_Hair"
+		},
+		{
+			"Id": "Hair_Bun_Small_Star_Clean",
+			"Name": "Hair_Bun_Small_Star_Clean"
+		},
+		{
+			"Id": "Part2",
+			"Name": "34_Earring_Star_Drop_L_Clean"
+		},
+		{
+			"Id": "Part3",
+			"Name": "35_Hairpin_Star_Mini_L_Clean"
+		},
+		{
+			"Id": "Part4",
+			"Name": "36_Hairpin_Star_Main_Clean"
+		},
+		{
+			"Id": "Part6",
+			"Name": "07_Hair_Ahoge"
+		},
+		{
+			"Id": "Part8",
+			"Name": "06_Hair_Front_Bangs"
+		},
+		{
+			"Id": "Part23",
+			"Name": "00_Default_Original"
+		},
+		{
+			"Id": "Part58",
+			"Name": "Gemini_Expression_Layers.psd"
+		},
+		{
+			"Id": "Part25",
+			"Name": "22_Face_Base_Skin"
+		},
+		{
+			"Id": "Part27",
+			"Name": "09_Hair_Shoulder_Curl_L"
+		},
+		{
+			"Id": "Part28",
+			"Name": "08_Hair_Shoulder_Curl_R"
+		},
+		{
+			"Id": "Part30",
+			"Name": "10_Jealous_Back_Ears"
+		},
+		{
+			"Id": "Part31",
+			"Name": "02_Cat_Ear_L"
+		},
+		{
+			"Id": "Part32",
+			"Name": "01_Cat_Ear_R"
+		},
+		{
+			"Id": "Part34",
+			"Name": "04_Hair_Bun_L"
+		},
+		{
+			"Id": "Part35",
+			"Name": "03_Hair_Bun_R"
+		},
+		{
+			"Id": "Part38",
+			"Name": "11_Arm_Sleeve_L"
+		},
+		{
+			"Id": "Part39",
+			"Name": "10_Arm_Sleeve_R"
+		},
+		{
+			"Id": "Part41",
+			"Name": "17_Skirt_Front_Apron"
+		},
+		{
+			"Id": "Part42",
+			"Name": "06b_Skirt_Side_Panel"
+		},
+		{
+			"Id": "Part43",
+			"Name": "18_Skirt_White_Frills"
+		},
+		{
+			"Id": "Part46",
+			"Name": "15_Torso_And_Collar"
+		},
+		{
+			"Id": "Part48",
+			"Name": "14_Neck_Base"
+		},
+		{
+			"Id": "Part50",
+			"Name": "13_Leg_L"
+		},
+		{
+			"Id": "Part51",
+			"Name": "12_Leg_R_With_Garter"
+		},
+		{
+			"Id": "Back_Skirt_Hanging_Star_Pairs",
+			"Name": "Back_Skirt_Hanging_Star_Pairs"
+		},
+		{
+			"Id": "Part53",
+			"Name": "16_Skirt_Back_Cape"
+		},
+		{
+			"Id": "Part55",
+			"Name": "21_Cat_Tail"
+		},
+		{
+			"Id": "Part57",
+			"Name": "05_Hair_Back_Main"
+		},
+		{
+			"Id": "Part9",
+			"Name": "03_Central_Bangs"
+		},
+		{
+			"Id": "Part10",
+			"Name": "02_Front_Hair_Right"
+		},
+		{
+			"Id": "Part11",
+			"Name": "01_Front_Hair_Left"
+		},
+		{
+			"Id": "Eye_R_Opening_FIXED10",
+			"Name": "Eye_R_Opening_FIXED"
+		},
+		{
+			"Id": "Eye_L_Opening_FIXED10",
+			"Name": "Eye_L_Opening_FIXED"
+		},
+		{
+			"Id": "FX_10_Jealous_Pout",
+			"Name": "FX_10_Jealous_Pout"
+		},
+		{
+			"Id": "FX_09_Stunned",
+			"Name": "FX_09_Stunned"
+		},
+		{
+			"Id": "FX_08_Sad",
+			"Name": "FX_08_Sad"
+		},
+		{
+			"Id": "FX_07_Tears",
+			"Name": "FX_07_Tears"
+		},
+		{
+			"Id": "FX_06_Star_Eyes",
+			"Name": "FX_06_Star_Eyes"
+		},
+		{
+			"Id": "FX_05_Sleepy",
+			"Name": "FX_05_Sleepy"
+		},
+		{
+			"Id": "FX_04_Happy_Closed",
+			"Name": "FX_04_Happy_Closed"
+		},
+		{
+			"Id": "FX_03_Surprised_O",
+			"Name": "FX_03_Surprised_O"
+		},
+		{
+			"Id": "FX_02_Grin",
+			"Name": "FX_02_Grin"
+		},
+		{
+			"Id": "FX_01_Open_A",
+			"Name": "FX_01_Open_A"
+		},
+		{
+			"Id": "Iris_R_Gaze_MOVE_THIS10",
+			"Name": "Iris_R_Gaze_MOVE_THIS"
+		},
+		{
+			"Id": "Iris_L_Gaze_MOVE_THIS10",
+			"Name": "Iris_L_Gaze_MOVE_THIS"
+		}
+	],
+	"ArtMeshes": [
+		{
+			"Id": "Complete_Gem_With_Contour_Editable_Mask",
+			"Name": "Complete_Gem_With_Contour_Editable_Mask"
+		},
+		{
+			"Id": "Complete_Gem_With_Contour_Editable_Mask2",
+			"Name": "Complete_Gem_With_Contour_Editable_Mask"
+		},
+		{
+			"Id": "Complete_Gem_With_Contour_Editable_Mask3",
+			"Name": "Complete_Gem_With_Contour_Editable_Mask"
+		},
+		{
+			"Id": "Complete_Gem_With_Contour_Editable_Mask4",
+			"Name": "Complete_Gem_With_Contour_Editable_Mask"
+		},
+		{
+			"Id": "Original_Paint_EDITABLE_MASK",
+			"Name": "Original_Paint_EDITABLE_MASK"
+		},
+		{
+			"Id": "Complete_Hair_One_Piece_Editable_Mask",
+			"Name": "Complete_Hair_One_Piece_Editable_Mask"
+		},
+		{
+			"Id": "Complete_Hair_One_Piece_Editable_Mask2",
+			"Name": "Complete_Hair_One_Piece_Editable_Mask"
+		},
+		{
+			"Id": "Complete_Hair_One_Piece_Editable_Mask3",
+			"Name": "Complete_Hair_One_Piece_Editable_Mask"
+		},
+		{
+			"Id": "Highlight_R_Small9",
+			"Name": "Highlight_R_Small"
+		},
+		{
+			"Id": "Highlight_R_Large9",
+			"Name": "Highlight_R_Large"
+		},
+		{
+			"Id": "Iris_R_Complete9",
+			"Name": "Iris_R_Complete"
+		},
+		{
+			"Id": "Eye_R_Complete_Sclera10",
+			"Name": "Eye_R_Complete_Sclera"
+		},
+		{
+			"Id": "Highlight_L_Small9",
+			"Name": "Highlight_L_Small"
+		},
+		{
+			"Id": "Highlight_L_Large9",
+			"Name": "Highlight_L_Large"
+		},
+		{
+			"Id": "Iris_L_Complete9",
+			"Name": "Iris_L_Complete"
+		},
+		{
+			"Id": "Eye_L_Complete_Sclera10",
+			"Name": "Eye_L_Complete_Sclera"
+		},
+		{
+			"Id": "ArtMesh2",
+			"Name": "23_Mouth_Cat_Default"
+		},
+		{
+			"Id": "Brows_Normal_Clean9",
+			"Name": "Brows_Normal_Clean"
+		},
+		{
+			"Id": "Lid_Crease_R_Separate7",
+			"Name": "Lid_Crease_R_Separate"
+		},
+		{
+			"Id": "Lid_R_Rose_Shadow_Above_Crease11",
+			"Name": "Lid_R_Rose_Shadow_Above_Crease"
+		},
+		{
+			"Id": "Upper_Lash_R_Continuous8",
+			"Name": "Upper_Lash_R_Continuous"
+		},
+		{
+			"Id": "Lid_Crease_L_Separate7",
+			"Name": "Lid_Crease_L_Separate"
+		},
+		{
+			"Id": "Lid_L_Rose_Shadow_Above_Crease11",
+			"Name": "Lid_L_Rose_Shadow_Above_Crease"
+		},
+		{
+			"Id": "Upper_Lash_L_Continuous8",
+			"Name": "Upper_Lash_L_Continuous"
+		},
+		{
+			"Id": "Face_Blank_Complete",
+			"Name": "Face_Blank_Complete"
+		},
+		{
+			"Id": "Nose_Separate",
+			"Name": "Nose_Separate"
+		},
+		{
+			"Id": "Clean_Complete_Rig_Paint",
+			"Name": "Clean_Complete_Rig_Paint"
+		},
+		{
+			"Id": "Clean_Complete_Rig_Paint2",
+			"Name": "Clean_Complete_Rig_Paint"
+		},
+		{
+			"Id": "Bent_Jealous_Ear_L_Complete_Root",
+			"Name": "Bent_Jealous_Ear_L_Complete_Root"
+		},
+		{
+			"Id": "Bent_Jealous_Ear_R_Complete_Root",
+			"Name": "Bent_Jealous_Ear_R_Complete_Root"
+		},
+		{
+			"Id": "Original_Ear_Mask_Reserve",
+			"Name": "Original_Ear_Mask_Reserve"
+		},
+		{
+			"Id": "Original_Paint_EDITABLE_MASK2",
+			"Name": "Original_Paint_EDITABLE_MASK"
+		},
+		{
+			"Id": "Completed_Underpaint_Reserve",
+			"Name": "Completed_Underpaint_Reserve"
+		},
+		{
+			"Id": "Clean_Complete_Rig_Paint3",
+			"Name": "Clean_Complete_Rig_Paint"
+		},
+		{
+			"Id": "Original_Paint_EDITABLE_MASK3",
+			"Name": "Original_Paint_EDITABLE_MASK"
+		},
+		{
+			"Id": "Completed_Underpaint_Reserve2",
+			"Name": "Completed_Underpaint_Reserve"
+		},
+		{
+			"Id": "Original_Paint_EDITABLE_MASK4",
+			"Name": "Original_Paint_EDITABLE_MASK"
+		},
+		{
+			"Id": "Completed_Underpaint_Reserve3",
+			"Name": "Completed_Underpaint_Reserve"
+		},
+		{
+			"Id": "Sash_Hanging_Chain",
+			"Name": "Sash_Hanging_Chain"
+		},
+		{
+			"Id": "Skirt_Waist_Chain",
+			"Name": "Skirt_Waist_Chain"
+		},
+		{
+			"Id": "Sash_Drop_Star_Lower",
+			"Name": "Sash_Drop_Star_Lower"
+		},
+		{
+			"Id": "Sash_Drop_Star_Middle",
+			"Name": "Sash_Drop_Star_Middle"
+		},
+		{
+			"Id": "Sash_Drop_Star_Upper",
+			"Name": "Sash_Drop_Star_Upper"
+		},
+		{
+			"Id": "Skirt_Side_Large_Star",
+			"Name": "Skirt_Side_Large_Star"
+		},
+		{
+			"Id": "Skirt_Center_Star",
+			"Name": "Skirt_Center_Star"
+		},
+		{
+			"Id": "Skirt_Waist_Star_L",
+			"Name": "Skirt_Waist_Star_L"
+		},
+		{
+			"Id": "Skirt_Waist_Star_R",
+			"Name": "Skirt_Waist_Star_R"
+		},
+		{
+			"Id": "Shoulder_Star_L",
+			"Name": "Shoulder_Star_L"
+		},
+		{
+			"Id": "Shoulder_Star_R",
+			"Name": "Shoulder_Star_R"
+		},
+		{
+			"Id": "Waist_Small_Star_L",
+			"Name": "Waist_Small_Star_L"
+		},
+		{
+			"Id": "Waist_Small_Star_R",
+			"Name": "Waist_Small_Star_R"
+		},
+		{
+			"Id": "Waist_Star_Lower",
+			"Name": "Waist_Star_Lower"
+		},
+		{
+			"Id": "Waist_Star_Upper",
+			"Name": "Waist_Star_Upper"
+		},
+		{
+			"Id": "Neck_Star_Lower",
+			"Name": "Neck_Star_Lower"
+		},
+		{
+			"Id": "Neck_Star_Upper",
+			"Name": "Neck_Star_Upper"
+		},
+		{
+			"Id": "L_Sleeve_Shoulder_Tab_Cuff_And_Hand",
+			"Name": "L_Sleeve_Shoulder_Tab_Cuff_And_Hand"
+		},
+		{
+			"Id": "R_Sleeve_Shoulder_Tab_Cuff_And_Hand",
+			"Name": "R_Sleeve_Shoulder_Tab_Cuff_And_Hand"
+		},
+		{
+			"Id": "Front_Apron_Original_Ink_And_Gold_Trim",
+			"Name": "Front_Apron_Original_Ink_And_Gold_Trim"
+		},
+		{
+			"Id": "Screen_Left_Sash_Original_Folds",
+			"Name": "Screen_Left_Sash_Original_Folds"
+		},
+		{
+			"Id": "White_Frills_Original_Double_Hem",
+			"Name": "White_Frills_Original_Double_Hem"
+		},
+		{
+			"Id": "Screen_Right_Sash_Original_Overlap",
+			"Name": "Screen_Right_Sash_Original_Overlap"
+		},
+		{
+			"Id": "Torso_Original_Ink_Complete_Under_Charms",
+			"Name": "Torso_Original_Ink_Complete_Under_Charms"
+		},
+		{
+			"Id": "Neck_Continuous_Skin",
+			"Name": "Neck_Continuous_Skin"
+		},
+		{
+			"Id": "Complete_Rig_Paint",
+			"Name": "Complete_Rig_Paint"
+		},
+		{
+			"Id": "Complete_Rig_Paint2",
+			"Name": "Complete_Rig_Paint"
+		},
+		{
+			"Id": "Screen_Right_Double_Star_Complete_From_Original",
+			"Name": "Screen_Right_Double_Star_Complete_From_Original"
+		},
+		{
+			"Id": "Screen_Left_Double_Star_Complete_From_Original",
+			"Name": "Screen_Left_Double_Star_Complete_From_Original"
+		},
+		{
+			"Id": "Rear_Skirt_Complete_With_Hidden_Fabric",
+			"Name": "Rear_Skirt_Complete_With_Hidden_Fabric"
+		},
+		{
+			"Id": "Complete_Tail_Uniform_Scale",
+			"Name": "Complete_Tail_Uniform_Scale"
+		},
+		{
+			"Id": "Clean_Complete_Rig_Paint4",
+			"Name": "Clean_Complete_Rig_Paint"
+		},
+		{
+			"Id": "Eye_Sleep_Closed_R2",
+			"Name": "Blink_R_Closed_Lash"
+		},
+		{
+			"Id": "Eye_Sleep_Closed_L2",
+			"Name": "Blink_L_Closed_Lash"
+		},
+		{
+			"Id": "FX10_Lid_L_Tapered_Crease_Ink",
+			"Name": "FX10_Lid_L_Tapered_Crease_Ink"
+		},
+		{
+			"Id": "FX10_Lid_L_Rose_Shadow_Above_Crease",
+			"Name": "FX10_Lid_L_Rose_Shadow_Above_Crease"
+		},
+		{
+			"Id": "FX10_Lid_R_Tapered_Crease_Ink",
+			"Name": "FX10_Lid_R_Tapered_Crease_Ink"
+		},
+		{
+			"Id": "FX10_Lid_R_Rose_Shadow_Above_Crease",
+			"Name": "FX10_Lid_R_Rose_Shadow_Above_Crease"
+		},
+		{
+			"Id": "FX10_Pout_Mouth_Single_Arc",
+			"Name": "FX10_Pout_Mouth_Single_Arc"
+		},
+		{
+			"Id": "FX10_Brows_Jealous_Clean",
+			"Name": "FX10_Brows_Jealous_Clean"
+		},
+		{
+			"Id": "FX10_Blush_Across_Cheeks_And_Nose",
+			"Name": "FX10_Blush_Across_Cheeks_And_Nose"
+		},
+		{
+			"Id": "FX10_Puffed_Cheeks_Clean_Skin_Only",
+			"Name": "FX10_Puffed_Cheeks_Clean_Skin_Only"
+		},
+		{
+			"Id": "FX09_Lid_L_Stunned_Fine_Crease",
+			"Name": "FX09_Lid_L_Stunned_Fine_Crease"
+		},
+		{
+			"Id": "FX09_Lid_L_Rose_Shadow_Above_Crease",
+			"Name": "FX09_Lid_L_Rose_Shadow_Above_Crease"
+		},
+		{
+			"Id": "FX09_Lid_R_Stunned_Fine_Crease",
+			"Name": "FX09_Lid_R_Stunned_Fine_Crease"
+		},
+		{
+			"Id": "FX09_Lid_R_Rose_Shadow_Above_Crease",
+			"Name": "FX09_Lid_R_Rose_Shadow_Above_Crease"
+		},
+		{
+			"Id": "FX09_Stunned_Small_O",
+			"Name": "FX09_Stunned_Small_O"
+		},
+		{
+			"Id": "FX09_Stunned_White_Eye_L_Bolder_Rim",
+			"Name": "FX09_Stunned_White_Eye_L_Bolder_Rim"
+		},
+		{
+			"Id": "FX09_Stunned_White_Eye_R_Bolder_Rim",
+			"Name": "FX09_Stunned_White_Eye_R_Bolder_Rim"
+		},
+		{
+			"Id": "FX09_Stunned_Forehead_Shadow",
+			"Name": "FX09_Stunned_Forehead_Shadow"
+		},
+		{
+			"Id": "FX08_Mouth_Sad",
+			"Name": "FX08_Mouth_Sad"
+		},
+		{
+			"Id": "FX07_Tear_L",
+			"Name": "FX07_Tear_L"
+		},
+		{
+			"Id": "FX07_Mouth_Sad",
+			"Name": "FX07_Mouth_Sad"
+		},
+		{
+			"Id": "FX07_Tear_R",
+			"Name": "FX07_Tear_R"
+		},
+		{
+			"Id": "FX06_Star_Iris_R",
+			"Name": "FX06_Star_Iris_R"
+		},
+		{
+			"Id": "FX06_Star_Iris_L",
+			"Name": "FX06_Star_Iris_L"
+		},
+		{
+			"Id": "FX05_Lid_L_Rose_Shadow_Above_Crease",
+			"Name": "FX05_Lid_L_Rose_Shadow_Above_Crease"
+		},
+		{
+			"Id": "FX05_Lid_R_Rose_Shadow_Above_Crease",
+			"Name": "FX05_Lid_R_Rose_Shadow_Above_Crease"
+		},
+		{
+			"Id": "FX05_Mouth_Small_U",
+			"Name": "FX05_Mouth_Small_U"
+		},
+		{
+			"Id": "FX05_Eye_Sleep_Closed_L",
+			"Name": "FX05_Eye_Sleep_Closed_L"
+		},
+		{
+			"Id": "FX05_Eye_Sleep_Closed_R",
+			"Name": "FX05_Eye_Sleep_Closed_R"
+		},
+		{
+			"Id": "FX04_Lid_L_Rose_Shadow_Above_Crease",
+			"Name": "FX04_Lid_L_Rose_Shadow_Above_Crease"
+		},
+		{
+			"Id": "FX04_Lid_R_Rose_Shadow_Above_Crease",
+			"Name": "FX04_Lid_R_Rose_Shadow_Above_Crease"
+		},
+		{
+			"Id": "FX04_Eye_Smile_Closed_L",
+			"Name": "FX04_Eye_Smile_Closed_L"
+		},
+		{
+			"Id": "FX04_Eye_Smile_Closed_R",
+			"Name": "FX04_Eye_Smile_Closed_R"
+		},
+		{
+			"Id": "FX03_Mouth_Surprised_O",
+			"Name": "FX03_Mouth_Surprised_O"
+		},
+		{
+			"Id": "FX02_Mouth_Grin",
+			"Name": "FX02_Mouth_Grin"
+		},
+		{
+			"Id": "FXClean_Talk",
+			"Name": "FXClean_Talk"
+		},
+		{
+			"Id": "FXClean_Laugh",
+			"Name": "FXClean_Laugh"
+		},
+		{
+			"Id": "FXClean_A",
+			"Name": "FXClean_A"
+		}
+	]
+}

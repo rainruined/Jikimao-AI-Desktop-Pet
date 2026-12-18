@@ -2,11 +2,11 @@
 
 # Gemini-chan · 极其猫
 
-**AI Desktop Pet · AI Roleplay · Long-Term Memory · Voice Chat · Anime Watch Along**
+**AI Desktop Pet · AI Roleplay · Long-Term Memory · Voice Chat · Watch Along**
 
-**[Download for Windows x64](https://github.com/rainruined/Jikimao-AI-Desktop-Pet/releases/download/v0.3.8/Gemini-Chan-0.3.8-Windows-x64.exe)** · [v0.3.8 release notes and checksums](https://github.com/rainruined/Jikimao-AI-Desktop-Pet/releases/tag/v0.3.8) · [Test results and known limitations](docs/verification-0.3.8.md)
+**[Download for Windows x64](https://github.com/rainruined/Jikimao-AI-Desktop-Pet/releases/download/v0.3.9/Gemini-Chan-0.3.9-Windows-x64.exe)** · [v0.3.9 release notes and checksums](https://github.com/rainruined/Jikimao-AI-Desktop-Pet/releases/tag/v0.3.9) · [Test results and known limitations](docs/verification-0.3.9.md)
 
-**Gemini-chan is a Windows desktop pet for AI roleplay and voice chat.** Give each character a personality, a voice and a shared backstory. Each has her own long-term memory, so she can remember which episode you watched together or pick up a conversation days later.
+**Gemini-chan is a Windows Live2D desktop pet for custom AI roleplay and voice chat.** Give each character a personality, a Live2D outfit, a voice and a shared backstory. Each has her own long-term memory, so she can remember which episode you watched together or pick up a conversation days later.
 
 Use Gemini for character roleplay, or connect DeepSeek, an OpenAI-compatible API or local models like Ollama.
 
@@ -29,7 +29,7 @@ Turn on your mic and say **“I'm home. Today wiped me out.”**
 
 Replies appear as captions by default. To hear your companion speak, open **Voice** in the control panel. Pick a voice, click **Preview**, then **Apply voice**.
 
-*The conversations and player window are demos. The installer includes [Lightweight](#create-a-character), a pre-rendered version of jikimao in her chibi outfit. The creator's Live2D model files are for preview only and aren't included.*
+*The conversations and player window are demos. **The Windows installer bundles both default Live2D outfits of jikimao (regular and chibi)** ready to use out of the box, and you can also import your own Live2D models for any custom character.*
 
 ## What she can do
 
@@ -46,7 +46,7 @@ Replies appear as captions by default. To hear your companion speak, open **Voic
 
 You'll need **64-bit Windows**. The installer, setup wizard, control panel and tray menu are available in **Simplified Chinese, English, Japanese and Korean**. This guide uses the English labels.
 
-1. On this repository's GitHub page, open **Releases → v0.3.8 → Assets**. Download `Gemini-Chan-0.3.8-Windows-x64.exe` and `SHA256SUMS.txt`. The installer is unsigned. Check the source and verify the download using the steps below.
+1. On this repository's GitHub page, open **Releases → v0.3.9 → Assets**. Download `Gemini-Chan-0.3.9-Windows-x64.exe` and `SHA256SUMS.txt`. The installer is unsigned. Check the source and verify the download using the steps below.
 2. Double-click the EXE. Pick a language for installation and first launch, then choose an empty folder where you can save files. The installer includes Python and local speech recognition. By default, it creates a desktop shortcut and leaves the microphone off.
 3. Leave **Launch Gemini-chan and open setup** checked and click **Finish**. Next time, use the shortcut or double-click `极其猫.exe` in the installation folder.
 
@@ -56,7 +56,7 @@ You'll need **64-bit Windows**. The installer, setup wizard, control panel and t
 Open your download folder in File Explorer. Type `powershell` in the address bar, press Enter and run this command.
 
 ```powershell
-Get-FileHash -LiteralPath '.\Gemini-Chan-0.3.8-Windows-x64.exe' -Algorithm SHA256
+Get-FileHash -LiteralPath '.\Gemini-Chan-0.3.9-Windows-x64.exe' -Algorithm SHA256
 ```
 
 Open `SHA256SUMS.txt` and find the line for the EXE. Compare the full string of letters and numbers with the **Hash** value in PowerShell. If they differ, don't run the installer.
@@ -138,17 +138,15 @@ Change her personality later in **Studio → Character settings**. She keeps her
 
 **Want to keep both characters?** Choose **New character** in **Studio**, give the new character a name and a personality, then open **Wardrobe**. Pick an outfit, click **Link and wear**, then **Save and switch**. Use the selector at the top of the studio to switch back.
 
-The built-in **Lightweight** version uses pre-rendered frames of jikimao's chibi expressions. She blinks, reacts to touch and moves her mouth as she speaks, all without Cubism Core.
-
-![The built-in Lightweight version of jikimao in her chibi outfit](docs/media/light.gif)
+**Both default Live2D outfits (regular and chibi)** are bundled directly in the Windows installer—complete with cursor eye-tracking, multi-part touch reactions, rich expressions and lip-sync out of the box.
 
 On your desktop, she reacts smoothly without getting in your way:
 
 - **Cursor gaze & multi-part touch**: Her eyes and head track your cursor as you move, click or drag across the desktop. Tap her hand for a wave, the star for a dance, her skirt to straighten it, or pat her head and poke her cheek repeatedly for layered reactions.
-- **Per-outfit layout & quick switching**: Save a custom size and position for each outfit in **Appearance**, and switch forms anytime from the right-click **Switch appearance** submenu without losing memories.
+- **Per-outfit layout & quick switching**: Save a custom size and position for each outfit in **Appearance**, and switch between her regular form, chibi form, or your imported models anytime from the right-click **Switch appearance** submenu without losing memories.
 - **Flexible click-through & clean HUD**: Switch between **Click through unless Ctrl + Alt is held**, **Click through in full screen only**, **Always click through**, and **Click the character to interact**, toggle **Reduce flicker** if needed, and hide the floating toolbar whenever you prefer operating from the right-click or tray menu.
 
-For Live2D, you'll need Cubism Core and a model you have permission to use.
+You can also import your own Live2D (`.model3.json`) models in **Studio → Wardrobe** to build any character you like.
 
 ## Try it out
 
@@ -173,7 +171,7 @@ In **Settings & API → Web and desktop tools**, enable the permission groups yo
 
 ### Put on a song—or let her peek occasionally
 
-- **Dance to your music**: Play music in Spotify, Apple Music, NetEase Cloud Music or QQ Music on desktop. When Windows confirms active **Music** playback with continuous audio output, she sways (Lightweight) or dances (supported outfits) every 9–14 seconds while idle—checked purely locally with zero mic, screen capture or model calls. Toggle it anytime under **Appearance → Dance when music plays**. When your mic is on during music playback, local voiceprint verification protects against lyrics triggering replies (without a voiceprint, say “Gemini-chan” first; pause/skip commands still work directly).
+- **Dance to your music**: Play music in Spotify, Apple Music, NetEase Cloud Music or QQ Music on desktop. When Windows confirms active **Music** playback with continuous audio output, she dances (supported Live2D outfits, including the bundled regular form) every 9–14 seconds while idle—checked purely locally with zero mic, screen capture or model calls. Toggle it anytime under **Appearance → Dance when music plays**. When your mic is on during music playback, local voiceprint verification protects against lyrics triggering replies (without a voiceprint, say “Gemini-chan” first; pause/skip commands still work directly).
 - **Occasional idle peeks**: Outside watch-alongs, you can toggle **Allow occasional screen checks** from the right-click menu so she occasionally glances at your active window and chimes in naturally.
 
 ### Watch an episode together
@@ -240,6 +238,6 @@ ZipZipPipe asks that you **credit the artist and use the artwork only for non-co
 
 ## Further reading
 
-Detailed guides (in Chinese): [Windows guide](docs/windows.md) · [Desktop controls](docs/desktop-controls.md) · [Voices & voiceprints](docs/voices.md) · [Web lookup & anime reviews](docs/research.md) · [Watch recall & parallels](docs/watch-recall.md) · [Memory & routines](docs/companion-growth.md) · [Time awareness](docs/time-awareness.md) · [QQ companion](docs/qq.md) · [Architecture](docs/architecture.md) · [Development](docs/development.md) · [0.3.8 verification](docs/verification-0.3.8.md)
+Detailed guides (in Chinese): [Windows guide](docs/windows.md) · [Desktop controls](docs/desktop-controls.md) · [Voices & voiceprints](docs/voices.md) · [Web lookup & anime reviews](docs/research.md) · [Watch recall & parallels](docs/watch-recall.md) · [Memory & routines](docs/companion-growth.md) · [Time awareness](docs/time-awareness.md) · [QQ companion](docs/qq.md) · [Architecture](docs/architecture.md) · [Development](docs/development.md) · [0.3.9 verification](docs/verification-0.3.9.md)
 
 The [server license](body/jikimao-server/LICENSE) and [component notices](tools/windows/Attributions.txt) cover their respective components.

@@ -1,0 +1,226 @@
+[
+  {
+    "name": "jikimao",
+    "description": "极其猫（Gemini 娘 · Q 版）",
+    "url": "/live2d-models/jikimao/Gemini_Chan.model3.json",
+    "kScale": 0.23,
+    "initialXshift": 0,
+    "initialYshift": 0,
+    "kXOffset": 0,
+    "idleMotionGroupName": "Idle",
+    "emotionMap": {
+      "neutral": 0,
+      "joy": 4,
+      "smirk": 2,
+      "anger": 10,
+      "sadness": 8,
+      "surprise": 3,
+      "disgust": 9,
+      "fear": 7,
+      "sleepy": 5,
+      "star": 6
+    },
+    "tapMotions": {
+      "Original_Paint_EDITABLE_MASK": {
+        "TapHead": 1
+      },
+      "Original_Paint_EDITABLE_MASK2": {
+        "TapHead": 1
+      },
+      "Clean_Complete_Rig_Paint3": {
+        "TapHead": 1
+      },
+      "Complete_Hair_One_Piece_Editable_Mask3": {
+        "TapHead": 1
+      },
+      "Complete_Hair_One_Piece_Editable_Mask2": {
+        "TapHead": 1
+      },
+      "Complete_Hair_One_Piece_Editable_Mask": {
+        "TapHead": 1
+      },
+      "Face_Blank_Complete": {
+        "TapHead": 1
+      },
+      "Torso_Original_Ink_Complete_Under_Charms": {
+        "TapBody": 1
+      },
+      "L_Sleeve_Shoulder_Tab_Cuff_And_Hand": {
+        "TapBody": 1
+      },
+      "R_Sleeve_Shoulder_Tab_Cuff_And_Hand": {
+        "TapBody": 1
+      },
+      "Rear_Skirt_Complete_With_Hidden_Fabric": {
+        "TapBody": 1
+      },
+      "Complete_Tail_Uniform_Scale": {
+        "TapBody": 1
+      }
+    },
+    "outfit": {
+      "group": "jikimao",
+      "title": "极其猫",
+      "label": "Q 版",
+      "order": 1
+    }
+  },
+  {
+    "name": "StarCat_Reactions",
+    "description": "极其猫（Gemini 娘 · 正常形态）",
+    "url": "/live2d-models/StarCat_Reactions/StarCat_Reactions.model3.json",
+    "kScale": 0.18,
+    "initialXshift": 0,
+    "initialYshift": 0,
+    "kXOffset": 0,
+    "idleMotionGroupName": "Idle",
+    "emotionMap": {
+      "neutral": 0,
+      "smile": 1,
+      "smirk": 2,
+      "surprise": 3,
+      "joy": 4,
+      "sleepy": 5,
+      "star": 6,
+      "fear": 7,
+      "sadness": 8,
+      "disgust": 9,
+      "anger": 10,
+      "wink_r": 11,
+      "wink_l": 12,
+      "cheek": 13
+    },
+    "tapMotions": {
+      "FaceBase": {
+        "TapHead": 1
+      },
+      "Bodice": {
+        "TapBody": 1
+      }
+    },
+    "reactionProfile": "starcat",
+    "expressionOverrides": [
+      {},
+      {
+        "ParamMouthOpenY": 1.0,
+        "ParamMouthForm": 1.0
+      },
+      {
+        "ParamMouthOpenY": 1.0,
+        "ParamMouthForm": -1.0
+      },
+      {
+        "ParamMouthOpenY": 1.0,
+        "ParamExprSurprised": 1.0
+      },
+      {
+        "ParamEyeLOpen": 0.5,
+        "ParamEyeROpen": 0.5,
+        "ParamEyeLSmile": 1.0,
+        "ParamEyeRSmile": 1.0,
+        "ParamBrowLForm": -1.0,
+        "ParamBrowRForm": -1.0,
+        "ParamMouthOpenY": 1.0,
+        "ParamMouthForm": 1.0,
+        "ParamLidAltL": 1.0,
+        "ParamLidAltR": 1.0
+      },
+      {
+        "ParamEyeLOpen": 0.0,
+        "ParamEyeROpen": 0.0,
+        "ParamMouthOpenY": 1.0,
+        "ParamMouthForm": 1.0,
+        "ParamLidAltL": 1.0,
+        "ParamLidAltR": 1.0
+      },
+      {
+        "ParamBrowLForm": -1.0,
+        "ParamBrowRForm": -1.0,
+        "ParamMouthOpenY": 1.0,
+        "ParamMouthForm": -1.0,
+        "ParamExprStar": 1.0
+      },
+      {
+        "ParamEyeLOpen": 0.5,
+        "ParamEyeROpen": 0.5,
+        "ParamBrowLForm": 1.0,
+        "ParamBrowRForm": 1.0,
+        "ParamMouthOpenY": 1.0,
+        "ParamExprTears": 1.0,
+        "ParamExprSad": 1.0,
+        "ParamLidAltL": 1.0,
+        "ParamLidAltR": 1.0
+      },
+      {
+        "ParamBrowLForm": 1.0,
+        "ParamBrowRForm": 1.0,
+        "ParamMouthOpenY": 1.0,
+        "ParamExprSad": 1.0
+      },
+      {
+        "ParamEyeLOpen": 0.5,
+        "ParamEyeROpen": 0.5,
+        "ParamBrowLForm": 1.0,
+        "ParamBrowRForm": 1.0,
+        "ParamMouthOpenY": 1.0,
+        "ParamExprStunned": 1.0,
+        "ParamExprSurprised": 1.0,
+        "ParamLidAltL": 1.0,
+        "ParamLidAltR": 1.0
+      },
+      {
+        "ParamBrowLForm": 1.0,
+        "ParamBrowRForm": 1.0,
+        "ParamMouthOpenY": 1.0,
+        "ParamExprJealous": 1.0,
+        "ParamCheekPuff": 0.84
+      },
+      {
+        "ParamEyeROpen": 0.5,
+        "ParamEyeRSmile": 1.0,
+        "ParamBrowRForm": -1.0,
+        "ParamMouthOpenY": 1.0,
+        "ParamMouthForm": 1.0,
+        "ParamLidAltR": 1.0
+      },
+      {
+        "ParamEyeLOpen": 0.5,
+        "ParamEyeLSmile": 1.0,
+        "ParamBrowLForm": -1.0,
+        "ParamLidAltL": 1.0
+      },
+      {
+        "ParamEyeROpen": 0.5,
+        "ParamEyeRSmile": 1.0,
+        "ParamBrowRForm": -1.0,
+        "ParamMouthOpenY": 1.0,
+        "ParamMouthForm": 1.0,
+        "ParamPoseCheek": 1.0,
+        "ParamLidAltR": 1.0,
+        "ParamCheekReach": 1.0
+      }
+    ],
+    "outfit": {
+      "group": "jikimao",
+      "title": "极其猫",
+      "label": "正常形态",
+      "order": 0
+    },
+    "motionGroups": [
+      "Idle",
+      "TapBody",
+      "TapHead",
+      "Showcase",
+      "Transitions",
+      "Reach",
+      "Jealous",
+      "ReachWink",
+      "Wave",
+      "Think",
+      "SmoothSkirt",
+      "Stretch",
+      "StarBeat",
+      "Pastime"
+    ]
+  }
+]

@@ -7,6 +7,16 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
+PUBLIC_LIVE2D = re.compile(
+    r"^body/jikimao-server/live2d-models/(?:(?:jikimao|StarCat_Reactions)/[^/]+(?:/[^/]+)*\.(?:moc3|json|png)|ATTRIBUTION\.md)$"
+)
+PUBLIC_MODEL_MANIFEST = "body/jikimao-server/model_dict.json"
+
+
+def is_public_live2d(name):
+    return name == PUBLIC_MODEL_MANIFEST or bool(PUBLIC_LIVE2D.match(name))
+
+
 REJECT = re.compile(
     r"(?i)(?:^|/)(?:HANDOFF\.md|\.git|\.git-credentials|\.codex|\.ssh|\.aws|\.npmrc|\.pypirc|\.netrc|\.venv|__pycache__|"
     r"brain|client|node_modules|\.runtime|\.test-data|记忆|chat_history|logs|auths(?:-off)?|generated-images|"
@@ -75,7 +85,8 @@ def main():
             problems.append(("sensitive or invalid file name", f"candidate #{index}"))
             continue
         path = ROOT / name
-        if (REJECT.search(name) or path.is_symlink()
+        live2d_ok = is_public_live2d(name)
+        if ((REJECT.search(name) and not live2d_ok) or path.is_symlink()
                 or not path.is_relative_to(ROOT) or path.resolve() != path):
             problems.append(("local data or binary", f"candidate #{index}"))
             continue
@@ -86,10 +97,13 @@ def main():
         total += size
         ext = path.suffix.lower()
         types[ext] += 1
-        if size > 8 * 1024 * 1024:
+        max_size = 35 * 1024 * 1024 if live2d_ok and ext in {".moc3", ".png"} else 8 * 1024 * 1024
+        if size > max_size:
             problems.append(("check file size", name))
             continue
         if ext not in TEXT and ext:
+            if live2d_ok and ext in {".moc3", ".png"}:
+                continue
             if ext not in {".gif", ".png"} and name != "frontend-app/resources/icon.ico":
                 problems.append(("unreviewed file type", name))
             continue

@@ -11,10 +11,12 @@ Character artwork
   大AI和小AI们  https://www.bilibili.com/video/BV1tE9XBbErS/
   The artist requests attribution and non-commercial use only.
 
-  The bundled lightweight jikimao uses pre-rendered poses of the chibi
-  outfit. The Live2D model files and Cubism Core are not included in the
-  public installer. Artwork and icons are separate from the software
-  licenses. Check permissions before redistributing these assets.
+  The public installer bundles both default Live2D runtime models of jikimao
+  (regular form StarCat_Reactions and chibi form jikimao), created by the
+  repository author for free, non-commercial open-source distribution. Source
+  project files (.psd / .cmo3) remain private with the author. Artwork, models
+  and icons are separate from the software licenses. Check permissions before
+  redistributing these assets.
 
 Local automatic speech recognition
   Alibaba Group, Tongyi Lab / FunAudioLLM, SenseVoiceSmall
@@ -39,10 +41,12 @@ Speech detection and bundled runtime
   https://github.com/microsoft/onnxruntime
   See vad-web.txt, onnxruntime.txt and javascript.txt.
 
-Live2D Cubism Web Framework
+Live2D Cubism Web Framework & Cubism Core
   Copyright (c) Live2D Inc. All rights reserved.
-  The optional character renderer includes Framework code via
-  pixi-live2d-display-lipsyncpatch. The public package excludes Cubism Core.
+  The desktop renderer includes Live2D Cubism Web Framework (via
+  pixi-live2d-display-lipsyncpatch) and bundles Live2D Cubism Core in the
+  compiled Windows installer under Live2D's free / indie publication terms
+  (see notices/Live2D.md). Source repositories exclude Cubism Core.
   https://github.com/Live2D/CubismWebFramework/blob/develop/LICENSE.md
   https://www.live2d.com/eula/live2d-open-software-license-agreement_en.html
   https://www.live2d.com/en/sdk/license/

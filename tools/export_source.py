@@ -3,9 +3,26 @@ import argparse
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
+import sys
 import zipfile
 
 import check_release as review
+
+sys.path.insert(0, str(review.ROOT / "body/jikimao-server/src"))
+from jikimao_server import skin_library as _skins
+
+
+def _public_live2d_files():
+    server = review.ROOT / "body/jikimao-server"
+    by_name = {item["name"]: item for item in _skins.read(_skins.MANIFEST)}
+    allowed = {review.PUBLIC_MODEL_MANIFEST, "body/jikimao-server/live2d-models/ATTRIBUTION.md"}
+    for name in ("StarCat_Reactions", "jikimao"):
+        for path in _skins.files(_skins.manifest_path(server, by_name[name])):
+            allowed.add(path.relative_to(review.ROOT).as_posix())
+    return allowed
+
+
+PUBLIC_LIVE2D_FILES = _public_live2d_files()
 
 # Only these reviewed artwork and synthetic demo files may enter the source ZIP.
 IMAGES = {
@@ -41,7 +58,7 @@ IMAGES = {
     "frontend-app/src/components/orbit/frames/idle.png": "5d7b32e64ea06f2e302b0f987b5cef038c5c838c8f773d9b1991b43989db1fa4",
     "frontend-app/src/components/orbit/frames/sheet.png": "ef7e18e800c5728d7bae49d1023efc082dc7ecce06a204c23a12033932ae486e",
 }
-REQUIRED = set(IMAGES) | {
+REQUIRED = set(IMAGES) | PUBLIC_LIVE2D_FILES | {
     "README.en.md", "README.ja.md", "README.ko.md", "tools/windows/Guide.txt",
     "tools/windows/Guide.en.txt", "tools/windows/Guide.ja.txt", "tools/windows/Guide.ko.txt",
     ".gitignore", "README.md", "body/jikimao-server/LICENSE", "body/jikimao-server/LICENSE-Live2D.md",
@@ -54,14 +71,18 @@ def read_source(name):
     if not name.isprintable() or review.secret_reasons(name.encode("utf-8")):
         raise ValueError("Sensitive filename omitted")
     path = review.ROOT / name
-    if (review.REJECT.search(name) or path.is_symlink() or not path.is_file()
+    live2d_ok = name in PUBLIC_LIVE2D_FILES and review.is_public_live2d(name)
+    max_size = 35 * 1024 * 1024 if live2d_ok and path.suffix.lower() in {".moc3", ".png"} else 8 * 1024 * 1024
+    if ((review.REJECT.search(name) and not live2d_ok) or path.is_symlink() or not path.is_file()
             or path.resolve() != path or not path.is_relative_to(review.ROOT)
-            or path.stat().st_size > 8 * 1024 * 1024):
+            or path.stat().st_size > max_size):
         raise ValueError(f"Check input path {name}")
     raw = path.read_bytes()
     if name in IMAGES:
         if sha256(raw).hexdigest() != IMAGES[name]:
             raise ValueError(f"Review changed image {name}")
+        return raw
+    if live2d_ok and path.suffix.lower() in {".moc3", ".png"}:
         return raw
     if path.suffix and path.suffix.lower() not in review.TEXT:
         raise ValueError(f"Review new file type {name}")

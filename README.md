@@ -2,11 +2,11 @@
 
 # 极其猫 · Gemini-chan
 
-**AI Desktop Pet · AI Roleplay · Long-Term Memory · Voice Chat · Anime Watch Along**
+**AI Desktop Pet · AI Roleplay · Long-Term Memory · Voice Chat · Watch Along**
 
-**[下载 Windows x64 安装包](https://github.com/rainruined/Jikimao-AI-Desktop-Pet/releases/download/v0.3.8/Gemini-Chan-0.3.8-Windows-x64.exe)** · [v0.3.8 更新说明与校验值](https://github.com/rainruined/Jikimao-AI-Desktop-Pet/releases/tag/v0.3.8) · [测试结果与已知限制](docs/verification-0.3.8.md)
+**[下载 Windows x64 安装包](https://github.com/rainruined/Jikimao-AI-Desktop-Pet/releases/download/v0.3.9/Gemini-Chan-0.3.9-Windows-x64.exe)** · [v0.3.9 更新说明与校验值](https://github.com/rainruined/Jikimao-AI-Desktop-Pet/releases/tag/v0.3.9) · [测试结果与已知限制](docs/verification-0.3.9.md)
 
-**极其猫是一款支持角色扮演、长期记忆和语音聊天的 Windows AI 桌宠。** 你来写她的性格、说话方式和你们的关系。每个角色都有自己的记忆，能想起你们一起追到了哪一集，也能在几天后接着聊上次没说完的话题。
+**极其猫是一款支持自定义角色、长期记忆和语音聊天的 Windows Live2D AI 桌宠。** 你可以自由写她的性格、说话方式和你们的关系，也可以导入自己的 Live2D 模型。每个角色都有独立记忆，能想起你们一起追到了哪一集，也能在几天后接着聊上次没说完的话题。
 
 可以用 Gemini 让她扮演你设定的角色，也可以接入 DeepSeek、OpenAI 兼容接口或 Ollama 等本地模型。
 
@@ -29,7 +29,7 @@
 
 你来写她是谁、你们怎么认识的，再给她挑一个合适的声音。相处久了，不同角色之间的差别也会长进各自的回忆里。
 
-演示里的常态和 Q 版都是 **jikimao**。安装包自带[轻量版](#设定角色与桌面互动)，两套 Live2D 模型文件由作者自备。以上回复和下方对话均为示例。
+演示里的常态和 Q 版都是 **jikimao**。**安装包默认已内置这两套完整 Live2D 立绘（常态 + Q 版）**，打开即可互动、右键随时切换形态，同时也支持在「立绘衣橱」导入你自己的 Live2D 模型。以上回复和下方对话均为示例。
 
 ## 她能陪你做什么
 
@@ -44,7 +44,7 @@
 
 ## 安装
 
-1. 在本仓库的 **Releases → v0.3.8 → Assets** 下载 **`Gemini-Chan-0.3.8-Windows-x64.exe`**。适用于 64 位 Windows。安装包尚未签名，请先核对来源和校验值。
+1. 在本仓库的 **Releases → v0.3.9 → Assets** 下载 **`Gemini-Chan-0.3.9-Windows-x64.exe`**。适用于 64 位 Windows。安装包尚未签名，请先核对来源和校验值。
 2. 双击安装包，选好界面语言，再选一个有写入权限的空文件夹。默认创建桌面快捷方式，麦克风默认关闭。无需另装 Python 或 Node.js。
 3. 保留「启动极其猫，打开设置向导」的勾选，点「完成」。以后双击桌面快捷方式或安装目录里的 `极其猫.exe` 即可。
 
@@ -54,7 +54,7 @@
 在下载目录打开 PowerShell，运行下面这条命令。
 
 ```powershell
-Get-FileHash -LiteralPath '.\Gemini-Chan-0.3.8-Windows-x64.exe' -Algorithm SHA256
+Get-FileHash -LiteralPath '.\Gemini-Chan-0.3.9-Windows-x64.exe' -Algorithm SHA256
 ```
 
 对照可信发布页提供的 `SHA256SUMS.txt`，找到 EXE 那一行。整串数字和字母要一致。若有差异，请勿运行。
@@ -122,17 +122,17 @@ Get-FileHash -LiteralPath '.\Gemini-Chan-0.3.8-Windows-x64.exe' -Algorithm SHA25
 
 **想让两个角色都留下来？** 在「角色工坊」点「新建角色」，填好角色名和核心设定。去「立绘衣橱」选一套喜欢的立绘，点「绑定并穿上」，再点「保存并启用」。以后从工坊顶部切换角色，她们各自记得和你聊过的事、看过的番。
 
-「轻量版」沿用了 Q 版造型，表情和动作都已预先渲染。试着在她眼前晃晃鼠标、按住拖动，或者摸摸她的头和脸。
+**安装包已默认内置极其猫「常态」与「Q 版」两套完整 Live2D 立绘**，首次打开即可直接体验流畅的眼神追踪、表情变化与多部位互动，右键桌宠随时切换形态。试着在她眼前晃晃鼠标、按住拖动，或者摸摸她的头和脸。
 
-![轻量版 jikimao 挥手、跟随鼠标，摸头时眯眼笑](docs/media/light.gif)
+![极其猫常态与 Q 版双形态 Live2D 互动与桌面操作](docs/media/desktop.gif)
 
 在桌面上，她不只是一张会动的贴纸：
 
 - **视线跟随与多部位触摸**：平时在桌面移动、点击或拖动鼠标时，她的眼睛和头部会自然追着光标看；点手会挥手，碰星星会触发星光律动，点裙摆会整理衣服，连续摸头或戳脸还会有不同层次的反应。
-- **自由调整与一键换形态**：可以在「桌面外观」里微调缩放与位置并按每套形态单独保存；同一角色绑了多套立绘时，右键桌宠点「切换外观」就能随时在常态、Q 版或轻量版之间切换，记忆不会断。
+- **自由调整与一键换形态**：可以在「桌面外观」里微调缩放与位置并按每套形态单独保存；同一角色绑了多套立绘时，右键桌宠点「切换外观」就能随时在常态、Q 版或你导入的立绘之间切换，记忆不会断。
 - **不挡干活的鼠标穿透**：右键菜单或系统托盘可切换四种交互方式——「按住 Ctrl + Alt 互动」「仅全屏时穿透」「始终穿透」或「直接点立绘互动」；遇到显卡叠加闪烁时可开启「防闪烁兼容显示」；右上角悬浮胶囊也能一键隐藏，藏起来后右键桌宠或托盘一样能全功能操作。
 
-导入 Live2D 立绘需要自己准备有权使用的模型和 Cubism Core。
+也支持在「角色工坊 → 立绘衣橱」中直接导入你自己有权使用的其他 Live2D（`.model3.json`）模型，自由打造任意角色。
 
 ## 语音聊天与声线
 
@@ -170,7 +170,7 @@ Get-FileHash -LiteralPath '.\Gemini-Chan-0.3.8-Windows-x64.exe' -Algorithm SHA25
 
 **放首歌吧，或者让她偶尔偷看一眼。**
 
-- **听歌跳舞**：用网易云音乐、QQ 音乐、Spotify 或 Apple Music 桌面版放歌。只有 Windows 明确显示该播放器正在播放音乐、且默认音频设备持续出声时，她在空闲时才会隔 9～14 秒跳一小段（轻量版会跟着摇摆，其他立绘需带舞蹈动作）。整个检测只在本机完成，不开麦、不截屏、不消耗模型额度；想让她歇一会儿，在「桌面外观」关掉「播放音乐时跳舞」。开麦听歌时检测到音乐出声会先核对声纹（未登记可先叫「极其猫」再说话，暂停和切歌可直接说）。
+- **听歌跳舞**：用网易云音乐、QQ 音乐、Spotify 或 Apple Music 桌面版放歌。只有 Windows 明确显示该播放器正在播放音乐、且默认音频设备持续出声时，她在空闲时才会隔 9～14 秒跳一小段（常态立绘内置星光律动等舞蹈动作，其他导入立绘需带舞蹈动作）。整个检测只在本机完成，不开麦、不截屏、不消耗模型额度；想让她歇一会儿，在「桌面外观」关掉「播放音乐时跳舞」。开麦听歌时检测到音乐出声会先核对声纹（未登记可先叫「极其猫」再说话，暂停和切歌可直接说）。
 - **平时偶尔偷看**：不看番的时候，也可以在右键菜单开启「平时偶尔偷看」。开启后她会在你敲代码、刷网页或发呆的间隙偶尔看一眼当前窗口，自然搭一句话；随时可右键一键关闭。
 
 ## 一起看番与长期记忆
@@ -239,6 +239,6 @@ Get-FileHash -LiteralPath '.\Gemini-Chan-0.3.8-Windows-x64.exe' -Algorithm SHA25
 
 - 使用指南：[Windows 使用与打包](docs/windows.md) · [桌面操作与工具边界](docs/desktop-controls.md) · [声音、声纹与多音源](docs/voices.md) · [联网查梗、认人与单集评价](docs/research.md)
 - 记忆与陪伴：[陪看与观影回忆](docs/watch-recall.md) · [相处习惯与话题约定](docs/companion-growth.md) · [时间感知与按日回溯](docs/time-awareness.md)
-- 拓展与开发：[独立 QQ 分身](docs/qq.md) · [项目架构](docs/architecture.md) · [开发说明](docs/development.md) · [0.3.8 验收记录](docs/verification-0.3.8.md)
+- 拓展与开发：[独立 QQ 分身](docs/qq.md) · [项目架构](docs/architecture.md) · [开发说明](docs/development.md) · [0.3.9 验收记录](docs/verification-0.3.9.md)
 
 [服务端许可](body/jikimao-server/LICENSE)和[第三方组件声明](tools/windows/Attributions.txt)分别适用于所列部分。使用其他模型、语音和运行库前请核对授权。

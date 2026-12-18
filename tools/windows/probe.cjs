@@ -129,9 +129,7 @@ app.on("browser-window-created",(_,win)=>{
     };
     result.port=await js("window.petApi?.localPort");
     check(result.port>=18000 && result.port<48000,"dedicatedPort");
-    const testModel=process.env.JKM_CHECK_VARIANT==="personal"
-      ? "!!document.querySelector('.live2d-stage canvas')&&!document.querySelector('.orbit-pet')"
-      : "("+lightweightVisible.toString()+")()";
+    const testModel="!!document.querySelector('.live2d-stage canvas')&&!document.querySelector('.orbit-pet')";
     const rendered=await until("!document.querySelector('.boot-splash') && "+testModel,280);
     if(!rendered){
       result.view=await js("document.body.innerText.slice(0,140)");
@@ -144,7 +142,7 @@ app.on("browser-window-created",(_,win)=>{
     check(withoutSession===403,"desktopOnly");
     const models=await request("/models");
     result.skins=models?.models?.map(m=>m.name);
-    check(result.skins?.length===(process.env.JKM_CHECK_VARIANT==="personal"?2:1),"wardrobe");
+    check(result.skins?.length===2,"wardrobe");
     const config=await request("/llm-config");
     check(config && !config.api_key_masked && config.base_url.includes("googleapis.com"),"noCredentials");
     check(config.use_for_background===false,"backgroundOptIn");

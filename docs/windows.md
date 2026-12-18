@@ -4,7 +4,7 @@
 
 ## 下载后怎么打开
 
-在 GitHub 的 **Releases** 里展开 0.3.8 的 **Assets**，下载 `Gemini-Chan-0.3.8-Windows-x64.exe`。运行桌宠只需这一个安装包。`Gemini-Chan-0.3.8-Source.zip` 是给想看代码或自己构建的人准备的。
+在 GitHub 的 **Releases** 里展开 0.3.9 的 **Assets**，下载 `Gemini-Chan-0.3.9-Windows-x64.exe`。运行桌宠只需这一个安装包。`Gemini-Chan-0.3.9-Source.zip` 是给想看代码或自己构建的人准备的。
 
 安装包适用于 Windows x64，包含 Python、桌面程序、本地语音识别、语音活动检测和声纹模型。无需管理员权限、旧版程序或代理。安装包尚未签名，请确认下载来源并核对同版 `SHA256SUMS.txt` 中的摘要。
 
@@ -14,16 +14,16 @@
 在文件资源管理器中打开下载目录，点地址栏，输入 `powershell` 并回车。把下面的命令粘贴到新窗口里，再按回车。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath '.\Gemini-Chan-0.3.8-Windows-x64.exe' | Select-Object -ExpandProperty Hash
+Get-FileHash -Algorithm SHA256 -LiteralPath '.\Gemini-Chan-0.3.9-Windows-x64.exe' | Select-Object -ExpandProperty Hash
 ```
 
 对照 `SHA256SUMS.txt` 中 EXE 那一行的整串数字和字母，大小写可以不同。若内容不一致，先别运行，重新核实来源和文件。
 
 </details>
 
-1. 双击下载的 EXE。先确认安装器选择的语言。默认会在安装包旁新建「极其猫 0.3.8」。如果它在「下载」里，而你打算定期清空下载目录，点「浏览」换个地方，例如 `D:\Apps\Jikimao`。请选择可写的空文件夹。
+1. 双击下载的 EXE。先确认安装器选择的语言。默认会在安装包旁新建「极其猫 0.3.9」。如果它在「下载」里，而你打算定期清空下载目录，点「浏览」换个地方，例如 `D:\Apps\Jikimao`。请选择可写的空文件夹。
 2. 在「启动选项」里决定是否创建桌面快捷方式。默认勾选，同名快捷方式会保留。麦克风默认关闭，想打字就保持原样。
-3. 安装结束时，保留「启动极其猫，打开设置向导」的勾选，点「完成」。下次双击桌面的「极其猫 0.3.8」或安装目录里的 `极其猫.exe`。
+3. 安装结束时，保留「启动极其猫，打开设置向导」的勾选，点「完成」。下次双击桌面的「极其猫 0.3.9」或安装目录里的 `极其猫.exe`。
 
 ## 界面语言和回复语言
 
@@ -125,9 +125,9 @@ Get-FileHash -Algorithm SHA256 -LiteralPath '.\Gemini-Chan-0.3.8-Windows-x64.exe
 
 ## 同一角色的不同形态
 
-在「角色工坊 → 立绘衣橱」或桌宠右键菜单的「jikimao」中切换已安装的形态。常态和 Q 版共用同一角色的记忆、设定和对话。各自的位置、缩放和动作绑定单独保留。下图演示同时拥有两套 Live2D 立绘和内置「轻量版」时的菜单。新装的公开版只显示「轻量版」。
+在「角色工坊 → 立绘衣橱」或桌宠右键菜单的「jikimao」中切换已安装的形态。安装包默认已内置「常态」与「Q 版」两套完整 Live2D 立绘，共用同一角色的记忆、设定和对话，各自的位置、缩放和动作绑定单独保留。
 
-![jikimao 的常态、Q 版和轻量版切换示例](media/outfits.png)
+![jikimao 的形态切换界面示例](media/outfits.png)
 
 ## 日记与听歌
 
@@ -139,7 +139,7 @@ Get-FileHash -Algorithm SHA256 -LiteralPath '.\Gemini-Chan-0.3.8-Windows-x64.exe
 
 初始只显示字幕。想听她说话，可以在「声线」里试听再应用。本地 VOICEVOX 需另行安装和启动。在线声线会把朗读文本发给相应服务。麦克风和朗读可以分别设置，开麦不会自动开启看屏。
 
-用网易云音乐、QQ 音乐、酷狗、酷我、Spotify、foobar2000、Apple Music、MusicBee、AIMP 或 TIDAL 桌面版放首歌。「轻量版」会轻轻摇摆，有舞蹈动作的立绘会跳一小段。空闲时约每 9～14 秒跳一次，聊天、摸头和拖动优先。系统开启减少动画时会暂停。这个功能默认开启，想关闭就到「桌面外观」取消勾选「播放音乐时跳舞」。
+用网易云音乐、QQ 音乐、酷狗、酷我、Spotify、foobar2000、Apple Music、MusicBee、AIMP 或 TIDAL 桌面版放首歌。有舞蹈动作的立绘（包括默认内置的常态立绘）会跳一小段。空闲时约每 9～14 秒跳一次，聊天、摸头和拖动优先。系统开启减少动画时会暂停。这个功能默认开启，想关闭就到「桌面外观」取消勾选「播放音乐时跳舞」。
 
 **放歌了却没跳？** 先检查播放器和默认音频输出设备是否都已取消静音。只有 Windows 媒体会话明确报告这款播放器正在播放音乐（`Music`），且同一播放器在默认音频设备上持续出声时，才会触发。部分播放器版本不提供媒体会话或内容类型，即使听得见也不会跳。浏览器里的歌、PotPlayer 里的视频和陪看时的片头曲都不会触发。
 
@@ -171,8 +171,8 @@ Get-FileHash -Algorithm SHA256 -LiteralPath '.\Gemini-Chan-0.3.8-Windows-x64.exe
 
 Gemini 猫娘原画来自 [ZipZipPipe](https://space.bilibili.com/4168597) 的[《AI娘化》](https://www.pixiv.net/artworks/148186519)。原作者要求署名、不可商用。角色展示见[《大AI和小AI们》](https://www.bilibili.com/video/BV1tE9XBbErS/)。
 
-- 下载包内置 jikimao 的「轻量版」，使用 Q 版立绘预先渲染的表情和动作。演示里的两套 Live2D 模型文件未随公开版分发。个人版文件名含 `Personal`，仅供素材持有人本机使用。不要把个人包、立绘源文件或付费声音打包转发。
-- 如需导入 Live2D，请先核对自己的模型和 [Cubism Core](https://docs.live2d.com/en/cubism-sdk-manual/cubism-core/) 使用条件。将授权版本的 `live2dcubismcore.min.js` 放进 `client/resources/app/dist/libs`，完整退出后重开，再到角色工坊导入。对外分发前仍需按自己的用途核对 [Live2D 发行条款](https://www.live2d.com/en/sdk/license/)。
+- 下载包默认内置 jikimao 的「常态」与「Q 版」两套 Live2D 运行时立绘（由作者制作，非商用开源分发；`.psd`/`.cmo3` 源文件保留在作者本机），以及运行所需的 Live2D Cubism Core。不要把付费声音或个人使用后的目录打包转发。
+- 也支持在「角色工坊 → 立绘衣橱」中直接导入你自己有权使用的其他 Live2D（`.model3.json`）模型。若从源码自行构建且需启用 Live2D，请按 [Live2D 发行条款](https://www.live2d.com/en/sdk/license/) 自行获取 `live2dcubismcore.min.js` 放入 `frontend-app/public/libs`。
 - 新建角色会单独保存聊天、共同观影和相处经历。只给同一角色换衣服就继续原有记忆。全局称呼由角色共享，角色自己的称呼单独生效。
 - 程序使用本机回环端口，每次启动都会生成新的桌面会话标识。安装目录里的 `记忆`、`body/jikimao-server/chat_history`、`.runtime` 和设置文件可能包含聊天、声纹、角色设定和生成内容。设备端记录没有额外加密。只分享原始安装包，别把用过的目录或带密钥的截图发到网上。
 - 从托盘完全退出后，再备份或移动整个安装目录。移动后如原快捷方式失效，请从新目录打开 `极其猫.exe`。确认备份完整且不再需要本机记录后，才删除安装目录和对应的桌面快捷方式。删除目录也会删除其中的个人记录。
@@ -231,13 +231,13 @@ node --test frontend-app/tests/*.test.cjs frontend-app/src/services/toolFeedback
 
 ```powershell
 $run = 'D:\Build\Jikimao\work\jkm-本次构建的目录名'
-& $python -B tools/export_source.py "$base\out\Gemini-Chan-0.3.8-Source.zip"
+& $python -B tools/export_source.py "$base\out\Gemini-Chan-0.3.9-Source.zip"
 & $python -B tools/check_watch_calendar.py --client "$run\app\client" --temp "$base\tmp" --snapshot "$base\tmp\calendar.png"
-& $python -B tools/windows/release_page.py "$base\out" --version 0.3.8 --example "$base\tmp\calendar.png"
+& $python -B tools/windows/release_page.py "$base\out" --version 0.3.9 --example "$base\tmp\calendar.png"
 ```
 
 源码导出遵循当前目录的 Git 忽略规则。脚本会检查本机数据路径、常见密钥格式和二进制内容，只允许清单中已核对摘要的 PNG 和 GIF，并拒绝覆盖现有压缩包。已经被 Git 跟踪的内容仍会进入检查。自动检查无法识别所有私人内容，发布前请复查清单和文件。
 
 `index.html` 内嵌插画和日历示例，使用同一目录下的相对链接。`SHA256SUMS.txt` 对应公开 EXE 和源码 ZIP。脚本不上传任何文件，发现个人版文件名时会停止生成。若单独在网页上发布，要让页面、校验文件和两个下载链接分别指向可访问的实际文件。
 
-[打开 0.3.8 验收记录](verification-0.3.8.md)
+[打开 0.3.9 验收记录](verification-0.3.9.md)
