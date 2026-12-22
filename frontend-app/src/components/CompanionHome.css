@@ -1,0 +1,156 @@
+/* Home is her room, and the place to talk with her. The sky runs behind the
+   header, she stands on the left, the conversation sits on the calm side. The
+   same scene, without the conversation, bridges a change of character. */
+.desk-home {
+  position:relative; display:grid; grid-template-columns:minmax(0,52fr) minmax(0,48fr);
+  height:100%; min-height:0; overflow:hidden; color:var(--ui-text); line-height:1.5;
+}
+.scene { --calm:40%; container-type:inline-size }
+/* The ring ends before the words begin. The sun and moon travel along it. */
+.scene .her-sky { --dial:min(596px,62cqw); --dial-x:25%; --dial-y:41% }
+.scene .her-sky::after {
+  content:""; position:absolute; inset:0;
+  background:
+    linear-gradient(90deg,transparent var(--calm),color-mix(in srgb,var(--ui-canvas) 78%,transparent) calc(var(--calm) + 22%),var(--ui-canvas) calc(var(--calm) + 46%)),
+    linear-gradient(transparent 62%,color-mix(in srgb,var(--ui-canvas) 70%,transparent) 86%,var(--ui-canvas));
+}
+/* --rest is the page beside her, measured in widths of her own column. */
+.desk-figure { --rest:92.3%; position:absolute; inset:0 48% 0 0; pointer-events:none; display:grid; place-items:center }
+/* The box is her whole canvas, placed so that the drawn figure starts below the
+   header and runs off the bottom. The live copy fills the same box exactly. */
+.live-figure {
+  --top:8%; --tall:126%;
+  position:absolute; left:50%; transform:translateX(-50%); pointer-events:auto;
+  height:calc(var(--tall)/var(--drawn-height)); top:calc(var(--top) - var(--drawn-top)*var(--tall)/var(--drawn-height));
+}
+.desk-portrait { position:absolute; display:block; user-select:none }
+.live-figure .cs-pixi { position:absolute; inset:0; opacity:0; transition:opacity .45s ease }
+.live-figure iframe { display:block; width:100%; height:100%; border:0; color-scheme:light; background:transparent }
+.live-figure[data-live] .cs-pixi { opacity:1 }
+.live-figure[data-live] .desk-portrait { opacity:0; transition:opacity .01s .45s }
+.desk-figure::after {
+  /* Reaches across the whole page, so a wide skirt never ends at a seam. */
+  content:""; pointer-events:none; position:absolute; inset:58% calc(-1*var(--rest)) -2px 0; background:linear-gradient(transparent,color-mix(in srgb,var(--ui-canvas) 66%,transparent) 54%,var(--ui-canvas) 92%);
+}
+.desk-initial { font:600 128px/1 var(--font-display); color:var(--ui-accent); opacity:.5; transform:translateY(-22%) }
+@media (prefers-reduced-motion:no-preference) {
+  /* She walks in. The letter is only for someone who has no picture at all, so
+     it waits. Neither may fill forwards: a finished animation would still own
+     the opacity and cut her out before the live copy has faded in. */
+  .desk-portrait { animation:she-comes .42s cubic-bezier(.2,.7,.3,1) backwards }
+  .desk-initial { animation:letter .5s 1.4s backwards }
+  .desk-home { transition:grid-template-columns .34s cubic-bezier(.2,.8,.2,1) }
+  .desk-figure { transition:inset .34s cubic-bezier(.2,.8,.2,1) }
+  .live-figure { transition:left .34s cubic-bezier(.2,.8,.2,1) }
+  @keyframes she-comes { from { opacity:0; transform:translateY(10px) } }
+  @keyframes letter { from { opacity:0 } }
+}
+.desk-signature {
+  position:absolute; left:34px; bottom:28px; z-index:1; width:calc(52% - 40px); display:grid; gap:11px; min-width:0;
+}
+.desk-signature strong {
+  font:700 clamp(32px,3.9vw,46px)/1.32 var(--font-display); letter-spacing:.01em; color:var(--ui-text); min-width:0; padding-bottom:.06em;
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere;
+}
+.desk-signature > div { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-height:33px }
+.desk-home button,.desk-swatches button { -webkit-app-region:no-drag }
+.desk-actions button,.desk-pill,.desk-recovery,.desk-swatches button {
+  display:inline-flex; align-items:center; justify-content:center; gap:8px; border:0; background:none;
+  font:inherit; color:inherit; cursor:pointer; transition:background-color .16s,color .16s,border-color .16s,box-shadow .16s,transform .16s;
+}
+.desk-home button:disabled,.desk-swatches button:disabled { cursor:default }
+:is(.desk-actions button,.desk-pill,.desk-swatches button):disabled { opacity:.5 }
+.desk-home svg,.desk-swatches svg { flex-shrink:0 }
+.console-shell .desk-pill {
+  min-height:33px; padding:5px 14px; border-radius:99px; font-size:12.5px; font-weight:600; color:var(--ui-ink); background:color-mix(in srgb,var(--ui-surface) 82%,transparent);
+}
+.console-shell .desk-pill:enabled:is(:hover,[aria-expanded=true]) { background:var(--ui-surface) }
+.desk-pill i { width:13px; height:13px; border-radius:50%; background:linear-gradient(140deg,var(--sky-a),var(--ui-accent) 78%) }
+.theme-menu { position:relative }
+.desk-signature strong { transition:opacity .16s }
+.desk-signature:has(.theme-card) strong { opacity:0 }
+.theme-card {
+  position:absolute; left:0; bottom:calc(100% + 9px); z-index:5; padding:14px 16px; border:1px solid var(--ui-stroke); border-radius:19px; background:var(--ui-surface); box-shadow:var(--lift-2);
+}
+.theme-card .desk-swatches { flex-wrap:nowrap; white-space:nowrap }
+
+.desk-swatches { display:flex; flex-wrap:wrap; align-items:center; gap:11px }
+.desk-swatches button[data-swatch] {
+  width:24px; height:24px; padding:0; flex:none; border-radius:50%; color:var(--ui-on-accent);
+  background:linear-gradient(140deg,var(--sky-a),var(--ui-accent) 78%); box-shadow:0 0 0 1px color-mix(in srgb,var(--ui-text) 12%,transparent);
+}
+.desk-swatches button[data-swatch]:enabled:hover { transform:scale(1.12) }
+.desk-swatches button[data-current] { box-shadow:0 0 0 2.5px var(--ui-surface),0 0 0 4.5px var(--ui-accent) }
+.desk-swatches button.theme-auto { gap:5px; padding:4px 11px; min-height:28px; border-radius:99px; font-size:12px; font-weight:600; color:var(--ui-muted); background:color-mix(in srgb,var(--ui-surface) 82%,transparent) }
+.desk-swatches button.theme-auto:enabled:hover { color:var(--ui-ink) }
+.desk-swatches button.theme-auto[aria-pressed=true] { color:var(--ui-ink); background:var(--ui-tint) }
+
+.desk-controls {
+  grid-column:2; z-index:1; align-self:center; display:flex; flex-direction:column; gap:16px; min-width:0; min-height:0;
+  padding:70px 34px 30px 26px;
+}
+.desk-greeting { margin-bottom:6px }
+.desk-greeting h1 {
+  margin:0; font:700 clamp(32px,3.6vw,42px)/1.25 var(--font-display); letter-spacing:.02em; text-wrap:balance; overflow-wrap:anywhere;
+}
+.desk-greeting time { display:flex; flex-wrap:wrap; gap:3px 12px; margin-top:6px; font-size:14px; color:var(--ui-muted) }
+.desk-greeting time b { font-weight:600; font-variant-numeric:tabular-nums; color:var(--ui-ink) }
+.desk-home:not([data-chat]) .composer { padding-top:16px; box-shadow:0 14px 38px color-mix(in srgb,var(--ui-accent) 13%,transparent),var(--lift-1) }
+.desk-home:not([data-chat]) .composer textarea { min-height:50px }
+[data-mode=dark] .desk-home .composer { box-shadow:none }
+.desk-caption { margin:-4px 4px 0; font-size:13px; line-height:1.7; color:var(--ui-muted) }
+.console-shell .desk-recovery { justify-content:flex-start; text-align:start; padding:10px 13px; border-radius:13px; font-size:13px; color:var(--warn); background:var(--warn-bg) }
+.desk-actions { display:grid; border-radius:18px; background:var(--veil); border:1px solid var(--ui-stroke); overflow:hidden }
+.console-shell .desk-actions button {
+  display:grid; grid-template-columns:auto auto minmax(0,1fr) auto; gap:12px; padding:12px 15px; text-align:start; font-size:14px; font-weight:600;
+}
+.desk-actions button + button { border-top:1px solid var(--ui-stroke) }
+.desk-actions button svg:first-child { color:var(--ui-ink) }
+.desk-actions button svg:last-child { color:var(--ui-faint) }
+.desk-actions button span { overflow-wrap:anywhere }
+.desk-actions small { font-size:12.5px; font-weight:400; color:var(--ui-muted); text-align:end; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.console-shell .desk-actions button:enabled:hover { background:var(--ui-tint) }
+.desk-actions button[data-todo] small { color:var(--ui-ink) }
+
+/* In conversation she makes room, and the words get the wider side. */
+.scene[data-chat] { --calm:30% }
+.scene[data-chat] .her-sky { --dial-x:20.5% }
+.desk-home[data-chat] { grid-template-columns:minmax(0,43fr) minmax(0,57fr) }
+.scene[data-chat] .desk-figure { --rest:132.6%; inset:0 57% 0 0 }
+.scene[data-chat] .live-figure { left:44% }
+.scene[data-chat] .desk-signature { width:calc(43% - 40px) }
+.desk-home[data-chat] .desk-controls { align-self:stretch; gap:10px; padding:58px 28px 22px 10px }
+@media (max-height:640px) {
+  .desk-controls { gap:11px; padding-top:58px; padding-bottom:16px }
+  .desk-home:not([data-chat]) .composer textarea { min-height:28px }
+  .console-shell .desk-actions button { padding:9px 14px }
+  .desk-signature { bottom:18px; gap:8px }
+}
+@media (max-width:870px) {
+  .desk-home { grid-template-columns:minmax(0,46fr) minmax(0,54fr) }
+  .desk-figure { --rest:117.3%; inset:0 54% 0 0 }
+  .desk-signature { width:calc(46% - 26px); left:22px }
+  .desk-controls { padding-inline:16px 20px }
+  .desk-actions small { visibility:hidden }
+}
+@media (max-width:670px) {
+  .desk-home { display:flex; flex-direction:column; height:auto; min-height:100%; overflow:visible }
+  .scene .her-sky { --dial:400px; --dial-x:26%; --dial-y:130px; height:330px; bottom:auto }
+  .scene .her-sky::after { background:linear-gradient(transparent 56%,var(--ui-canvas)) }
+  /* Only the bottom edge cuts her off. Hair may still reach across the page. */
+  .scene .desk-figure { --rest:92.3%; inset:0 auto auto 0; width:52%; height:330px; clip-path:inset(0 -100% 0 0) }
+  .scene .live-figure { --top:8%; --tall:144%; left:43% }
+  .desk-initial { font-size:74px }
+  .scene .desk-signature { position:relative; left:auto; bottom:auto; align-self:flex-end; width:50%; height:266px; margin-left:auto; padding:0 14px 0 0; align-content:center }
+  .scene .desk-signature strong { font-size:26px }
+  .desk-controls { align-self:stretch; padding:0 16px 22px; gap:14px }
+  .desk-greeting { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:2px 12px; margin:0 }
+  .desk-greeting h1 { font-size:24px }
+  .desk-greeting time { margin:0; font-size:12.5px }
+  .theme-card { left:auto; right:0 }
+  .theme-card .desk-swatches { flex-wrap:wrap; width:176px }
+  /* A small window has room for one thing at a time. Here that is the talk. */
+  .desk-home[data-chat] { height:100%; min-height:0; overflow:hidden }
+  .desk-home[data-chat] :is(.desk-figure,.desk-signature,.her-sky) { display:none }
+  .desk-home[data-chat] .desk-controls { flex:1; padding:6px 14px 14px }
+}

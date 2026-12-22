@@ -1,0 +1,82 @@
+{
+  "brat/Qwen3-TTS-12Hz-0.6B-Base.Q8_0.gguf": {
+    "sha256": "59b28b4ab6a1c4e24e6701fc871a427c1fb3e8333f0ed5cebec3bb67a699ae8e",
+    "url": "https://huggingface.co/mradermacher/Qwen3-TTS-12Hz-0.6B-Base-GGUF/resolve/0762b31e9cd99274d49dca4e895bd81863134f08/Qwen3-TTS-12Hz-0.6B-Base.Q8_0.gguf"
+  },
+  "brat/mmproj-Qwen3-TTS-12Hz-0.6B-Base-Q8_0.gguf": {
+    "sha256": "7bf00f0d48ca931f6167d84ed0f36d08eb3c9702404317fc87fff492c6f29006",
+    "url": "https://huggingface.co/Nodylo/Qwen3-TTS-12Hz-Base-mmproj-GGUF/resolve/2ae98660502e92012b3dc62a72354e3c4a0dbe33/mmproj-Qwen3-TTS-12Hz-0.6B-Base-Q8_0.gguf"
+  },
+  "brat/llama-b13368-bin-win-cpu-x64.zip": {
+    "sha256": "6ddc1b22f4d41c191097cb1474e6ccc64d76f006c2b178cb04c61e64cddc103f",
+    "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13368/llama-b13368-bin-win-cpu-x64.zip",
+    "files": {
+      "ggml-base.dll": "71ece3f497486a5cd3c08893039b0ae44a8eae3833c157b7ef55e475ba3892c1",
+      "ggml-cpu-alderlake.dll": "3bcf7f7d7f01101e189cbb5758fc33ac9e0f3241d6f9134c1ee792b47077cf90",
+      "ggml-cpu-cannonlake.dll": "f9fb5c4033e0655cf11586cba2d3d0100592260e96fcb7351b20ac14fa837537",
+      "ggml-cpu-cascadelake.dll": "cbf18d2dd1f2a394c1351ae9ecaeb2b0ccf62592c7120d94b697acd9104b5c64",
+      "ggml-cpu-cooperlake.dll": "f8e5d7440010aa6ebe6d0d0fcee4e3c0b53d6c395ce1c6c25227fff769a893fd",
+      "ggml-cpu-haswell.dll": "f172cffa8600ade4d46d8c0ea403c5f3159b48d589202cfb058a6befd2355c77",
+      "ggml-cpu-icelake.dll": "cdad66b5ed5ad8ad16e63f5a77eda192029dac2b1e9808e0810aba174531aadb",
+      "ggml-cpu-ivybridge.dll": "2192762a2ddf644c67635d2916422be1488a19d84e6de20bc9b142e59d3aeb90",
+      "ggml-cpu-piledriver.dll": "10c72c810179201b4a6f801a37593f724580f833cde7be6c827bd50df1edb479",
+      "ggml-cpu-sandybridge.dll": "7fd77da17d81509ede9978177f95d8590e3157bb9d2fb00ae7f71b38a3614ec0",
+      "ggml-cpu-sapphirerapids.dll": "0c736ece3cd7d1c9b53d41a0caa2d8beee5d6ab927582585e3439f1a5caa6c3c",
+      "ggml-cpu-skylakex.dll": "d71160cdb034b017c238b352cbbbbe6750d7a9358245183e608ff55df2c843e5",
+      "ggml-cpu-sse42.dll": "4b80a936290ef3a493569c122ae7b0751cb56fd721640c9d70592a9f83a771d8",
+      "ggml-cpu-x64.dll": "d23cd00a3fe8eed14f99b91a73187f2d1e900d0ddfb8673780159d14e223d416",
+      "ggml-cpu-zen4.dll": "e72f464e72aa0f2ceb876bbc33efab741e7de67a62c02fb94160cac5653f5eaf",
+      "ggml.dll": "7e929a23a5c800668d81862aad853286cf23c828651bf8adfef38567c85fd3d7",
+      "libomp.dll": "1e4222f195d84e7355109d778e751dfe3c085e42c947f7fe3d7853181329dd40",
+      "LICENSE-LLVM-OpenMP": "fdad1758a9e1f9d5a81e18879b3406772115edc92c24bfa36b70c654f325e8e4",
+      "llama-common.dll": "953a9c36db72f4edc162a728ef9cb9b02da7d85bbb0d1b0eaeb031a552361ebb",
+      "llama-tts.exe": "b133bcccfa2de50ba095c43466693e37e3eec93d69a2e3f788d2e7cd76ffa3ce",
+      "llama.dll": "626c7a7d36af55e49eafafa7027006d3acce3514330be559d9c49376d7251d8e",
+      "mtmd.dll": "987ae9aba8773228d4c0043a60f0ffff833693fc9e2c0fd6268f4f2058119ca2"
+    }
+  },
+  "brat/brat.wav": {
+    "sha256": "814cf02187e869b6b4b42ed376f2aa50232a0b4594dc85bc58d0ec71b0f8dd69",
+    "url": null
+  },
+  "brat/audiotsm-0.1.2-py2.py3-none-any.whl": {
+    "sha256": "f6041b2a38326d1449ca84218c258c54ee126868fe864e12a17e425365ec93be",
+    "url": "https://files.pythonhosted.org/packages/9c/7d/a214ff529fed9501452252d24231f54ab5afe8691b4f81e5d07d204070b4/audiotsm-0.1.2-py2.py3-none-any.whl",
+    "files": {
+      "audiotsm/__init__.py": "e9eae801adf4fa42ec4dae8c4d568c4f1e352b7cd9c5f414aaab0516266e52a6",
+      "audiotsm/ola.py": "39676aee63be15e897792930850460718b2b86d2fd61ba59356e0541e86d8578",
+      "audiotsm/phasevocoder.py": "8ad3878fbdc87bde11f16a868f08888c697bb3a9c1537e39a1e214191deffa9a",
+      "audiotsm/wsola.py": "d7139bb9796190906b9443c8e64c435f3430c99d41c0661153665896e86e02ca",
+      "audiotsm/base/__init__.py": "f84238265e72c093c249288d35343db0e4d7d7787572e1969d82fa79b77b6638",
+      "audiotsm/base/analysis_synthesis.py": "7e5e2f1ba81f9512a34d14c9eb429f181731f4adb22e9f27b9451ab85f5508c3",
+      "audiotsm/base/tsm.py": "3ea64757b43d27d8459ca81d2f417fa04829e1f266fbdf0cb83130e9a7618f61",
+      "audiotsm/io/__init__.py": "a8f8dea37fa92bebf1722709d0561dec3894334de610baca33e5128fb2d0f5a0",
+      "audiotsm/io/array.py": "c05bc7b8246d43c655bdff91d925fa01ee3ad7bda5519be0c33f969727653692",
+      "audiotsm/io/base.py": "31c8f2d4269be01fbda6ad6cd1c5eae9dada75f41f675b17c3a291eb0b2cbbfd",
+      "audiotsm/utils/__init__.py": "e68cbccdd9611b2f7feda1d501d48fa332f02b75eaa2e61bf3f882c812728b81",
+      "audiotsm/utils/cbuffer.py": "60a44be1efda7018a9e5f5ad14c4c327d5ceb52b2f18739eb5555d593d3ad45b",
+      "audiotsm/utils/normalizebuffer.py": "cb72cb8d3a65cbebadadb831c42b4732f067259f7c53c8500344614a66ed1766",
+      "audiotsm/utils/windows.py": "59e644cac16f28541bc38288dfa6c37df4bdfe98bd0c173963dccfd9feb05a4a",
+      "audiotsm-0.1.2.dist-info/LICENSE.txt": "1bf2eab7bd9f23457c13a89f0bfa6edac5143502cfe7aef91ec25e0f3cc2c444"
+    },
+    "rename": {
+      "audiotsm-0.1.2.dist-info/LICENSE.txt": "LICENSE-audiotsm.txt"
+    }
+  },
+  "brat/brat-hello.wav": {
+    "sha256": "d6eed3691ca199cfdff510b87c04bdcea443bf345047c310405a83cb2b5e2669",
+    "url": null
+  },
+  "brat/brat-bye.wav": {
+    "sha256": "8da9f22b981c9749f8cd7f6f7f72dfb5d8f6b0ee199d182c3dec7430ff997116",
+    "url": null
+  },
+  "brat/brat-cheer.wav": {
+    "sha256": "6f0d1f0bf73b2582088b1ae4d7b03d74c77218aeb22fee028388d7535190e04f",
+    "url": null
+  },
+  "brat/brat-preview.wav": {
+    "sha256": "d52a6b18dfea07acc46eaf35f3c75d8ea3a71263f15fe05cc463b255da6cc0df",
+    "url": null
+  }
+}

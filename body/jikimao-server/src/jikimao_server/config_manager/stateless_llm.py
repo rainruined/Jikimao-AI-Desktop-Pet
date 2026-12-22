@@ -1,6 +1,7 @@
 # config_manager/llm.py
-from typing import ClassVar, Literal
-from pydantic import BaseModel, Field
+from typing import Annotated, ClassVar, Literal
+from pydantic import AfterValidator, BaseModel, Field, StrictBool, ValidationInfo
+from ..model_policy import XAI_API, direct_grok, normalize_endpoint
 from .i18n import I18nMixin, Description
 
 
@@ -55,14 +56,34 @@ class StatelessLLMWithTemplate(StatelessLLMBaseConfig):
     }
 
 
+def _grok_dual(enabled: bool, info: ValidationInfo) -> bool:
+    data = info.data
+    return enabled and not data.get("local_model") and direct_grok(data.get("base_url"), data.get("model"))
+
+
+def _grok_voice(enabled: bool, info: ValidationInfo) -> bool:
+    data = info.data
+    return enabled and not data.get("local_model") and normalize_endpoint(data.get("base_url")) == XAI_API
+
+
+# Both the launcher and saved roles must resolve older records identically.
+# Declare these fields after base_url, model and local_model so they are validated first.
+GrokDual = Annotated[StrictBool, AfterValidator(_grok_dual)]
+GrokVoice = Annotated[StrictBool, AfterValidator(_grok_voice)]
+
+
 class OpenAICompatibleConfig(StatelessLLMBaseConfig):
     """Configuration for OpenAI-compatible LLM providers."""
 
     local_model: bool = False
     local_background: bool = False
+    role_scoped: bool = False
+    connection_blocked: str = ""
     base_url: str = Field(..., alias="base_url")
     llm_api_key: str = Field(..., alias="llm_api_key")
     model: str = Field(..., alias="model")
+    grok_dual: GrokDual = Field(default=True, validate_default=True)
+    grok_voice: GrokVoice = False
     organization_id: str | None = Field(None, alias="organization_id")
     project_id: str | None = Field(None, alias="project_id")
     temperature: float = Field(1.0, alias="temperature")

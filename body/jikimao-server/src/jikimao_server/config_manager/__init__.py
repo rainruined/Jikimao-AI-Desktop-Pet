@@ -1,5 +1,5 @@
 """
-Configuration management package for Open LLM VTuber.
+Configuration models and loaders for the Jikimao server.
 
 This package provides configuration management functionality through Pydantic models
 and utility functions for loading/saving configurations.

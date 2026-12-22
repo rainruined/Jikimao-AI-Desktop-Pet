@@ -20,14 +20,17 @@ from .types import WebSocketSend
 from .watch_command import WatchControl, apply_watch_command, clear_watch_context, retry_watch_stop, watch_context
 from .tts_manager import TTSTaskManager
 from ..chat_history_manager import store_message
-from .. import jikimao_audio_input
+from .. import jikimao_audio_input, grok_voice
 from .. import jikimao_watch_memory
 from .. import jikimao_idle_peek
 from ..watch_intent import watch_companion_action
 from .. import jikimao_reminders, companion_images, companion_tools
 from ..service_context import ServiceContext
-from ..memory_scope import bind_role
-from ..conversation_language import current_language, language_turn
+from ..backend_api import desktop_key_missing
+from ..conversation_language import current_language, language_pair, language_turn
+from ..desktop_preview import preview_reply, preview_speech
+from ..local_reply_language import append_caption, local_reply, receipt_rows
+from ..memory_scope import DEFAULT_ROLE, current_role
 from ..owner_identity import DEFAULT_ADDRESS, owner_address
 
 # Import necessary types from agent outputs
@@ -65,10 +68,17 @@ async def _say_before_tool(context, tts_manager, websocket_send, tool_name: str)
     lines = _TOOL_FILLERS.get(tool_name)
     if not lines:
         return False
-    from ..jikimao_tts_prefetch import spoken_line
-    ja, zh = random.choice(lines)
-    line = {"zh": zh, "ja": ja, "en": "Just a moment!", "ko": "잠시만 기다려 주세요!"}.get(
-        current_language(), ja + "\n" + zh)
+    language = current_language()
+    pair = language_pair(language)
+    if pair or current_role() != DEFAULT_ROLE:
+        # Keep both captions equivalent, including for a non-cat character.
+        wait = {"ja": "ちょっと待ってね。", "zh": "稍等一下。", "en": "Just a moment!", "ko": "잠시만 기다려 주세요!"}
+        rows = pair or (("ja", "zh") if language == "default" else (language,))
+        line = "\n".join(wait[code] for code in rows)
+    else:
+        ja, zh = random.choice(lines)
+        line = {"zh": zh, "ja": ja, "en": "Just a moment!", "ko": "잠시만 기다려 주세요!"}.get(
+            language, ja + "\n" + zh)
     await tts_manager.speak(
         tts_text=spoken_line(line),
         display_text=DisplayText(
@@ -148,19 +158,50 @@ def _stop_reply(metadata):
 def _localized(pair):
     """Local actions have already run. Never re-submit them for translation."""
     language = current_language()
+    if current_role() != DEFAULT_ROLE and language in ("default", "ja", "zh"):
+        ja, zh = receipt_rows(*pair, ("ja", "zh"))
+        if language == "default":
+            return ja, zh
+        return (ja if language == "ja" else zh), ""
     if language == "default":
         return pair
-    ja, zh = pair
-    if language in ("ja", "zh"):
-        return (ja if language == "ja" else zh), ""
-    from ..local_reply_language import local_reply
-    return local_reply(ja, zh, language), ""
+    if languages := language_pair(language):
+        return receipt_rows(*pair, languages)
+    return local_reply(*pair, language), ""
 
 
-async def _local_reply(context, text, pair, metadata, *, question=""):
+def _stop_with_player(metadata, player):
+    """Report both effects on each line, using the punctuation of that row."""
+    stopped = _localized(_stop_reply(metadata))
+    result = player or _localized(("プレーヤーは操作できなかったよ。", "这次未能操作播放器。"))
+    language = current_language()
+    first, second = language_pair(language) or (language, "")
+    return (append_caption(stopped[0], result[0], first),
+            append_caption(stopped[1], result[1], second))
+
+
+def _speaker_name(context):
+    if current_role() != DEFAULT_ROLE:
+        return owner_address().identity.address_as or "User"
+    name = context.character_config.human_name
+    if current_language() != "default" and name == DEFAULT_ADDRESS:
+        return owner_address().identity.address_as or name
+    return name
+
+
+def _caption(rows):
+    """Keep empty slots in explicit pairs so speech and history retain their order."""
+    return "\n".join(rows) if rows[1] or language_pair(current_language()) else rows[0]
+
+
+async def _local_reply(context, text, pair, metadata, *, question="", preview=False, preview_voice=None):
     """The action already ran. Use the regular caption, speech and history path once."""
-    ja, zh = pair
-    display = f"{ja}\n{zh}" if zh else ja
+    first, second = pair
+    display = _caption(pair)
+    if preview:
+        # First-run examples never enter chat context or generate tool receipts.
+        yield SentenceOutput(DisplayText(display), preview_speech(pair, preview_voice), Actions())
+        return
     remember = getattr(context.agent_engine, "remember_local_reply", None)
     if metadata.get("skip_memory"):
         remember = None
@@ -170,7 +211,7 @@ async def _local_reply(context, text, pair, metadata, *, question=""):
     subtitle = display + (" " + choices if choices else "")
     if choices or not question:
         if remember:
-            remember(text, ja, zh, ref=metadata.get("_message_ref"))
+            remember(text, first, second, ref=metadata.get("_message_ref"))
         yield SentenceOutput(DisplayText(subtitle), spoken_line(display), Actions())
         return
 
@@ -180,7 +221,7 @@ async def _local_reply(context, text, pair, metadata, *, question=""):
     if remember and reserve:
         reserve(text, ref=metadata.get("_message_ref"))
     yield SentenceOutput(DisplayText(subtitle), spoken_line(display), Actions())
-    batch = create_batch_input(question, None, context.character_config.human_name, {
+    batch = create_batch_input(question, None, _speaker_name(context), {
         "client_uid": metadata.get("client_uid"), "_local_answer": True,
         "_message_ref": metadata.get("_message_ref"), "skip_memory": bool(metadata.get("skip_memory")),
     })
@@ -193,11 +234,11 @@ async def _local_reply(context, text, pair, metadata, *, question=""):
     except Exception as exc:
         logger.warning("操作后的对话暂时不可用 ({})", type(exc).__name__)
     if not continuation:
-        line = "\n".join(_localized(("質問のほうは、今は答えられなかったよ。", "后面那个问题，我暂时没能答上来。"))).rstrip()
+        line = _caption(_localized(("質問のほうは、今は答えられなかったよ。", "后面那个问题，我暂时没能答上来。")))
         continuation.append(line)
         yield SentenceOutput(DisplayText(line), spoken_line(line), Actions())
     if remember:
-        remember(text, ja, zh, ref=metadata.get("_message_ref"), continuation=continuation)
+        remember(text, first, second, ref=metadata.get("_message_ref"), continuation=continuation)
 
 
 async def process_single_conversation(
@@ -212,22 +253,23 @@ async def process_single_conversation(
     # Timer-initiated calls may run outside the socket handler's role context.
     from ..task_budget import automatic_turn
     from ..performance import conversation
-    kind = None
-    if metadata and metadata.get("proactive_speak"):
-        if metadata.get("idle_peek"):
-            kind = "peek"
-        elif metadata.get("watch_hook") or metadata.get("watching_screen") or jikimao_watch_memory.is_watching(client_uid):
-            kind = "watch"
     manager = TTSTaskManager()
-    timing = conversation(audio_input=not isinstance(user_input, str),
+    timing = conversation(audio_input=not isinstance(user_input, str) or bool((metadata or {}).get("_voice_route")),
                           enabled=not (metadata or {}).get("proactive_speak"))
-    with timing, bind_role(context.character_config.conf_uid), automatic_turn(kind), language_turn() as language, manager.turn(
-        context.tts_engine, translate=bool(context.translate_engine and language == "default"),
-        request_text=user_input if isinstance(user_input, str) and not (metadata or {}).get("proactive_speak") else None,
-    ):
-        return await _run_single_turn(
-            manager, context, websocket_send, client_uid, user_input, images, session_emoji, metadata
-        )
+    with language_turn(context.character_config.conf_uid) as language, timing:
+        kind = None
+        if metadata and metadata.get("proactive_speak"):
+            if metadata.get("idle_peek"):
+                kind = "peek"
+            elif metadata.get("watch_hook") or metadata.get("watching_screen") or jikimao_watch_memory.is_watching(client_uid):
+                kind = "watch"
+        with automatic_turn(kind), manager.turn(
+            context.tts_engine, translate=bool(context.translate_engine and language == "default"),
+            request_text=user_input if isinstance(user_input, str) and not (metadata or {}).get("proactive_speak") else None,
+        ):
+            return await _run_single_turn(
+                manager, context, websocket_send, client_uid, user_input, images, session_emoji, metadata
+            )
 
 
 async def _run_single_turn(
@@ -264,6 +306,13 @@ async def _run_single_turn(
 
         # Process user input
         metadata = dict(metadata) if metadata else {}
+        # A gated microphone can arrive as a transcript, including during music.
+        submitted_text = isinstance(user_input, str) and not (
+            "_voice_route" in metadata or "user_audio_b64" in metadata or "voice_score" in metadata
+        )
+        route = metadata.pop("_voice_route", None) if "_voice_route" in metadata else (
+            grok_voice.capture(context) if isinstance(user_input, np.ndarray) else None)
+        xai = grok_voice.is_xai(context)
         metadata["client_uid"] = client_uid
         metadata.pop("_watch_companion_action", None)
         prepared_stop = metadata.pop("_watch_stop", None)
@@ -279,7 +328,14 @@ async def _run_single_turn(
             websocket_send,
             watching_screen=watching_screen,
             metadata=metadata,
+            voice_route=route,
         )
+        if route and not route.valid():
+            input_text = None
+        if xai or route:
+            # Do not queue a Gemini WAV backfill, even if the role switches service.
+            metadata.pop("user_audio_b64", None)
+            metadata.pop("user_audio_secs", None)
         if input_text is None:
             # 极其猫补丁：她自己的回声、或看屏幕时的视频串音、或非主人的无文字杂音 → 安静结束，不进聊天记录
             await finalize_conversation_turn(
@@ -289,9 +345,7 @@ async def _run_single_turn(
             )
             return ""
         is_stranger = metadata.get("speaker") == "stranger"
-        speaker_name = "别人" if is_stranger else context.character_config.human_name
-        if not is_stranger and current_language() != "default" and speaker_name == DEFAULT_ADDRESS:
-            speaker_name = owner_address().identity.address_as or speaker_name
+        speaker_name = "别人" if is_stranger else _speaker_name(context)
         if not metadata.get("proactive_speak"):
             jikimao_watch_memory.note_conversation_activity(client_uid)
         jikimao_idle_peek.note_activity(client_uid)
@@ -356,33 +410,42 @@ async def _run_single_turn(
         )
 
         watch_turn = jikimao_watch_memory.segment_token(client_uid)
-        if remember_dialogue:
-            jikimao_watch_memory.note_dialogue(client_uid, "user", input_text)
         stored_history_text = f"（別人の声）{input_text}" if is_stranger else input_text
         history_role, history_uid = context.character_config.conf_uid, context.history_uid
-        message_id = None
+        preview = (remember_dialogue and not command and current_role() == history_role
+                   and desktop_key_missing(history_role, getattr(context.agent_engine, "_llm", None)))
         metadata.pop("_message_ref", None)
-        if history_uid and not skip_history:
-            message_id = await _store_input(
-                rollback_on_cancel=bool(metadata.get("user_audio_b64")) or not isinstance(user_input, str),
-                conf_uid=history_role,
-                history_uid=history_uid,
-                role="human",
-                content=stored_history_text,
-                name=speaker_name, watch_clip=clip_turn,
-            )
-        if type(message_id) is int:
-            metadata["_message_ref"] = (history_role, history_uid, message_id)
         turn_state = metadata.get("_turn_state")
-        if isinstance(turn_state, dict):
-            turn_state["watch_clip"] = clip_turn
-            turn_state["message_ref"] = metadata.get("_message_ref")
-            turn_state["history_text"] = stored_history_text if message_id else None
-            turn_state["mem_text"] = (
-                f"{stored_history_text}\n\n[User has also provided images]"
-                if images
-                else stored_history_text
-            )
+
+        async def record_input():
+            if remember_dialogue:
+                jikimao_watch_memory.note_dialogue(client_uid, "user", input_text)
+            mid = None
+            if history_uid and not skip_history:
+                mid = await _store_input(
+                    rollback_on_cancel=bool(metadata.get("user_audio_b64") or route) or not isinstance(user_input, str),
+                    conf_uid=history_role,
+                    history_uid=history_uid,
+                    role="human",
+                    content=stored_history_text,
+                    name=speaker_name, watch_clip=clip_turn,
+                )
+            if type(mid) is int:
+                metadata["_message_ref"] = (history_role, history_uid, mid)
+            if isinstance(turn_state, dict):
+                turn_state["watch_clip"] = clip_turn
+                turn_state["message_ref"] = metadata.get("_message_ref")
+                turn_state["history_text"] = stored_history_text if mid else None
+                turn_state["mem_text"] = (
+                    f"{stored_history_text}\n\n[User has also provided images]"
+                    if images
+                    else stored_history_text
+                )
+            return mid
+
+        # Only a possible preview defers recording. Local actions still get a
+        # normal history pair and reference, while examples leave no orphan row.
+        message_id = None if preview else await record_input()
         backfill_scheduled = False
 
         if skip_history:
@@ -447,15 +510,23 @@ async def _run_single_turn(
                 if pair:
                     pair = _localized(pair)
                 if command == "stop_watching_screen":
-                    ja, zh = _localized(_stop_reply(metadata))
-                    if companion:
-                        player_ja, player_zh = pair or _localized(
-                            ("プレーヤーは操作できなかったよ。", "这次未能操作播放器。"))
-                        gap = " " if current_language() in ("en", "ko") else ""
-                        ja, zh = ja + gap + player_ja, zh + player_zh
-                    pair = ja, zh
+                    pair = _stop_with_player(metadata, pair) if companion else _localized(_stop_reply(metadata))
+                preview_voice = None
+                if preview:
+                    if pair:
+                        preview = False
+                        question = ""  # No connected model for a separate follow-up.
+                        message_id = await record_input()
+                    else:
+                        pair = preview_reply(input_text, current_language(), attachment=attached)
+                        if submitted_text and (turn_state is None or (
+                                isinstance(turn_state, dict) and turn_state.get("automatic") is False)):
+                            preview_voice = tts_manager.turn_voice
+                        skip_history = True
+                        remember_dialogue = False
                 agent_output_stream = (
-                    _local_reply(context, input_text, pair, metadata, question=question)
+                    _local_reply(context, input_text, pair, metadata, question=question,
+                                 preview=preview, preview_voice=preview_voice)
                     if pair else context.agent_engine.chat(batch_input)
                 )
 
@@ -547,15 +618,8 @@ async def _run_single_turn(
                             str(response_part) if response_part is not None else ""
                         )
                         if pair and companion_tools.local_choice_labels(getattr(context, "mcp_client", None)):
-                            response_part_str = "\n".join(pair).rstrip("\n")
-                        if full_response and response_part_str and current_language() in ("en", "ko"):
-                            full_response += " "
-                        # Preserve the boundary between translated pairs when a later
-                        # turn reloads this response, including after reconnecting.
-                        if (full_response and response_part_str and "\n" in response_part_str
-                                and not full_response.endswith("\n")):
-                            full_response += "\n"
-                        full_response += response_part_str
+                            response_part_str = _caption(pair)
+                        full_response = append_caption(full_response, response_part_str, current_language())
                     else:
                         logger.warning(
                             f"Received unexpected item type from agent chat stream: {type(output_item)}"

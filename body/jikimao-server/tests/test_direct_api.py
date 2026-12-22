@@ -110,6 +110,8 @@ class DirectTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("test-only", repr(route))
         api.configure_backend(XAI_API, "second", "grok-4.6", background=True)
         self.assertFalse(api.backend_api("review_search", environ={"JIKIMAO_WATCH_AUTO_CAST":"1"}).url)
+        api.configure_backend(XAI_API, "second", "grok-4.7", background=True)
+        self.assertFalse(api.backend_api("review_search", environ={"JIKIMAO_NATIVE_SEARCH": "1"}).url)
 
     async def test_effort_only_for_google_and_supported_model(self):
         route = api.backend_api("summary")
@@ -137,6 +139,192 @@ class DirectTests(unittest.IsolatedAsyncioTestCase):
         self.create.side_effect = APIStatusError("unauthorized", response=response, body={})
         await self.collect()
         self.create.assert_awaited_once()
+
+    async def test_grok_first_timeout_is_visible_without_second_submission(self):
+        self.bot.base_url, self.bot.model = XAI_API, "grok-4.7"
+        stream = Stream(Obj(content=None), asyncio.TimeoutError())
+        self.create.return_value = stream
+        self.assertEqual(await self.collect(), ["模型响应超时，请稍后再试。"])
+        self.create.assert_awaited_once()
+        self.assertEqual(self.create.await_args.kwargs["reasoning_effort"], "low")
+        self.assertEqual(self.create.await_args.kwargs["timeout"], llm.GROK_FIRST_CHUNK_TIMEOUT)
+        stream.close.assert_awaited_once()
+
+    async def test_parallel_calls_disabled_only_for_direct_grok_with_tools(self):
+        offered = [{"type": "function", "function": {"name": "web_search"}}]
+        for endpoint, model, support, tools, expected in (
+            (XAI_API, "grok-4.7", True, offered, False),
+            (XAI_API + "/", "grok-4.7-latest", True, offered, False),
+            (XAI_API, "grok-4.7", True, None, None),
+            (XAI_API, "grok-4.7", False, offered, None),
+            ("https://fixture.invalid/v1", "grok-4.7", True, offered, None),
+            (GEMINI_API, GEMINI_FLASH, True, offered, None),
+        ):
+            with self.subTest(endpoint=endpoint, model=model, support=support, tools=tools):
+                self.bot.base_url, self.bot.model, self.bot.support_tools = endpoint, model, support
+                self.create.return_value = Stream(Obj(content="answer"))
+                events = [item async for item in self.bot.chat_completion([], tools=tools)]
+                self.assertEqual(events, ["answer"])
+                kwargs = self.create.await_args.kwargs
+                if expected is None:
+                    self.assertNotIn("parallel_tool_calls", kwargs)
+                else:
+                    self.assertIs(kwargs["parallel_tool_calls"], expected)
+
+    def test_grok_identity_questions_do_not_attach_desktop_tools(self):
+        from jikimao_server import companion_tools as tools
+        self.bot.client.base_url = XAI_API + "/"
+        self.bot.model = "grok-4.7"
+        ctx = Obj(mcp_client=Obj(), agent_engine=Obj(_llm=self.bot))
+        actions = [{"function": {"name": "remember"}}, {"function": {"name": "open_local_path"}}]
+        for text in ("Who are you?", "你是谁？", "Who’s your dad?", "自己紹介して", "누구세요?"):
+            with tools.owner_turn(ctx, text, True):
+                self.assertEqual(tools.for_turn(actions), [])
+        for text in ("Who are you? Open Downloads.", "打开下载文件夹", "你还记得昨天的事吗？"):
+            with tools.owner_turn(ctx, text, True):
+                self.assertTrue(tools.for_turn(actions))
+
+    async def test_dual_grok_chat_uses_both_text_and_transcribed_speech(self):
+        from jikimao_server import companion_tools as tools
+        self.bot.client.base_url = self.bot.base_url = XAI_API + "/"
+        self.bot.grok_dual = True
+        ctx = Obj(mcp_client=Obj(), agent_engine=Obj(_llm=self.bot))
+        offered = [{"function": {"name": "remember"}}]
+        for model in ("grok-4.7", "grok-4.7-latest"):
+            self.bot.model = model
+            for text in ("我回来了", "今天好累啊，想你了", "How are you?", "Tell me a joke.", "ただいま", "안녕하세요"):
+                for spoken in (True, False):
+                    with self.subTest(model=model, text=text, spoken=spoken):
+                        self.create.return_value = Stream(Obj(content="answer"))
+                        content = [{"type": "text", "text": text}]
+                        if spoken:
+                            content.append({"type": "input_audio", "input_audio": {"data": "fixture"}})
+                        messages = [{"role": "user", "content": "Open a browser"},
+                                    {"role": "assistant", "content": "Done."},
+                                    {"role": "user", "content": content}]
+                        with tools.owner_turn(ctx, text, True, audio=spoken):
+                            events = [x async for x in self.bot.chat_completion(messages, tools=offered)]
+                            self.assertEqual(tools._current.get().model, model)
+                        self.assertEqual(events, ["answer"])
+                        self.assertEqual(self.bot.model, model)
+                        sent = self.create.await_args.kwargs
+                        self.assertEqual((sent["model"], sent["reasoning_effort"]), ("grok-4.3", "none"))
+                        self.assertEqual(sent["messages"][-1]["content"], text)
+                        self.assertEqual(sent["messages"][:2], messages[:2])
+                        self.assertFalse(sent["parallel_tool_calls"])
+                        self.assertEqual(sent["timeout"], llm.GROK_FIRST_CHUNK_TIMEOUT)
+
+    async def test_grok_dual_runs_through_pinned_memory_agent_and_keeps_role_context(self):
+        from jikimao_server import companion_tools as tools
+        self.bot.client.base_url = self.bot.base_url = XAI_API
+        self.bot.model, self.bot.grok_dual = "grok-4.7", True
+        self.create.return_value = Stream(Obj(content="Good evening."))
+        agent = BasicMemoryAgent(llm=self.bot, system="persona fixture", live2d_model=Mock())
+        ctx = Obj(mcp_client=Obj(), agent_engine=agent)
+        agent._memory.append({"role": "user", "content": "past conversation fixture"})
+        for spoken in (True, False):
+            text = "How was your day?"
+            batch = BatchInput([TextData(TextSource.INPUT, text)], metadata={"speaker": "owner"})
+            with tools.owner_turn(ctx, text, True, audio=spoken):
+                self.assertTrue([piece async for piece in inspect.unwrap(agent.chat)(batch)])
+            sent = self.create.await_args.kwargs
+            self.assertEqual((sent["model"], sent["reasoning_effort"]), ("grok-4.3", "none"))
+            self.assertIn("past conversation fixture", str(sent["messages"]))
+            self.assertIn("persona fixture", str(sent["messages"]))
+
+    async def test_dual_grok_tasks_and_followups_keep_full_model(self):
+        from jikimao_server import companion_tools as tools
+        self.bot.client.base_url = self.bot.base_url = XAI_API
+        self.bot.model, self.bot.grok_dual = "grok-4.7", True
+        ctx = Obj(mcp_client=Obj(), agent_engine=Obj(_llm=self.bot))
+        self.create.return_value = Stream(Obj(content="answer"))
+
+        async def full(messages):
+            self.assertEqual([x async for x in self.bot.chat_completion(messages)], ["answer"])
+            sent = self.create.await_args.kwargs
+            self.assertEqual((sent["model"], sent["reasoning_effort"]), ("grok-4.7", "low"))
+
+        for text in ("打开记事本", "关掉浏览器", "查查天气", "请联网查一下 Python 官网", "帮我分析这份报告",
+                     "请记住我爱喝咖啡", "Show me the latest news", "Open Chrome", "天気を調べて", "브라우저 닫아 줘"):
+            with self.subTest(text=text), tools.owner_turn(ctx, text, True, audio=True):
+                await full([{"role": "user", "content": text}])
+        msg = [{"role": "user", "content": "hello"}]
+        for flags in ({"attached": True}, {"watching": True}, {"direct_player_close": True}):
+            with tools.owner_turn(ctx, "hello", True, **flags):
+                await full(msg)
+        with tools.owner_turn(ctx, "hello", True):
+            await full([{"role": "user", "content": [{"type": "image_url", "image_url": {"url": "fixture"}}]}])
+            await full([*msg, {"role": "tool", "content": "ok"}])
+            tools._current.get().used.add(("web_search", "fixture"))
+            await full(msg)
+        session = ctx.mcp_client._companion
+        session.requested_at = session.number
+        with tools.owner_turn(ctx, "sure", True):
+            await full([{"role": "user", "content": "sure"}])
+        with tools.owner_turn(ctx, "hello", True):
+            self.assertTrue(tools.grok_quick_turn(self.bot.client))
+            self.assertFalse(tools.grok_quick_turn(Obj()))
+            with tools.owner_turn(ctx, "hello", True):
+                pass
+            await full(msg)  # an outdated turn
+        await full(msg)  # no owner turn
+        self.bot.grok_dual = False
+        with tools.owner_turn(ctx, "hello", True):
+            await full(msg)
+
+    async def test_dual_grok_never_rewrites_custom_service_or_retries_slow_chat(self):
+        from jikimao_server import companion_tools as tools
+        self.bot.grok_dual = True
+        ctx = Obj(mcp_client=Obj(), agent_engine=Obj(_llm=self.bot))
+        for endpoint, model in (("https://fixture.invalid/v1", "grok-4.7"), (XAI_API, "grok-4.7-custom")):
+            self.bot.client.base_url = self.bot.base_url = endpoint
+            self.bot.model = model
+            self.create.return_value = Stream(Obj(content="answer"))
+            with tools.owner_turn(ctx, "hello", True):
+                await self.collect()
+            sent = self.create.await_args.kwargs
+            self.assertEqual(sent["model"], model)
+            self.assertNotIn("reasoning_effort", sent)
+        self.bot.client.base_url = self.bot.base_url = XAI_API
+        self.bot.model = "grok-4.7"
+        self.create.reset_mock()
+        self.create.side_effect = asyncio.TimeoutError
+        with tools.owner_turn(ctx, "hello", True):
+            self.assertIn("超时", "".join(await self.collect()))
+        self.create.assert_awaited_once()
+        self.assertEqual(self.create.await_args.kwargs["model"], "grok-4.3")
+
+    async def test_slow_grok_response_is_accepted_with_one_extended_request(self):
+        self.bot.base_url, self.bot.model = XAI_API, "grok-4.7-latest"
+
+        async def slow(**kwargs):
+            self.assertEqual(kwargs["timeout"], 1)
+            await asyncio.sleep(0.025)
+            return Stream(Obj(content=None), Obj(content="late but valid"))
+
+        with patch.object(llm, "FIRST_CHUNK_TIMEOUT", 0.01), patch.object(llm, "GROK_FIRST_CHUNK_TIMEOUT", 1):
+            self.create.side_effect = slow
+            self.assertEqual(await self.collect(), ["late but valid"])
+            self.create.assert_awaited_once()
+
+    async def test_grok_empty_stream_and_network_failure_never_disappear(self):
+        self.bot.base_url, self.bot.model = XAI_API, "grok-4.7-latest"
+        self.create.side_effect = [Stream(), httpx.ReadTimeout("test"), httpx.ConnectError("test")]
+        self.assertIn("没有收到", "".join(await self.collect()))
+        self.assertIn("超时", "".join(await self.collect()))
+        self.assertIn("连接失败", "".join(await self.collect()))
+        self.assertEqual(self.create.await_count, 3)
+
+    async def test_grok_model_options_require_exact_endpoint_and_model(self):
+        for root, model in [(XAI_API, "grok-4.7-custom"), ("https://example.invalid/v1", "grok-4.7")]:
+            self.bot.base_url, self.bot.model = root, model
+            self.create.return_value = Stream(Obj(content="hello"))
+            self.assertEqual(await self.collect(), ["hello"])
+            self.assertNotIn("reasoning_effort", self.create.await_args.kwargs)
+        self.bot.base_url, self.bot.model = XAI_API, "grok-4.7"
+        self.create.return_value = Stream(Obj(content="partial"), asyncio.TimeoutError())
+        self.assertEqual(await self.collect(), ["partial"])
+        self.assertEqual(self.create.await_count, 3)
 
     async def test_missing_key_sends_nothing(self):
         self.bot.client.api_key = ""

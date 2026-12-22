@@ -15,11 +15,15 @@ import wave
 import numpy as np
 
 from jikimao_server import companion_desktop as desktop, companion_tools as tools, tool_policy as policy
+from jikimao_server import backend_api, conversation_language as languages
+from jikimao_server.model_policy import GEMINI_API, GEMINI_FLASH
+from jikimao_server import grok_voice as gv
 from jikimao_server import companion_open as applications, jikimao_memory, jikimao_watch_memory as watch
 from jikimao_server.companion_open import ActionFailure
 from jikimao_server.conversations import conversation_handler as handler, conversation_utils as utils
 from jikimao_server.conversations import single_conversation as single, watch_command
 from jikimao_server.desktop_controls import commands, launch_intent, locations
+from jikimao_server.tts.voice_router import ActiveVoice
 from jikimao_server.utils import stream_audio
 
 UID = "test-controls"
@@ -36,6 +40,16 @@ def image(source="screen"):
 
 def voice(decision):
     return NS(decision=decision, score=.91, threshold=.42, pet_score=.0)
+
+
+class PreviewRouter:
+    def __init__(self, engine, language="ja", provider="bundled"):
+        self.active = ActiveVoice(NS(provider=provider, language=language), engine)
+        self.snapshots = 0
+
+    def snapshot(self):
+        self.snapshots += 1
+        return self.active
 
 
 class LocalTurn(unittest.IsolatedAsyncioTestCase):
@@ -120,6 +134,76 @@ class LocalTurn(unittest.IsolatedAsyncioTestCase):
     def actions(self):
         return [(c.args[1]["action"], c.args[1]["target"]) for c in self.desktop.await_args_list]
 
+    def enable_grok_voice(self):
+        stack = ExitStack()
+
+        async def cleanup():
+            stack.close()
+        self.addAsyncCleanup(cleanup)
+        use = stack.enter_context
+        use(gv.memory_scope.bind_role(UID))
+        use(patch.object(gv.backend_api, "active_role_id", return_value=UID))
+        use(patch.object(gv.jikimao_audio_input, "NATIVE_AUDIO_ENABLED", True))
+        use(patch.object(utils.mic_filter, "local_recognizer", return_value=True))
+        use(patch.object(utils.voice_cues, "describe", return_value="Pitch rose noticeably."))
+        self.ctx.agent_engine._llm = NS(
+            client=NS(base_url=gv.XAI_API + "/", api_key="fixture"), base_url=gv.XAI_API,
+            grok_voice=True, model="grok-4.7", local_model=False,
+        )
+        self.ctx.asr_engine.async_transcribe_np.return_value = "今天心前不措"
+        return use(patch.object(gv, "_transcribe", AsyncMock(return_value="今天心情不错")))
+
+    async def test_grok_owner_refines_once_before_chat_and_history_without_wav(self):
+        decode = self.enable_grok_voice()
+        self.ctx.history_uid = "fixture"
+        await self.turn(self.samples)
+        decode.assert_awaited_once()
+        self.assertEqual(decode.await_args.args[-1], "今天心前不措")
+        self.assertEqual(self.chats[-1].texts[0].content, "今天心情不错")
+        self.assertEqual(self.store.call_args_list[0].kwargs["content"], "今天心情不错")
+        self.assertEqual(self.chats[-1].metadata["_voice_cue"], "Pitch rose noticeably.")
+        self.assertNotIn("_voice_route", self.chats[-1].metadata)
+        self.assertNotIn("user_audio_b64", self.chats[-1].metadata)
+        self.assertEqual([e["status"] for e in self.events if e["type"] == "grok-voice-status"], ["ok"])
+        await self.turn("改用键盘来聊聊")
+        self.assertNotIn("_voice_cue", self.chats[-1].metadata)
+        decode.assert_awaited_once()
+        self.backfill.assert_not_called()
+
+    async def test_grok_gated_turn_does_not_transcribe_twice_or_cross_roles(self):
+        decode = self.enable_grok_voice()
+        tasks = {}
+        await handler._gate_watching_mic_input(
+            self.samples, None, UID, self.ctx, NS(send_text=self.send), tasks, watching_screen=True)
+        await tasks[UID]
+        decode.assert_awaited_once()
+        self.assertEqual(self.chats[-1].texts[0].content, "今天心情不错")
+        self.assertNotIn("user_audio_b64", self.chats[-1].metadata)
+        self.assertNotIn("_voice_route", self.chats[-1].metadata)
+        self.assertEqual(self.chats[-1].metadata["_voice_cue"], "Pitch rose noticeably.")
+        with patch.object(gv.backend_api, "active_role_id", return_value="other-role"):
+            await self.turn(self.samples)
+        self.assertEqual(len(self.chats), 1)
+        decode.assert_awaited_once()
+        self.backfill.assert_not_called()
+
+    async def test_grok_filters_echo_strangers_music_and_non_speech_before_upload(self):
+        decode = self.enable_grok_voice()
+        for speaker in ("self", "stranger", "unverified", "playback", "enrolling"):
+            self.classify.return_value = voice(speaker)
+            await self.turn(self.samples, [image()])
+        self.classify.return_value = voice("owner")
+        tasks = {}
+        await handler._gate_watching_mic_input(
+            self.samples, None, UID, self.ctx, NS(send_text=self.send), tasks,
+            watching_screen=False, music_playing=True)
+        await tasks[UID]
+        self.ctx.asr_engine.async_transcribe_np.return_value = "[noise]"
+        await self.turn(self.samples)
+        self.assertEqual([batch.texts[0].content for batch in self.chats], ["今天心前不措"])
+        decode.assert_not_awaited()
+        self.backfill.assert_not_called()
+
     async def test_plain_clock_question_uses_the_local_bilingual_path_during_playback(self):
         with patch("jikimao_server.time_answer.clock_reply", return_value=("夜の十一時だよ。", "晚上十一点了。")):
             await self.turn("现在几点了？", images=[image()])
@@ -129,6 +213,159 @@ class LocalTurn(unittest.IsolatedAsyncioTestCase):
                          ("夜の十一時だよ。", "晚上十一点了。"))
         self.desktop.assert_not_awaited()
         self.open.assert_not_called()
+
+    def unconfigured_desktop(self):
+        stack = ExitStack()
+        self.addCleanup(stack.close)
+        stack.enter_context(patch.object(backend_api, "_configured", backend_api._Configured()))
+        stack.enter_context(patch.object(backend_api, "effective_env", return_value={"JIKIMAO_PORTABLE": "1"}))
+        backend_api.configure_backend(GEMINI_API, "", GEMINI_FLASH, role_id=UID)
+        self.ctx.history_uid = "first-run"
+        self.ctx.agent_engine._llm = NS(
+            client=NS(base_url=GEMINI_API + "/", api_key=""), base_url=GEMINI_API,
+            model=GEMINI_FLASH, connection_blocked="", local_model=False,
+        )
+        return stack.enter_context(patch.object(languages, "read_language", return_value=NS(language="zh")))
+
+    async def test_first_run_examples_and_guidance_are_ephemeral_captions(self):
+        language = self.unconfigured_desktop()
+        self.ctx.translate_engine = Mock()
+        for code, greeting, phrase, cheer in (
+                ("zh", "你好！", "给我打打气", "加油"),
+                ("ja", "こんにちは！", "応援して", "応援してるよ"),
+                ("en", "Hello!", "Cheer me on!", "cheering you on"),
+                ("ko", "안녕!", "응원해 줘", "응원할게요")):
+            language.return_value = NS(language=code)
+            with self.subTest(code=code):
+                self.assertIn(phrase.rstrip("!"), await self.turn(greeting))
+                self.assertIn(cheer, await self.turn(phrase))
+                hint = await self.turn("How do I grow tomatoes?")
+                self.assertIn("API", hint)
+                caption = [event for event in self.events if event["type"] == "audio"][-1]
+                self.assertEqual(caption["display_text"]["text"], hint)
+                self.assertIsNone(caption["audio"])
+        self.ctx.asr_engine.async_transcribe_np.return_value = "Hello!"
+        language.return_value = NS(language="en-ko")
+        state = {}
+        answer = await self.turn(self.samples, _turn_state=state)
+        self.assertIn("Hi!", answer.splitlines()[0])
+        self.assertIn("안녕하세요", answer.splitlines()[1])
+        self.assertTrue(state["has_spoken"])
+        self.assertNotIn("message_ref", state)
+        self.ctx.agent_engine.remember_local_reply.assert_not_called()
+        self.ctx.translate_engine.translate.assert_not_called()
+        self.ctx.tts_engine.async_generate_audio.assert_not_awaited()
+        self.store.assert_not_called()
+        self.backfill.assert_not_called()
+        watch.note_dialogue.assert_not_called()
+        jikimao_memory.start_daily_summary.assert_not_called()
+        self.desktop.assert_not_awaited()
+        self.assertFalse(self.chats)
+
+    async def test_first_run_uses_only_the_matching_bundled_caption_without_history(self):
+        language = self.unconfigured_desktop()
+        self.ctx.translate_engine = Mock()
+        engine = self.ctx.tts_engine
+        with TemporaryDirectory() as tmp:
+            wav = Path(tmp) / "preview.wav"
+            with wave.open(str(wav), "wb") as out:
+                out.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
+                out.writeframes(b"\x80\x00\x80\xff" * 1600)
+            engine.async_generate_audio.return_value = str(wav)
+            for code, spoken, example, row in (
+                    ("default", "ja", "你好！", 0), ("default", "ja", "Hello!", 0),
+                    ("default", "ja", "안녕", 0), ("ja-en", "ja", "Hello!", 0),
+                    ("en-zh", "en", "Hello!", 0), ("en", "en", "你好！", 0),
+                    ("en-zh", "zh", "给我打打气", 1), ("zh-ja", "ja", "再见", 1)):
+                with self.subTest(code=code, spoken=spoken):
+                    language.return_value = NS(language=code)
+                    self.ctx.tts_engine = PreviewRouter(engine, spoken)
+                    engine.async_generate_audio.reset_mock()
+                    tasks = {}
+                    await handler.handle_conversation_trigger(
+                        "text-input", {"text": example}, UID, self.ctx, NS(send_text=self.send), {}, {},
+                        NS(get_client_group=lambda uid: None), {}, tasks, AsyncMock())
+                    answer = await asyncio.wait_for(tasks[UID], 2)
+                    self.assertEqual(self.ctx.tts_engine.snapshots, 1)
+                    engine.async_generate_audio.assert_awaited_once()
+                    self.assertEqual(engine.async_generate_audio.await_args.kwargs["text"], answer.splitlines()[row])
+                    event = [e for e in self.events if e["type"] == "audio"][-1]
+                    self.assertTrue(base64.b64decode(event["audio"]).startswith(b"RIFF"))
+                    self.assertNotIn("message_ref", handler._active_turn_states[UID])
+        self.ctx.agent_engine.remember_local_reply.assert_not_called()
+        self.ctx.translate_engine.translate.assert_not_called()
+        self.store.assert_not_called()
+        self.backfill.assert_not_called()
+        watch.note_dialogue.assert_not_called()
+        jikimao_memory.start_daily_summary.assert_not_called()
+        self.assertFalse(self.chats)
+
+    async def test_first_run_settings_mic_and_unmatched_languages_are_silent(self):
+        language = self.unconfigured_desktop()
+        language.return_value = NS(language="default")
+        engine = self.ctx.tts_engine
+        self.ctx.tts_engine = PreviewRouter(engine)
+        for text in ("你会什么", "你好，今天怎么样？"):
+            self.assertTrue(await self.turn(text))
+        # An explicit English or Korean reply has no line for this Japanese voice.
+        for code, text in (("en", "hello"), ("ko", "안녕")):
+            language.return_value = NS(language=code)
+            self.assertTrue(await self.turn(text))
+        language.return_value = NS(language="default")
+        await self.turn("你好", [image("camera")])
+        self.ctx.asr_engine.async_transcribe_np.return_value = "你好"
+        await self.turn(self.samples)
+        await self.turn("你好", _voice_route=None)
+        await self.turn("你好", _turn_state={"audio_buf": None, "input_text": "你好"})
+        await self.turn("你好", _turn_state={"automatic": True})
+        engine.async_generate_audio.assert_not_awaited()
+        self.assertTrue(all(not e["audio"] for e in self.events if e["type"] == "audio"))
+        self.store.assert_not_called()
+        self.assertFalse(self.chats)
+
+    async def test_first_run_never_resnapshots_an_online_voice_after_switching_to_bundled(self):
+        self.unconfigured_desktop()
+        engine = self.ctx.tts_engine
+        router = self.ctx.tts_engine = PreviewRouter(engine, "zh", "edge")
+        bundled = PreviewRouter(engine, "zh").active
+
+        async def switch_voice(raw):
+            router.active = bundled
+            await self.send(raw)
+
+        self.assertIn("你好", await single.process_single_conversation(self.ctx, switch_voice, UID, "你好"))
+        self.assertEqual(router.snapshots, 1)
+        engine.async_generate_audio.assert_not_awaited()
+        self.store.assert_not_called()
+        self.assertFalse(self.chats)
+
+    async def test_first_run_preserves_clock_and_direct_media_controls(self):
+        self.unconfigured_desktop()
+        for question in ("现在几点了？", "今天几号？"):
+            answer = await self.turn(question)
+            self.assertRegex(answer, r"\d")
+            self.assertNotIn("API", answer)
+        answer = await self.turn("暂停一下")
+        self.assertIn("播放器", answer)
+        self.assertEqual(self.actions(), [("pause", "auto")])
+        self.assertEqual(self.store.call_count, 6)
+        self.assertEqual(self.ctx.agent_engine.remember_local_reply.call_count, 3)
+        self.assertEqual(self.ctx.agent_engine.remember_local_reply.call_args.kwargs["ref"], (UID, "first-run", 101))
+        self.assertEqual(self.store.call_args.kwargs["content"], answer)
+        self.assertFalse(self.chats)
+
+    async def test_first_run_does_not_intercept_restricted_turns_or_a_live_connection(self):
+        self.unconfigured_desktop()
+        for meta in ({"speaker": "stranger"}, {"proactive_speak": True}, {"skip_memory": True},
+                     {"skip_history": True}, {"idle_peek": True}, {"watch_hook": "test"}):
+            await self.turn("你好", **meta)
+        self.assertEqual(len(self.chats), 6)
+        self.assertIn("API", await self.turn("你好", [image("camera")]))
+        self.ctx.agent_engine._llm.client.api_key = "fixture"
+        backend_api.configure_backend(GEMINI_API, "fixture", GEMINI_FLASH, role_id=UID)
+        await self.turn("你好")
+        self.assertEqual(len(self.chats), 7)
+        self.assertEqual(self.chats[-1].texts[0].content, "你好")
 
     async def test_shared_screen_pause_resume_and_caption_audio_history(self):
         # Package a synthetic WAV through the real TTS queue, without any playback.

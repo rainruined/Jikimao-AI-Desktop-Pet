@@ -1,6 +1,6 @@
 """Offline desktop language tests. The HTTP app, settings and replies are all fixtures."""
 import asyncio
-from contextlib import ExitStack
+from contextlib import ExitStack, nullcontext
 import json
 import os
 from pathlib import Path
@@ -16,9 +16,9 @@ from jikimao_server import conversation_language as language, jikimao_tap as tap
 from jikimao_server.agent import bilingual
 from jikimao_server.agent.agents.basic_memory_agent import BasicMemoryAgent
 from jikimao_server.agent.input_types import BatchInput, TextData, TextSource
-from jikimao_server.conversations import conversation_utils, single_conversation as single
+from jikimao_server.conversations import conversation_utils, group_conversation as group, single_conversation as single
 from jikimao_server.jikimao_api import init_jikimao_api_routes
-from jikimao_server.memory_scope import bind_role
+from jikimao_server.memory_scope import DEFAULT_ROLE, bind_role, current_role
 
 
 SYSTEM = ("Keep this character and always respect privacy."
@@ -92,6 +92,119 @@ class LanguageTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(identity.owner_address().identity.address_as, "Sora")
             with bind_role("other"):
                 self.assertEqual(identity.owner_address().identity.address_as, "Captain")
+
+    async def test_studio_rest_switch_preserves_the_owner_file_and_rejects_stale_forms(self):
+        self.choose("ja")
+        owner_file = self.root / "memory" / "conversation_language.local.json"
+        self.assertEqual(language._path(), owner_file)
+        owner_bytes = owner_file.read_bytes()
+        cache = NS(character_config=NS(conf_uid="grokchan"), studio=NS(active="grokchan", lock=asyncio.Lock()))
+        app = FastAPI()
+        app.include_router(init_jikimao_api_routes(cache))
+        url = "/api/jkm/conversation-language"
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://fixture") as api:
+            self.assertEqual((await api.get(url)).json(), {"language": "default", "role_id": "grokchan"})
+            body = {"language": "en", "role_id": "grokchan"}
+            self.assertEqual((await api.post(url, json=body)).json(), body)
+            self.assertEqual((await api.get(url)).json(), body)
+            profile = owner_file.parent / "roles" / "grokchan" / owner_file.name
+            self.assertEqual(json.loads(profile.read_text("utf-8")), {"language": "en"})
+            async with cache.studio.lock:
+                self.assertEqual((await api.post(url, json={"language": "zh"})).status_code, 409)
+            cache.studio.active = cache.character_config.conf_uid = DEFAULT_ROLE
+            self.assertEqual((await api.get(url)).json(), {"language": "ja", "role_id": DEFAULT_ROLE})
+            self.assertEqual((await api.post(url, json=body)).status_code, 409)
+            self.assertEqual((await api.post(url, json={**body, "role_id": "../elsewhere"})).status_code, 409)
+        self.assertEqual(owner_file.read_bytes(), owner_bytes)
+        self.assertEqual(identity.owner_address("grokchan").identity.address_as, "Master")
+
+    async def test_suspended_turn_keeps_its_own_language_across_another_role_and_edit(self):
+        self.choose("ko")
+        with bind_role("grokchan"):
+            self.choose("en")
+        started = asyncio.Event()
+        resume = asyncio.Event()
+
+        async def suspended():
+            with language.language_turn("grokchan"):
+                started.set()
+                await resume.wait()
+                self.assertEqual(await asyncio.to_thread(language.current_language), "en")
+                self.assertEqual(current_role(), "grokchan")
+                self.assertEqual(single._speaker_name(NS(character_config=NS(human_name="legacy"))), "Master")
+                self.assertEqual(single._localized(("フォルダー、開いたよ。", "文件夹打开啦。")),
+                                 ("The folder is open.", ""))
+
+        with language.language_turn():
+            task = asyncio.create_task(suspended())
+            await started.wait()
+            with bind_role("grokchan"):
+                self.assertEqual(language.current_language(), "en")
+                self.choose("zh")
+            resume.set()
+            await task
+            self.assertEqual(language.current_language(), "ko")
+            with language.language_turn("grokchan"):
+                self.assertEqual(language.current_language(), "zh")
+            self.assertEqual(current_role(), DEFAULT_ROLE)
+
+    async def test_english_role_keeps_its_own_output_rules_and_tool_phrasing(self):
+        paired = (
+            "会話の形式は過去ログや入力言語に関係なく毎回同じ。必要なら表情タグ一つ、その後に"
+            "【日】日本語の台詞を一行、改行して【中】同じ台詞の自然な簡体字訳を一行。"
+            "長い時もこの順に短い二行を繰り返す。必ず翻訳を完了する。"
+        )
+        self.agent.set_system("Grok-chan\n" + SYSTEM + "\n" + paired)
+        self.chunks = ["【日】いらっしゃいにゃ！\n【中】欢迎喵！\n【英】Welcome back!"]
+        with bind_role("grokchan"):
+            self.choose("en")
+            event, = await self.ask("Hi")
+        self.assertEqual(event.display_text.text, "Welcome back!")
+        system = self.calls[-1][1]
+        self.assertIn(language._REPLY["en"], system)
+        self.assertIn("Grok-chan", system)
+        self.assertIn("respect privacy", system)
+        for old in ("【日】", "【中】", "にゃ", "喵", "逐句按"):
+            self.assertNotIn(old, system)
+        ctx = NS(character_config=NS(conf_uid="grokchan", character_name="Grok-chan", avatar=""),
+                 live2d_model=self.agent._live2d_model, agent_engine=NS(_memory=[]), tts_engine=NS(language="en"))
+        manager = NS(speak=AsyncMock())
+        with language.language_turn("grokchan"):
+            await single._say_before_tool(ctx, manager, AsyncMock(), "open_url")
+        self.assertEqual(manager.speak.await_args.kwargs["display_text"].text, "Just a moment!")
+        with (patch.object(tap, "_memo", {}), patch.object(tap, "pop_queued") as queued,
+              patch.object(tap, "audio_for", AsyncMock(return_value=None)) as render,
+              patch.object(tap, "load_lines") as legacy):
+            await tap.warm_up(ctx, 0)
+            await tap.refill(ctx, "head1")
+            await tap.react(ctx, AsyncMock(), "head", 1)
+            render.assert_awaited_once()
+            self.assertIn(render.await_args.args[1], tap._TAP_LINES["en"]["head1"])
+            self.assertIn("stroked your head", ctx.agent_engine._memory[0]["content"])
+            queued.assert_not_called()
+            legacy.assert_not_called()
+        self.assertEqual(language.current_language(), "default")
+
+    async def test_group_turn_binds_the_speaker_before_selecting_voice_or_language(self):
+        with bind_role("grokchan"):
+            self.choose("en")
+        ctx = NS(character_config=NS(conf_uid="grokchan", character_name="Grok-chan"),
+                 tts_engine=NS(language="en"), translate_engine=Mock())
+        state = NS(memory_index={"member": 0}, conversation_history=["test"], group_queue=[])
+        manager = NS(turn=Mock(return_value=nullcontext()), task_list=[])
+
+        async def respond(**kwargs):
+            self.assertEqual(current_role(), "grokchan")
+            self.assertEqual(language.current_language(), "en")
+            return ""
+
+        with language.language_turn(), patch.object(group, "process_member_response", respond):
+            await group.handle_group_member_turn("member", state, {"member": ctx},
+                                                 {"member": NS(send_text=AsyncMock())},
+                                                 AsyncMock(), ["member"], None, manager)
+            manager.turn.assert_called_once_with(ctx.tts_engine, translate=False)
+            self.assertEqual(current_role(), DEFAULT_ROLE)
+            self.assertEqual(language.current_language(), "default")
 
     async def test_single_language_keeps_one_caption_and_history_without_translation(self):
         for code, expected in SAMPLES.items():
@@ -201,7 +314,8 @@ class LanguageTests(unittest.IsolatedAsyncioTestCase):
             for index, (code, expected) in enumerate((
                     ("zh", "文件夹打开啦。"), ("ja", "フォルダー、開いたよ。"),
                     ("en", "The folder is open."), ("ko", "폴더가 열렸어요.")), 1):
-                self.choose(code)
+                with bind_role(ctx.character_config.conf_uid):
+                    self.choose(code)
                 result = await single.process_single_conversation(ctx, send, "test", "打开示例")
                 self.assertEqual(result, expected)
                 self.assertEqual(self.agent._memory[-1]["content"], result)
@@ -210,9 +324,10 @@ class LanguageTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.calls)
 
     async def test_tap_uses_matching_caption_and_never_plays_a_cached_foreign_voice(self):
-        self.choose("ko")
         ctx = NS(character_config=NS(conf_uid="demo", character_name="demo", avatar=""),
                  agent_engine=NS(_memory=[]), tts_engine=NS(language="ja"))
+        with bind_role(ctx.character_config.conf_uid):
+            self.choose("ko")
         send = AsyncMock()
         with (patch.object(tap, "_memo", {}), patch.object(tap, "pop_queued") as queued,
               patch.object(tap, "_schedule") as schedule, patch.object(tap, "audio_for") as render):

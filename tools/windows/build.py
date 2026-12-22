@@ -11,15 +11,20 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import zipfile
 
 from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import check_release as review
+sys.path.pop(0)
+
 ROOT = Path(__file__).resolve().parents[2]
 SERVER = ROOT / "body" / "jikimao-server"
 FRONT = ROOT / "frontend-app"
-VERSION = "0.3.9"
+VERSION = "0.4.0"
 ELECTRON = "45.7.0"
 ELECTRON_SHA256 = "911cf1d9f6f0af55971f53a3e316b5c22706eaba6c54095f976446932c3cfd82"
 NSIS_SHA256 = "ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8"
@@ -39,8 +44,8 @@ SPEECH = {
     "speaker/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx":
         "53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b",
 }
-# Only the local speech recognizer, speaker verifier and activity detectors
-# ship with the app. Installed TTS voices and reference clips are private.
+# The public speech pack is independently pinned. Never copy the developer's
+# optional voice installations, personal speaker profiles or reference audio.
 RECOGNITION_FILES = {
     **{"body/jikimao-server/models/" + name: digest for name, digest in SPEECH.items()},
     "client/resources/app/dist/libs/silero_vad_legacy.onnx":
@@ -50,14 +55,97 @@ RECOGNITION_FILES = {
 }
 
 
+TTS_DIR = "body/jikimao-server/models/tts/"
+TTS_LOCK = json.loads(Path(__file__).with_name("voice_inputs.json").read_bytes())
+BII_LOCK = json.loads(Path(__file__).with_name("bii_inputs.json").read_bytes())
+BRAT_LOCK = json.loads(Path(__file__).with_name("brat_inputs.json").read_bytes())
+if len(set(TTS_LOCK) | set(BII_LOCK) | set(BRAT_LOCK)) != len(TTS_LOCK) + len(BII_LOCK) + len(BRAT_LOCK):
+    raise ValueError("Duplicate voice input file")
+TTS_LOCK.update({**BII_LOCK, **BRAT_LOCK})
+# Native, signed x64 binaries only. No Python code from the CP311 wheel is
+# installed. The application directory also serves the child speech workers.
+MSVC_WHEEL = "msvc_runtime-14.44.35112-cp311-cp311-win_amd64.whl"
+MSVC_FILES = {
+    "msvc_runtime-14.44.35112.data/data/msvcp140.dll": "python/msvcp140.dll",
+    "msvc_runtime-14.44.35112.data/data/msvcp140_1.dll": "python/msvcp140_1.dll",
+    "msvc_runtime-14.44.35112.dist-info/licenses/LICENSE": "notices/Visual-Cpp-Runtime.txt",
+}
+
+
+def voice_members():
+    """Only copy named public weights and selected wheel members. Never run pip."""
+    used = set()
+    for source, spec in TTS_LOCK.items():
+        for member, digest in spec.get("files", {None: spec["sha256"]}).items():
+            folder = "bii/" if source in BII_LOCK else "brat/" if source in BRAT_LOCK else "runtime/"
+            name = source if member is None else folder + spec.get("rename", {}).get(member, member)
+            for entry in (name, source):
+                if (not re.fullmatch(r"[A-Za-z0-9_./+-]+", entry)
+                        or any(p in ("", ".", "..") for p in entry.split("/"))):
+                    raise ValueError("Invalid public speech input path")
+            destination = MSVC_FILES[member] if source == MSVC_WHEEL else TTS_DIR + name
+            if destination.casefold() in used or not re.fullmatch("[0-9a-f]{64}", digest):
+                raise ValueError("Review duplicated or unpinned speech file")
+            used.add(destination.casefold())
+            yield source, member, destination, digest
+            if source == MSVC_WHEEL and destination.endswith(".dll"):
+                # The child executable searches its own directory before the
+                # system directory, which might have an older runtime.
+                local = TTS_DIR + "brat/" + Path(destination).name
+                if local.casefold() in used:
+                    raise ValueError("Duplicate speech runtime")
+                used.add(local.casefold())
+                yield source, member, local, digest
+
+
+TTS_FILES = {path: digest for _, _, path, digest in voice_members()}
+
+
+def install_voices(stage, inputs):
+    """The standalone CPU worker uses its own runtime, separate from ASR."""
+    from contextlib import ExitStack
+    with ExitStack() as stack:
+        wheels = {}
+        for source, member, name, digest in voice_members():
+            if TTS_LOCK[source]["url"] is None:
+                sample = "tools/windows/samples/" + Path(source).name
+                if member or review.PUBLIC_AUDIO.get(sample) != digest or source != "brat/" + Path(source).name:
+                    raise ValueError("Only a pinned, public synthetic sample can be bundled")
+                copy(require(ROOT / sample, digest), stage / name, ROOT)
+                continue
+            path = inputs / "voice-inputs" / source
+            if path.is_symlink() or not path.resolve(strict=True).is_relative_to(inputs.resolve()):
+                raise ValueError("Unexpected link in speech inputs")
+            target = stage / name
+            if member is None:
+                copy(require(path, digest), target, inputs)
+                continue
+            if source not in wheels:
+                require(path, TTS_LOCK[source]["sha256"])
+                archive = tarfile.open(path, "r:gz") if source.endswith(".tgz") else zipfile.ZipFile(path)
+                wheels[source] = stack.enter_context(archive)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            archive = wheels[source]
+            if isinstance(archive, tarfile.TarFile):
+                entry = archive.getmember(member)
+                if not entry.isfile():
+                    raise ValueError("Expected a regular speech runtime file")
+                reader = archive.extractfile(entry)
+            else:
+                reader = archive.open(member)
+            with reader as src, target.open("xb") as dst:
+                shutil.copyfileobj(src, dst)
+            require(target, digest)
+
+
 def audit_voice_files(manifest):
     """Require exact paths and digests, including models outside the server."""
     selected = {
         path: digest for path, digest in manifest.items()
-        if path.casefold().startswith("body/jikimao-server/models/")
+        if path in TTS_FILES or path.casefold().startswith("body/jikimao-server/models/")
         or path.casefold().endswith((".onnx", ".onnx.data"))
     }
-    if selected != RECOGNITION_FILES:
+    if selected != {**RECOGNITION_FILES, **TTS_FILES}:
         raise ValueError("Unexpected, missing or modified speech model")
 
 
@@ -171,7 +259,12 @@ def python_runtime(stage):
 def public_character():
     """Create the public default from tracked settings only. Do not open a user's config."""
     import yaml
-    from jikimao_server.role_studio import PUBLIC_PERSONA
+    # A source checkout need not install the server as a package.
+    sys.path.insert(0, str(SERVER / "src"))
+    try:
+        from jikimao_server.role_studio import PUBLIC_PERSONA
+    finally:
+        sys.path.pop(0)
     doc = yaml.safe_load((SERVER / "config_templates/conf.default.yaml").read_text("utf-8-sig"))
     doc["system_config"].update(host="127.0.0.1", port=12593)
     cat = doc["character_config"]
@@ -213,14 +306,22 @@ def server_tree(stage, inputs):
     for name in ("preview_server.py", "keep_on_top.py", "preview_tools.py"):
         copy(ROOT / "tools" / name, stage / "tools" / name, ROOT / "tools")
     copy(ROOT / "tools/windows/serve.py", stage / "tools/serve.py", ROOT)
-    copy(SERVER / "LICENSE", stage / "notices" / "Application.txt", ROOT)
-    copy(SERVER / "LICENSE-Live2D.md", stage / "notices" / "Live2D.md", ROOT)
+    # The separate terms for sample data do not describe the bundled characters.
+    license_text = (SERVER / "LICENSE").read_text("utf-8-sig")
+    notice = license_text.partition("\nThis project is licensed under the MIT License,")[0].rstrip()
+    if not notice.endswith("SOFTWARE.") or "Copyright" not in notice:
+        raise ValueError("Review the software license before packaging")
+    save(stage / "notices" / "Application.txt", notice + "\n")
+    persona = review.PUBLIC_GROK_PERSONA
+    copy(ROOT / persona, stage / persona, ROOT)
+    review.check_grok_persona((stage / persona).read_bytes())
     for name, digest in ATTRIBUTIONS.items():
         copy(require(inputs / name, digest), stage / "notices" / name, inputs)
     for name, digest in SPEECH.items():
         model = SERVER / "models" / name
         base = SERVER if model.is_file() and sha(model) == digest else inputs
         copy(require(base / "models" / name, digest), dest / "models" / name, base)
+    install_voices(stage, inputs)
     add_default_outfits(stage)
     save(dest / "conf.yaml", public_character())
 
@@ -309,42 +410,24 @@ def frontend(stage, dist, personal=False):
     # The separate web frontend and browser tools are not served by this desktop build.
 
 
-def windows_entry(stage):
+def windows_entry(stage, scratch):
     csc = Path(os.environ['SystemRoot']) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
     icon = stage / "client/resources/app/resources/icon.ico"
     flags = [str(csc), "/nologo", "/optimize+", "/codepage:65001"]
+    version_file = scratch / "Version.cs"
+    save(version_file, f'[assembly: System.Reflection.AssemblyVersion("{VERSION}.0")]\n'
+                       f'[assembly: System.Reflection.AssemblyFileVersion("{VERSION}.0")]\n')
     subprocess.run([*flags, "/target:winexe", "/platform:x64", "/r:System.Windows.Forms.dll",
                     "/out:" + str(stage / "极其猫.exe"), "/win32icon:" + str(icon),
-                    str(ROOT / "tools/windows/Launcher.cs")], check=True)
-
-
-def default_live2d_relpaths():
-    """Exact audited runtime files for the two bundled default Live2D outfits."""
-    sys.path.insert(0, str(SERVER / "src"))
-    from jikimao_server import skin_library as library
-    by_name = {item["name"]: item for item in library.read(library.MANIFEST)}
-    allowed = {"body/jikimao-server/live2d-models/ATTRIBUTION.md"}
-    for name in ("StarCat_Reactions", "jikimao"):
-        for p in library.files(library.manifest_path(SERVER, by_name[name])):
-            allowed.add("body/jikimao-server/" + p.relative_to(SERVER).as_posix())
-    return allowed
+                    str(ROOT / "tools/windows/Launcher.cs"), str(version_file)], check=True)
 
 
 def add_default_outfits(stage):
-    """Bundle the two default Live2D runtime outfits (regular + chibi) without source .psd/.cmo3 files."""
-    sys.path.insert(0, str(SERVER / "src"))
-    from jikimao_server import skin_library as library
-    models = library.read(library.MANIFEST)
-    by_name = {item["name"]: item for item in models}
-    dest = stage / "body/jikimao-server"
-    selected = [by_name[name] for name in ("StarCat_Reactions", "jikimao")]
-    for item in selected:
-        for p in library.files(library.manifest_path(SERVER, item)):
-            copy(p, dest / p.relative_to(SERVER), SERVER)
-    attr = SERVER / "live2d-models/ATTRIBUTION.md"
-    if attr.is_file():
-        copy(attr, dest / "live2d-models/ATTRIBUTION.md", SERVER)
-    save(dest / "model_dict.json", json.dumps(selected, ensure_ascii=False, indent=2))
+    """Use exactly the reviewed source inventory, never local wardrobe bindings."""
+    for name, digest in review.public_live2d_files().items():
+        copy(ROOT / name, stage / name, SERVER)
+        review.check_live2d_digest(name, (stage / name).read_bytes(), digest)
+    (stage / review.PUBLIC_MODEL_MANIFEST).write_bytes(review.public_manifest(regular_first=True))
 
 
 def add_own_outfits(stage):
@@ -391,6 +474,8 @@ def installer(payload, scratch, inputs, output, *, personal=False):
     subprocess.run([str(exe), "/V2", str(template)], cwd=scratch, check=True, timeout=1800)
     if not output.is_file() or output.stat().st_size < 10240:
         raise RuntimeError("No package produced")
+    if output.stat().st_size >= 2**31:
+        raise RuntimeError("Installer exceeds the tested 2 GiB file limit")
     print("SHA-256", sha(output), flush=True)
 
 
@@ -411,6 +496,8 @@ def add_docs(stage, inputs, *, personal=False):
     with zipfile.ZipFile(require(inputs / "nsis-3.13.zip", NSIS_SHA256)) as z:
         save(stage / "notices/NSIS.txt", z.read("nsis-3.13/COPYING").decode("utf-8", errors="replace"))
     copy(folder / "Attributions.txt", stage / "notices/README.txt", ROOT)
+    copy(folder / "Bii-notices.txt", stage / "notices/Bii-notices.txt", ROOT)
+    copy(folder / "Brat-notices.txt", stage / "notices/Brat-notices.txt", ROOT)
     intro = ("个人使用版，内含正常态和 Q 版两套私人立绘。请勿公开、上传或转发本包。"
              if personal else "极其猫。初次运行不读取其他版本的历史记录。")
     guide = (folder / "Guide.txt").read_text("utf-8-sig").replace("@INTRO@", intro)
@@ -423,17 +510,17 @@ def add_docs(stage, inputs, *, personal=False):
 
 def audit(stage, *, personal=False):
     """Check all staged paths plus application text before compression."""
-    sys.path.insert(0, str(ROOT / "tools"))
-    from check_release import secret_reasons, TEXT
     ban = re.compile(
         r"(?i)(?:^|/)(?:\.runtime|\.env.*|brain|记忆|auths|logs|chat_history|tap_voice_cache|"
-        r"generated-images|node_modules|__pycache__|\.git|\.venv|voice_?packs|voicebanks|reference_audio)(?:/|$)"
-        r"|(?:\.local\.json|\.(?:key|pfx|bak|sqlite\d*|db|npy|npz|psd|psb|cmo3|can3|aivmx?|"
+        r"generated-images|node_modules|__pycache__|\.git|\.venv|voice_?packs|voicebanks|reference_audio|"
+        r"body/jikimao-server/characters)(?:/|$)"
+        rf"|{review.PRIVATE_ARTWORK.pattern}"
+        r"|(?:\.local\.(?:json|ya?ml|toml)|\.(?:key|pfx|p12|bak|sqlite\d*|db|npy|npz|aivmx?|"
         r"wav|flac|mp3|ogg|opus|aac|m4a|aiff|wma|log|pyc|zip|7z|rar|vvm|vvvp|safetensors|pt|pth|ckpt|gguf|tmp|fixture))$")
     app = "client/resources/app/"
     body = "body/jikimao-server/"
     reserved = {p.casefold() for p in ("probe.cjs", "mcp_servers.json", "start-mic.flag", "ui-language.txt", "test-only.fixture")}
-    allowed_live2d = {p.casefold() for p in default_live2d_relpaths()}
+    allowed_live2d = review.public_live2d_files()
     allowed_runtime_libs = {(app + "dist/libs/live2dcubismcore.min.js").casefold(), (app + "dist/libs/live2d.min.js").casefold()}
     forbidden = ("live2d-models/", "live2d.min.js", ".moc3", ".motion3.json", ".model3.json")
     issues, paths = [], {}
@@ -443,30 +530,39 @@ def audit(stage, *, personal=False):
         if not file.is_file():
             continue
         rel = file.relative_to(stage).as_posix()
-        if not rel.isprintable() or secret_reasons(rel.encode("utf-8")):
+        if not rel.isprintable() or review.secret_reasons(rel.encode("utf-8")):
             raise ValueError("Unexpected or sensitive package path (omitted)")
         name = rel.casefold()
         # A fixed lookup table used by scipy.stats. No other .npz data may enter the build.
         public_table = (rel == "python/Lib/site-packages/scipy/stats/_sobol_direction_numbers.npz"
                         and sha(file) == "4859931147d42ce465b8605cb277f957d98b839d03194fdf06579357906d193b")
-        is_allowed_live2d = name in allowed_live2d or name in allowed_runtime_libs
+        public_voice = (rel in TTS_FILES and file.suffix.lower() in {".vvm", ".wav", ".gguf"}
+                        and TTS_FILES[rel] == sha(file))
+        if public_voice and file.suffix.lower() == ".wav":
+            sample = "tools/windows/samples/" + file.name
+            public_voice = (rel == TTS_DIR + "brat/" + file.name and TTS_FILES[rel] == review.PUBLIC_AUDIO.get(sample))
+        is_allowed_live2d = rel in allowed_live2d or name in allowed_runtime_libs
+        if name.startswith("docs/") and rel != review.PUBLIC_GROK_PERSONA:
+            issues.append(("unreviewed document", rel))
         if (len(rel) > 166 or name in paths or file.name.casefold() in reserved or
-                (ban.search(rel) and not public_table and not (personal and rel == body + "skin.local.json")) or
+                (ban.search(rel) and not public_table and not public_voice and not (personal and rel == body + "skin.local.json")) or
                 (not personal and not is_allowed_live2d and any(part in name for part in forbidden))):
             issues.append(("excluded file", rel))
         if file.suffix.lower() == ".pem" and not name.endswith("/certifi/cacert.pem"):
             issues.append(("unexpected cert", rel))
-        if rel.startswith((app, body, "tools/")) and file.suffix.lower() in TEXT | {".cs"}:
+        if rel.startswith((app, body, "tools/", "docs/")) and file.suffix.lower() in review.TEXT | {".cs"}:
             data = file.read_bytes()
-            issues.extend((reason, rel) for reason in secret_reasons(data))
+            issues.extend((reason, rel) for reason in review.secret_reasons(data))
         elif file.suffix.lower() == ".txt" and (rel.startswith("notices/") or "/" not in rel):
-            issues.extend((reason, rel) for reason in secret_reasons(file.read_bytes()))
+            issues.extend((reason, rel) for reason in review.secret_reasons(file.read_bytes()))
         paths[name] = rel
     core = stage / app / "dist/libs/live2dcubismcore.min.js"
     if not core.is_file() or core.stat().st_size < 100_000:
         issues.append(("missing or placeholder core", core.name))
-    models = json.loads((stage / body / "model_dict.json").read_text("utf-8"))
-    if {m["name"] for m in models} != {"jikimao", "StarCat_Reactions"}:
+    for rel, digest in allowed_live2d.items():
+        review.check_live2d_digest(rel, (stage / rel).read_bytes(), digest)
+    review.check_grok_persona((stage / review.PUBLIC_GROK_PERSONA).read_bytes())
+    if (stage / review.PUBLIC_MODEL_MANIFEST).read_bytes() != review.public_manifest(regular_first=True):
         issues.append(("unexpected model", "model_dict"))
     if issues:
         raise ValueError(issues[:12])
@@ -488,7 +584,7 @@ def verify(output, manifest, trial, *, personal=False, fault=False):
     if not fault:
         diagnostic = trial.with_name(trial.name + "-check")
         diagnostic.mkdir()
-        for part in ("python", "tools", "body"):
+        for part in ("python", "tools", "body", "docs"):
             shutil.copytree(trial / part, diagnostic / part)
         cmd = [str(diagnostic / "python/python.exe"), "-B", "-X", "utf8", str(diagnostic / "tools/serve.py"), "--check"]
         env = dict(os.environ)
@@ -504,6 +600,11 @@ def verify(output, manifest, trial, *, personal=False, fault=False):
             cause = detail[-1][:250] if detail else f"exit {result.returncode}"
             raise RuntimeError(f"Packaged speech or local service check failed: {cause}")
         print(result.stdout.decode("utf-8", "replace").strip()[-145:], flush=True)
+        if not personal:
+            onboarding = trial.with_name(trial.name + "-import")
+            shutil.copytree(trial, onboarding)
+            save(onboarding / "test-only.fixture", "disposable")
+            probe.probe(onboarding, create_role=True)
     else:
         save(trial / "tools/start-mic.flag", "1")
     save(trial / "test-only.fixture", "disposable")
@@ -519,7 +620,7 @@ def build(stage, scratch, inputs, dist, *, personal=False):
     frontend(stage, dist, personal)
     if personal:
         add_own_outfits(stage)
-    windows_entry(stage)
+    windows_entry(stage, scratch)
     add_docs(stage, inputs, personal=personal)
     return audit(stage, personal=personal)
 

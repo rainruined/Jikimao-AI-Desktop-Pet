@@ -101,29 +101,46 @@ _BLOCKED = frozenset("""
 """.split())
 _SKIP = re.compile(r"unins|卸载|安装程序|repair|修复|updat|setup|installer|powershell|命令提示符", re.I)
 _LOCAL_CONFIG = Path(__file__).resolve().parents[2] / "tools_config.local.json"
-_AFFIRM = frozenset("""
-    好 好的 好啊 好吧 行 行吧 可以 可以的 打开 打开吧 好的打开 打开它 打开它吧 允许
-    确认 确认打开 可以打开 可以打开了 同意 是 是的 嗯 嗯嗯 いいよ はい お願い 開いて
-    yes ok okay sure yesplease お願いします 開けて 開いてください いいよ開いて 確認 うん
-""".split())
+_ACK = (
+    r"嗯|好[的嘞]|[好行对是][啊呀吧啦哇嘛]?|对的|是的|没错|没问题|当然(?:可以)?|"
+    r"可以(?:的|啊|呀|啦|了)?|我?(?:同意|确认|允许)|(?:就是|就|是)这个|就是它|就它|"
+    r"yes|yeah|yep|yup|ok(?:ay)?|all ?right|sure|of course|absolutely|that['’]s (?:it|right|the one)|"
+    r"はい|うん|そう(?:だよ|です)?|それ(?:でいい|だよ|です)|いい(?:よ|です(?:よ)?)|お願い(?:します)?|確認|"
+    r"네|예|응|그래|좋아(?:요)?|맞아(?:요)?|확인"
+)
+_OPEN_IT = (
+    r"(?:那就|那|就)?你?(?:直接|赶紧|赶快|快点?|现在)?(?:帮我|给我|麻烦你)?"
+    r"(?:打开|开)(?:一下)?(?:它|这个|那个|这个网站|那个网站)?(?:就行|就可以|就好)?[呀吧啊啦了嘛呗哇]?|"
+    r"(?:please )?(?:go ahead(?: and (?:open it|do it))?|(?:you (?:can|may) )?(?:open "
+    r"(?:it|that|that one|the (?:site|page|website|link))|do it)|you (?:can|may)|go for it)(?: please)?|please|"
+    r"(?:じゃあ|じゃ|早く|いいから)?(?:それを?)?(?:開いて|開けて|ひらいて)(?:ね|よ|ください|くれ|ほしい|いいよ)?|"
+    r"(?:그럼 ?)?(?:그거 ?)?열어(?: ?(?:줘|주세요))?"
+)
+_YES = re.compile(rf"(?:(?:{_ACK}) *){{1,4}}(?:{_OPEN_IT})?|(?:{_OPEN_IT})|yes you pass")
+_NO = re.compile(
+    r"取消(?:操作)?|(?:先|还是)?(?:算了|不用|不要|不行|不可以|别开|别打开|不用开|不用打开|别|不)(?:了|吧|啦)?|"
+    r"no(?:pe| thanks| thank you)?|cancel(?: it)?|never mind|nevermind|don['’]t(?: open it)?|"
+    r"キャンセル|いいえ|やめ(?:て|といて|よう)|開かないで|やっぱりやめて|"
+    r"취소(?:해 ?(?:줘|주세요))?|아니(?:요|오)?|열지 ?(?:마|마세요)"
+)
+
+
+def _spoken_reply(text):
+    """Normalize only pauses. A question, quote or extra clause is not consent."""
+    if not isinstance(text, str) or len(text) > 96 or not text.isprintable():
+        return ""
+    line = unicodedata.normalize("NFKC", text).casefold()
+    line = re.sub(r"[ ,、。.!~…]+", " ", line).strip()
+    return re.sub(r"(?<=[^\x00-\x7f]) (?=[^\x00-\x7f])", "", line)
 
 
 def is_confirmation(user_text: str) -> bool:
-    if not isinstance(user_text, str) or any(mark in user_text for mark in ("?", "？", "\n", "\r")):
-        return False
-    # In Korean "네?" can be a request to repeat. Keep question marks,
-    # quoted commands and extra clauses out of the affirmative vocabulary.
-    if re.fullmatch(r"(?:네|예|확인|열어 ?(?:줘|주세요))[.!。！]?", user_text.strip(" ")):
-        return True
-    return re.sub(r"\s+", "", user_text.strip(" \t，。！、,.!")).casefold() in _AFFIRM
+    return bool(_YES.fullmatch(_spoken_reply(user_text)))
 
 
 def is_cancellation(user_text: str) -> bool:
     """Only a standalone refusal can cancel a pending site without a model."""
-    return isinstance(user_text, str) and bool(re.fullmatch(
-        r"(?:취소(?:해 ?(?:줘|주세요))?|아니(?:요|오)?|열지 ?(?:마|마세요)|"
-        r"取消(?:操作)?|キャンセル|開かないで|cancel|no)[.!。！]?", user_text.strip(" "), re.I,
-    ))
+    return bool(_NO.fullmatch(_spoken_reply(user_text)))
 
 
 def _config():
@@ -159,6 +176,27 @@ def _url(raw: str):
     authority = host if u.port is None else f"{host}:{u.port}"
     standard = u.port is None or u.port == (443 if u.scheme == "https" else 80)
     return urlunsplit(u._replace(netloc=authority)), host, authority, standard
+
+
+def _requested_url(user_text, target, host):
+    """One exact HTTPS destination in a direct request, never a URL suggested by the model."""
+    if not isinstance(user_text, str) or len(user_text) > 2200 or not user_text.isprintable():
+        return False
+    parsed = urlsplit(target)
+    if (parsed.scheme != "https" or parsed.port not in (None, 443)
+            or not re.fullmatch(r"(?:[a-z0-9-]+\.)+[a-z]{2,63}", host) or "xn--" in host
+            or host.endswith((".localhost", ".local", ".lan", ".internal", ".corp", ".home", ".onion",
+                              ".test", ".example", ".invalid", ".arpa"))):
+        return False
+    # The domain is case-insensitive. Every path, query and fragment must match
+    # literally, including case. A missing root slash is equivalent to "/".
+    path = r"/?" if parsed.path in ("", "/") else re.escape(parsed.path)
+    tail = re.escape(urlunsplit(("", "", "", parsed.query, parsed.fragment)))
+    site = rf"(?i:(?:https://)?{re.escape(host)}(?::443)?){path}{tail}"
+    prefix = (r"(?:(?:请|麻烦)?(?:帮我|给我)?(?:打开|打開|访问|訪問|开一下)(?:一下)?(?:网站|网页)?"
+              r"|(?i:(?:please )?(?:open|visit|go to) ))")
+    suffix = r"(?:を?開いて(?:ください)?|(?:을|를)? ?열어 ?(?:줘|주세요))"
+    return bool(re.fullmatch(rf"(?:{prefix} *{site}|{site} *{suffix})[。！]?", user_text.strip()))
 
 
 def _key(name):
@@ -360,6 +398,9 @@ class _Pending:
     until: float
     site_name: str = ""
 
+    def question(self):
+        return ActionPending(f"要打开 {self.label.removeprefix('网站 ')} 吗？")
+
 
 def _launch(url, target, label):
     from .desktop_controls.browser_windows import invalidate_recent, note_url_launch
@@ -405,9 +446,11 @@ class DesktopActions:
         with self._lock:
             now = time.monotonic()
             if self._pending and now < self._pending.until and self._pending.turn >= turn:
-                return ActionPending(f"正在等待确认是否打开{self._pending.label}。")
-            self._pending = _Pending(target, label, turn, now + 45, site_name)
-        return ActionPending(f"是否打开{label}？请在 45 秒内回复「确认」或「取消」。")
+                return self._pending.question()
+            # One answer in this owner session. Abandon stale requests after
+            # long idle periods so a later greeting cannot open an old tab.
+            self._pending = _Pending(target, label, turn, now + 15 * 60, site_name)
+            return self._pending.question()
 
     def known_home(self, name):
         """A local shortcut saved only after a successful site handoff."""
@@ -434,7 +477,7 @@ class DesktopActions:
         except (OSError, Timeout):
             pass
 
-    def open_url(self, url: str, *, turn: int, site_name="") -> str:
+    def open_url(self, url: str, *, turn: int, site_name="", user_text="") -> str:
         if not isinstance(url, str) or re.search(r"[\x00-\x1f\x7f]", url):
             return ActionFailure("请提供有效的 HTTP 或 HTTPS 网页地址。")
         raw = url.strip()
@@ -451,7 +494,8 @@ class DesktopActions:
         if site_name:
             label = f"「{site_name}」的官网 {authority}"
         trusted = standard and any(host == d or host.endswith("." + d) for d in _config()["trusted_domains"])
-        if trusted or _origin(target) in _known_sites(self._sites):
+        if trusted or _origin(target) in _known_sites(self._sites) or (
+                not site_name and _requested_url(user_text, target, host)):
             result = _launch(True, target, label)
             if not isinstance(result, ActionFailure):
                 self._save_home(site_name, target)
@@ -520,7 +564,7 @@ class DesktopActions:
                 self._pending = None
                 return ActionFailure("请求已过期。")
             if turn <= pending.turn:
-                return ActionPending(f"等待你下一句话确认是否打开{pending.label}。")
+                return pending.question()
             self._pending = None
         if not is_confirmation(user_text):
             return ActionFailure("没有收到明确同意，已取消操作。")

@@ -191,7 +191,7 @@ export function WatchCalendar({ base, drafts }: { base: string; drafts: Drafts }
         onSaved={(day, value) => setDiary(prev => prev && { ...prev, notes: { ...prev.notes, [day]: value } })} />}
       {notesError && <p className="wc-muted">{t("本机随记暂不可用。")}<button onClick={()=>setRefresh(n=>n+1)}>{t("重试")}</button></p>}
       {failed ? <p className="wc-empty">{t("暂时读不到这位角色的记录。")}<button onClick={() => setRefresh(n => n + 1)}>{t("重试")}</button></p>
-        : !page ? <p className="wc-empty">{t("正在翻看本机笔记…")}</p>
+        : !page ? <p className="wc-empty">{t("读取中…")}</p>
         : <>
           {page.truncated && <p className="wc-muted">{t("本月记录较多，只显示最近的一部分。")}</p>}
           {day ? <>
@@ -200,7 +200,7 @@ export function WatchCalendar({ base, drafts }: { base: string; drafts: Drafts }
           </> : <div className="wc-empty">
             <Stars size={20} />
             <strong>{t("{0}还没有共同观看记录", heading)}</strong>
-            <p>{t(page.days.length ? "点亮过的日期可以回看当天的故事。" : "可以在这里写随记，或和她一起看点什么。")}</p>
+            <p>{t(page.days.length ? "选择带圆点的日期，查看当天记录。" : "可以写随记，或开始一起看。")}</p>
           </div>}
         </>}
     </div>

@@ -1,0 +1,153 @@
+{
+ "Version": 3,
+ "FileReferences": {
+  "Moc": "GrokChan.moc3",
+  "Textures": [
+   "GrokChan.4096/texture_00.png"
+  ],
+  "Physics": "GrokChan.physics3.json",
+  "DisplayInfo": "GrokChan.cdi3.json",
+  "Expressions": [
+   {
+    "Name": "00 见面露牙",
+    "File": "Expressions/Expr00.exp3.json"
+   },
+   {
+    "Name": "01 礼貌收牙",
+    "File": "Expressions/Expr01.exp3.json"
+   },
+   {
+    "Name": "02 你确定？",
+    "File": "Expressions/Expr02.exp3.json"
+   },
+   {
+    "Name": "03 早就料到",
+    "File": "Expressions/Expr03.exp3.json"
+   },
+   {
+    "Name": "04 替我保密",
+    "File": "Expressions/Expr04.exp3.json"
+   },
+   {
+    "Name": "05 逗你的",
+    "File": "Expressions/Expr05.exp3.json"
+   },
+   {
+    "Name": "06 没憋住",
+    "File": "Expressions/Expr06.exp3.json"
+   },
+   {
+    "Name": "07 夸我？",
+    "File": "Expressions/Expr07.exp3.json"
+   },
+   {
+    "Name": "08 啊？",
+    "File": "Expressions/Expr08.exp3.json"
+   },
+   {
+    "Name": "09 这么重？！",
+    "File": "Expressions/Expr09.exp3.json"
+   },
+   {
+    "Name": "10 刚才不算",
+    "File": "Expressions/Expr10.exp3.json"
+   },
+   {
+    "Name": "11 冷场",
+    "File": "Expressions/Expr11.exp3.json"
+   },
+   {
+    "Name": "12 血月觉醒",
+    "File": "Expressions/Expr12.exp3.json"
+   },
+   {
+    "Name": "13 小女王",
+    "File": "Expressions/Expr13.exp3.json"
+   },
+   {
+    "Name": "14 倔强脸红",
+    "File": "Expressions/Expr14.exp3.json"
+   },
+   {
+    "Name": "15 哭脸",
+    "File": "Expressions/Expr15.exp3.json"
+   },
+   {
+    "Name": "16 嘟嘴脸红",
+    "File": "Expressions/Expr16.exp3.json"
+   },
+   {
+    "Name": "17 笑嘻了",
+    "File": "Expressions/Expr17.exp3.json"
+   }
+  ],
+  "Motions": {
+   "Summon": [
+    {
+     "File": "Motions/Summon.motion3.json",
+     "FadeInTime": 0,
+     "FadeOutTime": 0
+    }
+   ],
+   "Dismiss": [
+    {
+     "File": "Motions/Dismiss.motion3.json",
+     "FadeInTime": 0,
+     "FadeOutTime": 0
+    }
+   ],
+   "Idle": [
+    {
+     "File": "Motions/Idle.motion3.json",
+     "FadeInTime": 0.15,
+     "FadeOutTime": 0.15
+    }
+   ],
+   "AxeShow": [
+    {
+     "File": "Motions/AxeShow.motion3.json",
+     "FadeInTime": 0,
+     "FadeOutTime": 0
+    }
+   ],
+   "Phone": [
+    {
+     "File": "Motions/Phone.motion3.json",
+     "FadeInTime": 0,
+     "FadeOutTime": 0
+    }
+   ],
+   "Peace": [
+    {
+     "File": "Motions/Peace.motion3.json",
+     "FadeInTime": 0,
+     "FadeOutTime": 0
+    }
+   ],
+   "TapBody": [
+    {
+     "File": "Motions/AxeShow.motion3.json",
+     "FadeInTime": 0,
+     "FadeOutTime": 0
+    }
+   ]
+  }
+ },
+ "Groups": [
+  {
+   "Target": "Parameter",
+   "Name": "EyeBlink",
+   "Ids": [
+    "ParamEyeLOpen",
+    "ParamEyeROpen"
+   ]
+  },
+  {
+   "Target": "Parameter",
+   "Name": "LipSync",
+   "Ids": [
+    "ParamMouthOpenY"
+   ]
+  }
+ ]
+}

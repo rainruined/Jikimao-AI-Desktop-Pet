@@ -1,64 +1,79 @@
 import "./Console.css";
-import "./PanelLocale.css";
-import { language, t } from "../i18n";
-import { LanguagePicker } from "../LanguagePicker";
-import { ConversationSettings } from "./ConversationSettings";
-import { MusicDanceSettings } from "./MusicDanceSettings";
-import { groupOutfits, outfitFor, outfitLabel, outfitMenuTitle } from "../services/outfits";
-import { starFaces, starMotions } from "../services/starCat";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
-  AudioLines,
-  CalendarDays,
-  Check,
-  Shirt,
-  Cat, SlidersHorizontal,
-  Image as ImageIcon,
-  MessageSquare,
-  RefreshCw,
-  Save,
-  ShieldAlert,
-  Settings,
-  X,
+  AudioLines, BookHeart, CalendarDays, ChevronsUpDown, Home, Images, MessageCircle, Minus, RefreshCw, Search, Settings, Shirt, SlidersHorizontal, X,
 } from "lucide-react";
-import type {
-  ChatMessageItem,
-  ConfigFileItem,
-  GalleryImageItem,
-  Live2DModelInfo,
-  LLMConfigInfo,
-  PetSettings,
-} from "../types/pet";
-import {
-  fetchGallery,
-  fetchLLMConfig,
-  fetchLocalModels,
-  fetchRecentMessages,
-  saveModelTransform,
-  updateLLMConfig,
-} from "../services/api";
-import { generatedImageUrl } from "../services/toolFeedback";
-import { BackgroundSettings } from "./BackgroundSettings";
-import { ToolSettings } from "./ToolSettings";
+import { language, roleDisplayName, t } from "../i18n";
+import { LanguagePicker } from "../LanguagePicker";
+import { forgetPictures, rememberFigure } from "../services/avatars";
+import { chatLog } from "../services/chatLog";
+import { forgetTheme, type KnownRole } from "../services/companion";
+import { viewFor, type ConsolePage, type ConsoleView, type Jump, type SettingsSection, type Subject } from "../services/consoleView";
+import type { Figure } from "../services/modelPortrait";
+import { changeRoster, fetchRoster, type DeletedRole, type Roster } from "../services/studio";
+import type { ToolNotice } from "../services/toolFeedback";
+import type { ConfigFileItem, Live2DModelInfo, PetSettings } from "../types/pet";
+import { Arrival } from "./Arrival";
+import { Caption } from "./Caption";
+import { CompanionHome } from "./CompanionHome";
+import { DeleteRole, DeskDialog, RoleFace, RolePicker, SettingsFinder } from "./DeskDialogs";
+import { DeskPage } from "./DeskPage";
+import type { Drafts } from "./DiaryEntry";
+import { FacePainter } from "./FacePainter";
+import { GalleryPage } from "./GalleryPage";
+import { useHost } from "./host";
+import { MemoryCards } from "./MemoryCards";
+import { SettingsPage } from "./SettingsPage";
+import { StarDial } from "./StarDial";
+import type { PreviewActions } from "./StudioPreview";
+import { useFigure, type Companion } from "./useCompanion";
 import { VoiceSettings } from "./VoiceSettings";
-import { VoiceEnrollment } from "./VoiceEnrollment";
 import { WatchCalendar } from "./WatchCalendar";
-import { OwnerSettings } from "./OwnerSettings";
-import { awaitSetup, SetupTimeout } from "../services/welcomeSetup";
 
-import {
-  changeDestination, connectionKind, editConnection, localAddressError, localPresets,
-  matchesKey, modelPayload, validateModelSettings, type ModelDraft,
-} from "../services/modelConnection";
+export type Leave = (next: () => void) => void;
 
 interface GlassPanelProps {
   open: boolean;
+  view: ConsoleView;
+  onView: (view: ConsoleView) => void;
+  companion: Companion;
+  // Whoever the console is showing, even before the socket names her.
+  shown: KnownRole;
+  subject?: Subject;
+  arriving?: KnownRole;
+  onSwitchRole: (role: KnownRole) => Promise<string>;
+  onCreateRole: () => void;
+  onRepairRole: (id: string) => void;
+  onDeleteRole: (role: KnownRole, heir?: KnownRole) => Promise<Roster>;
+  // The studio asks for the same confirmation as the list of characters.
+  deleteRef: React.MutableRefObject<((role: KnownRole) => void) | null>;
+  onRosterChange: () => void;
+  guardRef: React.MutableRefObject<Leave | null>;
+  studioGuard: React.MutableRefObject<Leave | null>;
+  studio: React.ReactNode;
+  onRefreshCompanion: () => void;
+  onOpenChat: () => void;
+  busy: boolean;
+  drafts: Map<string, string>;
+  draftKey: string;
+  onSend: (text: string) => Promise<boolean>;
+  onInterrupt: () => void;
+  // What her speech bubble is showing, and whether anyone can see it.
+  speech: string;
+  petHidden: boolean;
+  notice: ToolNotice | null;
+  performer: React.MutableRefObject<PreviewActions | null>;
+  getFigure: () => Figure | undefined;
+  fallbackReason?: "core" | "model";
+  modelReady: boolean;
+  connected: boolean;
+  micOn: boolean;
+  onToggleMic: () => void;
+  watching: boolean;
+  onToggleWatch: () => void;
   onOpenSetup?: () => void;
   onVoiceSetup?: () => void;
   onClose: () => void;
-  onOpenStudio: () => void;
-  onLeaveStudio: (next: () => void) => void;
-  studio: React.ReactNode;
   settings: PetSettings;
   micStatus: string;
   onUpdateSettings: (next: PetSettings) => void;
@@ -66,10 +81,12 @@ interface GlassPanelProps {
   liveTransform: { scale: number; x: number; y: number };
   configFiles: ConfigFileItem[];
   currentConfName: string;
+  currentConfUid: string;
   galleryRevision: number;
   onSwitchCharacterConfig: (file: string) => void;
   onLiveTransformChange: (scale: number, x: number, y: number) => void;
   onResetPosition: () => void;
+  onDefaultSaved: (place: { scale: number; x: number; y: number }) => void;
   models: Live2DModelInfo[];
   changingOutfit: boolean;
   onRefreshModels: () => Promise<void>;
@@ -79,762 +96,358 @@ interface GlassPanelProps {
   onZoomImage: (url: string) => void;
 }
 
-type TabKey = "skins" | "feed" | "watch" | "settings" | "voice";
-
-// Imported names and custom labels belong to the user, even when the text
-// happens to match a translation key.
-function builtInLabel(model: Live2DModelInfo | null | undefined, text: string) {
-  return model && !model.imported && (model.name === "StarCat_Reactions" || model.name === "jikimao" ||
-    (model.name === "jikimao_orbit" && model.url === "builtin:orbit")) ? t(text) : text;
-}
+const pages: { id: ConsolePage | "chat"; icon: typeof Home; label: string; hook: string; desktopOnly?: boolean }[] = [
+  { id: "home", icon: Home, label: "陪伴", hook: "data-home-tab", desktopOnly: true },
+  { id: "chat", icon: MessageCircle, label: "聊天", hook: "data-chat-tab", desktopOnly: true },
+  { id: "studio", icon: Shirt, label: "角色工坊", hook: "data-studio-tab", desktopOnly: true },
+  { id: "memory", icon: BookHeart, label: "记忆", hook: "data-memory-tab", desktopOnly: true },
+  { id: "watch", icon: CalendarDays, label: "日记", hook: "data-watch-tab" },
+  { id: "feed", icon: Images, label: "图库", hook: "data-feed-tab" },
+  { id: "voice", icon: AudioLines, label: "声线", hook: "data-voice-tab" },
+  { id: "skins", icon: SlidersHorizontal, label: "桌面外观", hook: "data-skins-tab" },
+  { id: "settings", icon: Settings, label: "设置 & API", hook: "data-settings-tab" },
+];
+const repairable = "角色或立绘不可用，请在角色工坊检查。";
+const reasonOf = (cause: unknown, fallback: string) => {
+  const { message } = (cause ?? {}) as { message?: unknown };
+  // A browser reports an unreachable service in English and without a reason.
+  return typeof message === "string" && /[\u4e00-\u9fff]/.test(message) ? message : fallback;
+};
 
 export const GlassPanel: React.FC<GlassPanelProps> = ({
-  open,
-  onOpenSetup,
-  onVoiceSetup,
-  onClose,
-  onOpenStudio, onLeaveStudio, studio,
-  settings,
-  micStatus,
-  onUpdateSettings,
-  activeModel,
-  liveTransform,
-  configFiles,
-  currentConfName,
-  galleryRevision,
-  onSwitchCharacterConfig,
-  onLiveTransformChange,
-  onResetPosition,
-  models,
-  changingOutfit,
-  onRefreshModels,
-  onChangeOutfit,
-  onTestExpression,
-  onTestMotion,
-  onZoomImage,
+  open, view, onView, companion, shown, subject, arriving, onSwitchRole, onCreateRole, onRepairRole,
+  onDeleteRole, deleteRef, onRosterChange, guardRef, studioGuard, studio, onRefreshCompanion, onOpenChat, busy, drafts, draftKey, onSend, onInterrupt, speech, petHidden, notice, performer, getFigure, fallbackReason, modelReady, connected, micOn, onToggleMic, watching, onToggleWatch,
+  onOpenSetup, onVoiceSetup, onClose, settings, micStatus, onUpdateSettings, activeModel, liveTransform, configFiles,
+  currentConfName, currentConfUid, galleryRevision, onSwitchCharacterConfig, onLiveTransformChange, onResetPosition, onDefaultSaved,
+  models, changingOutfit, onRefreshModels, onChangeOutfit, onTestExpression, onTestMotion, onZoomImage,
 }) => {
-  const [page, setPage] = useState<TabKey>(window.petApi?.localPort ? "settings" : "watch");
-  const drafts = useRef<import("./DiaryEntry").Drafts>(new Map());
-  const tab = studio ? "studio" : page;
-  const setTab = (key: TabKey) => {
-    if (studio) onLeaveStudio(() => setPage(key));
-    else setPage(key);
-  };
-  const dismiss = () => { if (studio) onLeaveStudio(onClose); else onClose(); };
+  const preview = Boolean(window.petApi?.previewMode || window.petApi?.localPort);
+  const page = !preview && (view.page === "home" || view.page === "studio" || view.page === "memory") ? "watch" : view.page;
+  const section = view.section;
+  const [overlay, setOverlay] = useState<"find" | "roles">();
+  const [faces, setFaces] = useState(false);
+  const [leave, setLeave] = useState<{run: () => void}>();
+  const [refused, setRefused] = useState<{role: KnownRole; reason: string; deleting?: boolean}>();
+  const [removing, setRemoving] = useState<{role: KnownRole; forever?: boolean}>();
+  const [roster, setRoster] = useState<Roster>();
+  const [binOpen, setBinOpen] = useState(false);
+  const host = useHost();
+  // In a window of her own the console must not make the pet catch the mouse.
+  const separate = host !== window;
+  const hover = React.useCallback((on: boolean) => { if (!separate) window.petApi?.updateComponentHover("glass-panel-input", on); }, [separate]);
+  const panel = useRef<HTMLDivElement>(null);
+  const takeFigure = useRef(getFigure);
+  takeFigure.current = getFigure;
+  const [picture, setPicture] = useState<{key: string; figure: Figure}>();
+  const artKey = JSON.stringify([currentConfUid, activeModel?.name, activeModel?.url, fallbackReason]);
+  const kept = useFigure(currentConfUid, activeModel?.name);
+  const fresh = picture?.key === artKey && modelReady ? picture.figure : undefined;
+  const roleName = shown.name ? roleDisplayName(shown.id, shown.name) : roleDisplayName(currentConfUid, currentConfName);
   const [enrolling, setEnrolling] = useState(false);
-  const preview = Boolean(window.petApi?.previewMode);
+  const [registered, setRegistered] = useState<boolean>();
+  const diary = useRef<Drafts>(new Map());
   const [backgroundRefresh, setBackgroundRefresh] = useState(0);
-  const [gallery, setGallery] = useState<GalleryImageItem[]>([]);
-  const [galleryError, setGalleryError] = useState(false);
-  const [messages, setMessages] = useState<ChatMessageItem[]>([]);
   const [connectionRevision, setConnectionRevision] = useState(0);
-  const [toast, setToast] = useState<string>("");
-  const flashToast = (msg: string) => {
-    setToast(msg);
-    window.setTimeout(() => setToast((cur) => (cur === msg ? "" : cur)), 2400);
-  };
+  const [toast, setToast] = useState<{ text: string; undo?: () => void }>();
+  const flashToast = React.useCallback((text: string, undo?: () => void) => {
+    const next = { text, undo };
+    setToast(next);
+    window.setTimeout(() => setToast(cur => cur === next ? undefined : cur), undo ? 9000 : 3200);
+  }, []);
 
-  useEffect(() => {
-    window.petApi?.updateComponentHover("glass-panel-input", open);
-    if (open && tab === "skins") void onRefreshModels().catch(() => flashToast(t("未能刷新外观列表。")));
-    return () => { window.petApi?.updateComponentHover("glass-panel-input", false); };
-  }, [open, tab]);
-
-  useEffect(() => {
-    if (!open || tab !== "settings") {
-      setEnrolling(false);
+  // Every way out of a page asks here first: tabs, search, the switcher, the
+  // tray and Escape. The studio keeps its own drafts, so it answers for itself.
+  const guard = React.useCallback<Leave>(run => {
+    if (arriving || leave) return;
+    if (page === "studio") { (studioGuard.current ?? (next => next()))(run); return; }
+    if (enrolling || panel.current?.querySelector("[data-writing=true]")) {
+      flashToast(t("请先完成当前操作。")); return;
     }
-    if (!open || tab !== "feed") return;
-    // Ignore delayed requests from an earlier role, panel or image revision.
-    let active = true;
-    const base = settings.backendHttpUrl;
-    void fetchGallery(base).then((items) => {
-      if (!active) return;
-      const trusted = items.flatMap((img) => {
-        const url = generatedImageUrl(base, img?.url, img?.name);
-        return url ? [{ ...img, url }] : [];
-      });
-      setGallery(trusted);
-      setGalleryError(false);
-    }).catch(() => {
-      if (active) { setGallery([]); setGalleryError(true); }
+    if (panel.current?.querySelector("[data-unsaved=true]")) { setLeave({run}); return; }
+    run();
+  }, [arriving, leave, page, studioGuard, enrolling, flashToast]);
+  useLayoutEffect(() => {
+    if (!open) return;
+    guardRef.current = guard;
+    return () => { guardRef.current = null; };
+  }, [open, guard, guardRef]);
+
+  const show = (next: ConsoleView) => {
+    if (next.page === page && (page === "settings" ? next.section === section : page !== "home" || next.chat === view.chat)) return;
+    guard(() => { setToast(last => last?.undo ? last : undefined); onView(next); });
+  };
+  const setChat = React.useCallback((chat: boolean) => onView({ page: "home", section, chat }), [onView, section]);
+
+  // Whoever speaks first, by keyboard or by voice, turns the home page into
+  // the conversation. Anywhere else a dot on the way home is enough.
+  const talk = useSyncExternalStore(chatLog.subscribe, () => chatLog.entries(currentConfUid));
+  const heard = talk.at(-1)?.id ?? 0;
+  const seen = useRef(heard);
+  const [unread, setUnread] = useState(false);
+  const chatting = open && page === "home" && view.chat;
+  useEffect(() => {
+    if (!open) { seen.current = heard; setUnread(false); return; }
+    if (heard > seen.current) {
+      if (page === "home" && !view.chat) setChat(true);
+      else if (page !== "home") setUnread(true);
+    }
+    seen.current = heard;
+    if (chatting) setUnread(false);
+  }, [open, heard, page, view.chat, chatting, setChat]);
+  const jump = (id: Jump) => { setOverlay(undefined); show(viewFor(id, view)); };
+  const switchTo = (role: KnownRole) => {
+    setOverlay(undefined);
+    if (!role.id || !currentConfUid || role.id === currentConfUid && !subject) return;
+    guard(() => {
+      setRefused(undefined);
+      void onSwitchRole(role).then(reason => { if (reason) setRefused({ role, reason }); });
     });
-    void fetchRecentMessages(base).then((items) => {
-      if (active) setMessages(items);
-    }).catch(() => { if (active) setMessages([]); });
-    return () => { active = false; };
-  }, [open, tab, currentConfName, settings.backendHttpUrl, backgroundRefresh, galleryRevision]);
+  };
+  const create = () => { setOverlay(undefined); guard(onCreateRole); };
+
+  // Deleting only takes someone off the list. Everything of hers waits in the
+  // same drawer until her days run out, or until she is erased on purpose.
+  const base = settings.backendHttpUrl;
+  const present = useRef(currentConfUid);
+  present.current = currentConfUid;
+  const heir = companion.summary.roles.find(role => role.id === roster?.owner) as KnownRole | undefined;
+  const refreshRoster = () => { onRefreshCompanion(); onRosterChange(); };
+  const askDelete = (role: KnownRole, inStudio = false) => {
+    const ask = () => setRemoving({ role });
+    // The open page belongs to whoever is here and may hold something unsaved.
+    if (role.id === currentConfUid && !inStudio) guard(ask); else ask();
+  };
+  useLayoutEffect(() => {
+    deleteRef.current = role => askDelete(role, true);
+    return () => { deleteRef.current = null; };
+  });
+  async function restore(role: DeletedRole) {
+    if (!present.current) return;
+    try {
+      const next = await changeRoster(base, "restore", role.id, present.current);
+      setRoster(next);
+      refreshRoster();
+      flashToast(t("已恢复「{0}」", next.name ?? role.name));
+    } catch (cause) { flashToast(t(reasonOf(cause, "没能恢复角色，请稍后再试。"))); }
+  }
+  // With the drawer open she is seen moving to its lower end, ready to be restored.
+  function announce(role: KnownRole, next: Roster) {
+    const gone = next.deleted.find(item => item.id === role.id);
+    flashToast(t("已删除「{0}」", role.name), gone && (() => { setToast(undefined); void restore(gone); }));
+  }
+  async function remove(): Promise<string> {
+    const { role, forever } = removing!;
+    const failed = forever ? "没能清除，请稍后再试。" : "没能删除角色，请稍后再试。";
+    if (role.id === currentConfUid) {
+      // The original character takes over. That scene fills the window by itself.
+      setRemoving(undefined); setOverlay(undefined); setRefused(undefined);
+      try {
+        const next = await onDeleteRole(role, heir);
+        setRoster(next);
+        onRosterChange();
+        announce(role, next);
+      } catch (cause) { setRefused({ role, reason: reasonOf(cause, failed), deleting: true }); }
+      return "";
+    }
+    try {
+      const next = forever ? await changeRoster(base, "erase", role.id, currentConfUid) : await onDeleteRole(role);
+      setRoster(next);
+      setRemoving(undefined);
+      if (forever) { forgetPictures(role.id); forgetTheme(role.id); }
+      else {
+        refreshRoster();
+        if (overlay === "roles") setBinOpen(true); else announce(role, next);
+      }
+      return "";
+    } catch (cause) { return reasonOf(cause, failed); }
+  }
+  useEffect(() => {
+    if (overlay !== "roles") setBinOpen(false);
+    if (!(overlay === "roles" || removing) || !currentConfUid) return;
+    let live = true;
+    // An older service knows nothing about deleting. Then nobody offers it.
+    void fetchRoster(base).then(next => { if (live) setRoster(next); }).catch(() => { if (live) setRoster(undefined); });
+    return () => { live = false; };
+  }, [overlay === "roles" || !!removing, currentConfUid, base]);
 
   useEffect(() => {
-    setGallery([]);
-    setGalleryError(false);
-    setMessages([]);
-  }, [currentConfName, settings.backendHttpUrl]);
+    if (!open) { setOverlay(undefined); setLeave(undefined); setRefused(undefined); setRemoving(undefined); setFaces(false); return; }
+    const shortcut = (e: KeyboardEvent) => {
+      if (!e.isComposing && e.ctrlKey && e.key.toLowerCase() === "k" && !e.altKey &&
+          !host.document.querySelector("dialog[open],.cs-cover") && !arriving) {
+        e.preventDefault(); setOverlay("find");
+      }
+    };
+    host.addEventListener("keydown", shortcut);
+    return () => host.removeEventListener("keydown", shortcut);
+  }, [open, arriving, host]);
+  useEffect(() => {
+    if (!open || !preview || !modelReady || !currentConfUid || fresh) return;
+    let timer = 0;
+    const frame = window.requestAnimationFrame(() => {
+      timer = window.setTimeout(() => {
+        const drawn = takeFigure.current();
+        if (!drawn) return;
+        setPicture({key:artKey, figure:drawn});
+        if (!fallbackReason) void rememberFigure(currentConfUid, drawn, activeModel?.name ?? "").catch(() => {});
+      }, 0);
+    });
+    return () => { window.cancelAnimationFrame(frame); window.clearTimeout(timer); };
+  }, [open, preview, modelReady, currentConfUid, artKey, fresh]);
+  // Editors are keyed by character below. These dialogs are about leaving or
+  // failing to reach someone, so they cannot outlive the change either.
+  useEffect(() => { setLeave(undefined); setOverlay(undefined); setRemoving(undefined); }, [currentConfUid]);
+  const settingsKey = JSON.stringify([settings.backendHttpUrl, currentConfUid, currentConfName, connectionRevision]);
+  const expectedRoleId = preview ? currentConfUid : undefined;
+  const roleChanged = React.useCallback(() => {
+    flashToast(t("当前角色已切换，请核对新角色的设置。"));
+    setConnectionRevision(n => n + 1);
+    setBackgroundRefresh(n => n + 1);
+  }, [flashToast]);
 
-  if (!open) return null;
+  useEffect(() => {
+    hover(open);
+    if (open && page === "skins") void onRefreshModels().catch(() => flashToast(t("未能刷新外观列表。")));
+    return () => hover(false);
+  }, [open, page, hover]);
+  useEffect(() => {
+    if (!open || page !== "settings" || section !== "audio") setEnrolling(false);
+  }, [open, page, section]);
+  const uiLanguage = language();
+  useEffect(() => { setToast(undefined); }, [uiLanguage]);
 
-  const activeModelRecord =
-    models.find((m) => m.name === activeModel?.name) || activeModel || models[0] || null;
-  const { menus, singles } = groupOutfits(models, activeModel?.name);
-  const expressions = activeModelRecord?.expressions || [];
-  const star = activeModelRecord?.reactionProfile === "starcat";
+  // Between two characters nobody is connected. Keep the page as it was until
+  // the next one is here, so the old one does not vanish before she is covered.
+  const body = useRef<React.ReactNode>(null);
+  if (!open) { body.current = null; return null; }
 
-  const handleSaveTransform = async () => {
-    if (!activeModel?.name) return;
-    try {
-      await saveModelTransform(settings.backendHttpUrl, {
-        name: activeModel.name,
-        kScale: liveTransform.scale,
-        initialXshift: liveTransform.x,
-        initialYshift: liveTransform.y,
-      });
-      flashToast(t("已保存这套衣服的大小和位置"));
-    } catch {
-      flashToast(t("保存失败，请检查后端连接"));
-    }
-  };
-
-  const handleSelectSkin = async (name: string) => {
-    const model = models.find(m => m.name === name);
-    if (!model) return;
-    try {
-      if (!await onChangeOutfit(name)) return;
-      const outfit = outfitFor(model);
-      const itemLabel = outfit ? builtInLabel(model, outfit.label) : outfitLabel(model);
-      const label = outfit && menus.length > 1 && outfit.group !== "jikimao"
-        ? outfit.title + " · " + itemLabel
-        : itemLabel;
-      flashToast(t("已换上 {0}", label));
-    } catch {
-      flashToast(t("换装失败，请稍后再试"));
-    }
-  };
-
+  const refresh = () => guard(() => {
+    if (page === "skins") void onRefreshModels().catch(() => flashToast(t("未能刷新外观列表。")));
+    if (page === "settings") setConnectionRevision(n => n + 1);
+    onRefreshCompanion();
+    setBackgroundRefresh(n => n + 1);
+  });
+  const title = pages.find(item => item.id === page)!.label;
+  const here = page === "home" && view.chat ? "chat" : page;
+  if (!body.current || !arriving || currentConfUid) body.current = <div className="panel-body" key={page}>
+        {page === "studio" && studio}
+        {page === "home" && <CompanionHome companion={companion} role={currentConfUid || shown.id} name={roleName}
+          base={settings.backendHttpUrl} model={activeModel} figure={fresh ?? kept} fallback={fallbackReason} connected={connected && !!currentConfUid} micOn={micOn} watching={watching}
+          chat={view.chat} busy={busy} drafts={drafts} draftKey={draftKey} performer={performer} onSend={onSend} onInterrupt={onInterrupt} onChat={setChat} onZoom={onZoomImage}
+          onToggleMic={onToggleMic} onToggleWatch={onToggleWatch} onPopOut={onOpenChat} onStudio={() => jump("studio")}
+          onRefresh={onRefreshCompanion} onModels={() => jump("model")} onLanguage={() => jump("language")} onVoice={() => jump("voice")}
+          onThemeIssue={() => flashToast(t("本次已换色，暂时无法保存偏好。"))}/>}
+        {page === "memory" && <MemoryCards base={settings.backendHttpUrl} key={settingsKey} roleId={currentConfUid}
+          onDiary={() => jump("watch")}/>}
+        {page === "watch" && <WatchCalendar drafts={diary.current} key={"diary-" + settingsKey} base={settings.backendHttpUrl}/>}
+        {page === "voice" && <VoiceSettings key={"voice-" + settingsKey + ":" + backgroundRefresh}
+          expectedRoleId={expectedRoleId} onRoleChanged={roleChanged} base={settings.backendHttpUrl}
+          onOpenLanguage={() => jump("language")} volume={settings.volume}/>}
+        {page === "skins" && <DeskPage base={settings.backendHttpUrl} preview={preview} activeModel={activeModel} models={models}
+          modelReady={modelReady} fallback={fallbackReason} place={liveTransform} changingOutfit={changingOutfit} settings={settings}
+          configFiles={configFiles} currentConfName={currentConfName} getFigure={getFigure} onPlace={onLiveTransformChange}
+          onReset={onResetPosition} onDefaultSaved={onDefaultSaved} onUpdateSettings={onUpdateSettings} onChangeOutfit={onChangeOutfit}
+          onSwitchCharacterConfig={onSwitchCharacterConfig} onTestExpression={onTestExpression} onTestMotion={onTestMotion}
+          onStudio={preview ? () => jump("studio") : undefined} onToast={flashToast}/>}
+        {page === "feed" && <GalleryPage key={settingsKey} base={settings.backendHttpUrl} roleId={expectedRoleId}
+          refresh={backgroundRefresh + galleryRevision} onZoom={onZoomImage}/>}
+        {page === "settings" && <SettingsPage section={section} onSection={(id: SettingsSection) => jump(id)} base={settings.backendHttpUrl}
+          preview={preview} settingsKey={settingsKey} refresh={backgroundRefresh} roleId={expectedRoleId} roleName={roleName}
+          connected={connected} watching={watching} onToggleWatch={onToggleWatch} micOn={micOn} micStatus={micStatus} onToggleMic={onToggleMic}
+          settings={settings} onUpdateSettings={onUpdateSettings} enrolling={enrolling} onEnrolling={setEnrolling}
+          registered={registered} onRegistered={setRegistered} onVoiceSetup={onVoiceSetup ? () => guard(onVoiceSetup) : undefined}
+          onOpenSetup={onOpenSetup ? () => guard(onOpenSetup) : undefined} onOpenVoice={() => jump("voice")}
+          onApplied={() => { onRefreshCompanion(); setBackgroundRefresh(n => n + 1); }} onRoleChanged={roleChanged}/>}
+      </div>;
   return (
-    <div role="dialog" aria-label={t("极其猫控制台")} className="glass-panel console-shell" data-page={tab} lang={language()}
-      onMouseEnter={() => window.petApi?.updateComponentHover("glass-panel-input", true)}
-      onMouseLeave={() => window.petApi?.updateComponentHover("glass-panel-input", false)}>
-      <div className="panel-header">
+    <div role="dialog" ref={panel} aria-label={t("极其猫控制台")} className="glass-panel console-shell" data-page={page} lang={language()}
+      onMouseEnter={() => hover(true)} onMouseLeave={() => hover(false)}>
+      <div className="console-rail">
         <div className="panel-title">
-          <Cat size={20} /><strong>{t("极其猫")}</strong>{language() === "zh" && <span>Gemini Chan</span>}
+          <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true">
+            <path fill="currentColor" d="M14 3C16 13 17 15 27 17C17 19 16 21 14 31C12 21 11 19 1 17C11 15 12 13 14 3Z"/>
+            <path className="brand-spark" d="M26 0Q27 5 32 6Q27 7 26 12Q25 7 20 6Q25 5 26 0Z"/>
+          </svg>
+          <strong>{t("极其猫")}</strong>
         </div>
+        {preview && <RoleCard role={arriving ?? subject ?? shown} kind={arriving ? "arriving" : subject?.kind ?? "here"} connected={connected}
+          model={companion.summary.state === "ready" ? companion.summary.model : companion.summary.state === "missing" ? t("未设置模型") : ""}
+          onOpen={() => { setRefused(undefined); setOverlay("roles"); setFaces(true); }}/>}
+        <div role="navigation" aria-label={t("控制台页面")} className="panel-tabs">
+          {pages.filter(item => preview || !item.desktopOnly).map(({ id, icon: Icon, label, hook }) =>
+            <button key={id} type="button" {...{ [hook]: "" }} className={(id === "studio" ? "studio-entry " : "") + (here === id ? "active" : "")}
+              aria-current={here === id ? "page" : undefined} title={t(label)}
+              onClick={() => show(id === "settings" ? { ...view, page: id, section: "model" } : viewFor(id, view))}>
+              <Icon size={18}/><span>{t(label)}</span>{id === "chat" && unread && <i className="nav-dot" data-unread aria-label={t("有新消息")}/>}
+            </button>)}
+        </div>
+      </div>
+      <div className="panel-header">
+        {page !== "home" && <h1>{t(title)}</h1>}
         <div className="console-actions">
+          <button data-find-action className="desk-find" type="button" title={t("查找功能") + " (Ctrl+K)"}
+            aria-label={t("查找功能")} onClick={() => setOverlay("find")}>
+            <Search size={15}/><span>{t("查找功能")}</span><kbd>Ctrl K</kbd>
+          </button>
           <LanguagePicker compact />
-          <div className="panel-header-actions">
-            {tab !== "studio" && tab !== "watch" && <button className="panel-icon-btn" onClick={() => {
-              if (tab === "skins") void onRefreshModels().catch(() => flashToast(t("未能刷新外观列表。")));
-              if (tab === "settings") setConnectionRevision(n => n + 1);
-              setBackgroundRefresh(n => n + 1);
-            }} title={t("刷新")} aria-label={t("刷新")}><RefreshCw size={15} /></button>}
-            <button className="panel-icon-btn" onClick={dismiss} title={t("关闭")} aria-label={t("关闭控制台")}><X size={18}/></button>
-          </div>
+          {page !== "studio" && page !== "watch" && page !== "memory" && <button className="panel-icon-btn" onClick={refresh}
+            title={t("刷新")} aria-label={t("刷新")}><RefreshCw size={16}/></button>}
+          {separate && <button className="panel-icon-btn" type="button" data-minimize onClick={() => window.petApi?.consoleWindow?.minimize()}
+            title={t("最小化")} aria-label={t("最小化")}><Minus size={19}/></button>}
+          <button className="panel-icon-btn" onClick={() => guard(onClose)} title={t("关闭")} aria-label={t("关闭控制台")}><X size={19}/></button>
         </div>
       </div>
-      <div role="navigation" aria-label={t("控制台页面")} className="panel-tabs">
-        {preview && <button className={"studio-entry " + (studio ? "active" : "")}
-          onClick={() => { if (!studio) onOpenStudio(); }} title={t("角色工坊")}>
-          <Shirt size={18}/><span>{t("角色工坊")}</span>
-        </button>}
-        <button data-watch-tab className={tab === "watch" ? "active" : ""} onClick={() => setTab("watch")} title={t("日记")}>
-          <CalendarDays size={18}/><span>{t("日记")}</span>
-        </button>
-        <button className={tab === "feed" ? "active" : ""} onClick={() => setTab("feed")} title={t("对话图廊")}>
-          <MessageSquare size={18}/><span>{t("对话图廊")}</span>
-        </button>
-        <button className={tab === "skins" ? "active" : ""} onClick={() => setTab("skins")} title={t("桌面外观")}>
-          <SlidersHorizontal size={18}/><span>{t("桌面外观")}</span>
-        </button>
-        <button data-voice-tab className={tab === "voice" ? "active" : ""} onClick={() => setTab("voice")} title={t("声线")}>
-          <AudioLines size={18}/><span>{t("声线")}</span>
-        </button>
-        <button data-settings-tab className={tab === "settings" ? "active" : ""} onClick={() => setTab("settings")} title={t("设置 & API")}>
-          <Settings size={18}/><span>{t("设置 & API")}</span>
-        </button>
-      </div>
-      {toast && <div className="panel-toast">{toast}</div>}
 
-      <div className="panel-body" key={tab}>
-        {studio}
-        {!studio && tab !== "watch" && <h2 className="console-page-title">{tab === "settings" ? t("设置 & API") : tab === "feed" ? t("对话图廊") : tab === "voice" ? t("声线") : t("桌面外观")}</h2>}
-        {tab === "watch" && <WatchCalendar drafts={drafts.current} key={currentConfName + settings.backendHttpUrl} base={settings.backendHttpUrl} />}
-        {tab === "voice" && <VoiceSettings key={"voice-" + settings.backendHttpUrl}
-          base={settings.backendHttpUrl} volume={settings.volume} />}
-        {tab === "skins" && (
-          <div className="panel-section-stack">
-            <MusicDanceSettings settings={settings} onUpdateSettings={onUpdateSettings}/>
-            {!preview && menus.map(menu => {
-              const title = outfitMenuTitle(menu, menus.length, t("切换外观"));
-              return (
-              <div className="panel-card outfit-card" key={menu.group} role="group" aria-label={title}>
-                <div className="outfit-title"><Shirt size={15} />{title}</div>
-                <div className="outfit-choices">
-                  {menu.items.map(item => (
-                    <button
-                      key={item.name}
-                      className="outfit-choice"
-                      aria-pressed={item.checked}
-                      disabled={changingOutfit}
-                      onClick={() => void handleSelectSkin(item.name)}
-                    >
-                      {item.checked && <Check size={14} aria-hidden="true" />}
-                      {builtInLabel(models.find(model => model.name === item.name), item.label)}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              );
-            })}
+      {page !== "home" && page !== "studio" && <div className="page-stars" aria-hidden="true"><StarDial role={shown.id} clock={false}/></div>}
+      {body.current}
+      <Arrival role={arriving} currentId={currentConfUid} currentFigure={fresh ?? kept}
+        chat={page === "home" && view.chat}/>
+      {petHidden && !arriving && !toast && (!chatting || notice?.status === "error") && <Caption text={chatting ? "" : speech} notice={notice}/>}
+      {faces && connected && !!currentConfUid && !arriving && <FacePainter base={settings.backendHttpUrl}
+        ids={companion.summary.roles.filter(role => role.id !== currentConfUid).map(role => role.id).join("\n")}/>}
+      {toast && <div className="panel-toast" role="status">{toast.text}
+        {toast.undo && <button type="button" data-undo onClick={toast.undo}>{t("撤销")}</button>}</div>}
 
-            {!preview && singles.length > 0 && (
-              <details className="other-skins" open={!menus.length || singles.some(m => m.name === activeModel?.name)}>
-                <summary>{menus.length ? t("其他立绘") : t("Live2D 立绘")}</summary>
-                <div className="skin-list">
-                  {singles.map(m => (
-                    <button key={m.name}
-                      className={`skin-item ${m.name === activeModel?.name ? "active" : ""}`}
-                      aria-pressed={m.name === activeModel?.name}
-                      disabled={changingOutfit}
-                      onClick={() => void handleSelectSkin(m.name)}
-                    >
-                      <div className="skin-name">{builtInLabel(m, outfitLabel(m))}</div>
-                      {m.description && <div className="skin-desc">{m.description}</div>}
-                    </button>
-                  ))}
-                </div>
-              </details>
-            )}
-
-            {configFiles.length > 0 && (
-              <div className="panel-card">
-                <div className="card-label">{t("角色人设配置（当前：{0}）", currentConfName || t("默认"))}</div>
-                <div className="chip-grid">
-                  {configFiles.map((cfg) => {
-                    const isActive = cfg.name === currentConfName || cfg.filename === currentConfName;
-                    return (
-                      <button
-                        key={cfg.filename}
-                        className={`chip-btn ${isActive ? "active" : ""}`}
-                        onClick={() => {
-                          onSwitchCharacterConfig(cfg.filename);
-                          flashToast(t("正在切换角色：{0}", cfg.name || cfg.filename));
-                        }}
-                      >
-                        {cfg.name || cfg.filename.replace(/\.ya?ml$/i, "")}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            <div className="panel-card">
-              <div className="card-label">{t("大小与位置调节")}</div>
-              <label className="slider-row">
-                <span>{t("缩放 ({0})", liveTransform.scale.toFixed(2))}</span>
-                <input
-                  type="range"
-                  min={0.1}
-                  max={0.8}
-                  step={0.01}
-                  value={liveTransform.scale}
-                  onChange={(e) =>
-                    onLiveTransformChange(Number(e.target.value), liveTransform.x, liveTransform.y)
-                  }
-                />
-              </label>
-              <label className="slider-row">
-                <span>{t("水平 ({0})", Math.round(liveTransform.x))}</span>
-                <input
-                  type="range"
-                  min={-900}
-                  max={900}
-                  step={10}
-                  value={liveTransform.x}
-                  onChange={(e) =>
-                    onLiveTransformChange(liveTransform.scale, Number(e.target.value), liveTransform.y)
-                  }
-                />
-              </label>
-              <label className="slider-row">
-                <span>{t("垂直 ({0})", Math.round(liveTransform.y))}</span>
-                <input
-                  type="range"
-                  min={-500}
-                  max={500}
-                  step={10}
-                  value={liveTransform.y}
-                  onChange={(e) =>
-                    onLiveTransformChange(liveTransform.scale, liveTransform.x, Number(e.target.value))
-                  }
-                />
-              </label>
-              <div className="btn-row">
-                <button className="primary-btn" onClick={() => void handleSaveTransform()}>
-                  <Save size={13} />
-                  <span>{t("保存为默认")}</span>
-                </button>
-                <button className="ghost-btn" onClick={onResetPosition}>
-                  {t("重置位置")}
-                </button>
-              </div>
-            </div>
-
-            {expressions.length > 0 && (
-              <div className="panel-card">
-                <div className="card-label">{t("表情 & 动作预览")}</div>
-                <div className="chip-grid">
-                  {expressions.map((ex) => (
-                    <button
-                      key={ex.index}
-                      className="chip-btn"
-                      onClick={() => onTestExpression(ex.index)}
-                    >
-                      {star && starFaces[ex.index] ? t(starFaces[ex.index]) : builtInLabel(activeModelRecord, ex.name)}
-                    </button>
-                  ))}
-                </div>
-                {star ? <>
-                  <div className="skin-desc" style={{ margin: "10px 0 6px" }}>
-                    {t("点手挥手，碰星星看星光律动，点裙摆整理衣服。连续摸头、戳脸也有不同反应。")}
-                  </div>
-                  <div className="chip-grid">
-                    {Object.entries(starMotions).filter(([group]) => !activeModelRecord?.motionGroups || activeModelRecord.motionGroups.includes(group)).map(([group, label]) => (
-                      <button key={group} className="chip-btn" onClick={() => onTestMotion(group)}>
-                        {t(label)}
-                      </button>
-                    ))}
-                  </div>
-                </> : <div className="btn-row" style={{ marginTop: 8 }}>
-                  <button className="ghost-btn" onClick={() => onTestMotion("TapHead")}>
-                    {t("测试摸头动作")}
-                  </button>
-                  <button className="ghost-btn" onClick={() => onTestMotion("TapBody")}>
-                    {t("测试戳身体动作")}
-                  </button>
-                </div>}
-              </div>
-            )}
-          </div>
-        )}
-
-        {tab === "feed" && (
-          <div className="panel-section-stack">
-            <div className="panel-card">
-              <div className="card-label">
-                <ImageIcon size={13} style={{ marginRight: 5 }} />
-                {t("她画过的图（{0}）", gallery.length)}
-              </div>
-              {gallery.length === 0 ? (
-                <div className="empty-hint">{galleryError ? t("图廊暂时无法读取，请刷新。") : t("还没有画过图哦～")}</div>
-              ) : (
-                <div className="gallery-grid">
-                  {gallery.map((img) => (
-                    <img
-                      key={img.name}
-                      src={img.url}
-                      alt={t("她画的图")}
-                      title={t("点击查看大图")}
-                      loading="lazy"
-                      className="gallery-thumb"
-                      onClick={() => onZoomImage(img.url)}
-                    />
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="panel-card">
-              <div className="card-label">{t("最近连续对话")}</div>
-              <div className="chat-feed">
-                {messages.length === 0 ? (
-                  <div className="empty-hint">{t("暂无对话记录")}</div>
-                ) : (
-                  messages.slice(-30).map((m, idx) => (
-                    <div key={idx} className={`feed-msg ${m.role}`}>
-                      <div className="feed-role">{m.role === "human" ? t("你") : m.name || "jikimao"}</div>
-                      <div className="feed-text">{m.content}</div>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {tab === "settings" && (
-          <div className="panel-section-stack">
-            <ConnectionSettings
-              key={settings.backendHttpUrl + ":" + connectionRevision}
-              base={settings.backendHttpUrl}
-              onOpenSetup={onOpenSetup}
-              enrolling={enrolling}
-              onApplied={() => setBackgroundRefresh(n => n + 1)}
-            />
-
-            <ConversationSettings base={settings.backendHttpUrl} />
-            <OwnerSettings key={"owner-" + settings.backendHttpUrl} base={settings.backendHttpUrl} />
-            <BackgroundSettings
-              key={settings.backendHttpUrl}
-              base={settings.backendHttpUrl}
-              refresh={backgroundRefresh}
-            />
-
-            <ToolSettings key={"tools-" + settings.backendHttpUrl} base={settings.backendHttpUrl} />
-            <button className="voice-link" disabled={enrolling} onClick={() => setTab("voice")}>
-              <AudioLines size={16}/> {t("桌宠声线与试听")} <span>{t("选择音色 ›")}</span>
-            </button>
-            <VoiceEnrollment key={"voiceprint-" + settings.backendHttpUrl + (onVoiceSetup ? "-standby" : "")}
-              base={settings.backendHttpUrl} disabled={false} onActive={setEnrolling} onVoiceSetup={onVoiceSetup} />
-
-            <div className="panel-card">
-              <div className="card-label">{t("界面与声音")}</div>
-              <label className="toggle-row">
-                <span>{t("显示右上角悬浮胶囊（隐藏后可右键猫猫操作）")}</span>
-                <input
-                  type="checkbox"
-                  checked={settings.showFloatingPill}
-                  onChange={(e) => {
-                    const show = e.target.checked;
-                    onUpdateSettings({ ...settings, showFloatingPill: show });
-                    if (!show) {
-                      window.petApi?.updateComponentHover("floating-pill", false);
-                    }
-                  }}
-                />
-              </label>
-              <label className="slider-row">
-                <span>{t("语音音量 ({0}%)", Math.round(settings.volume * 100))}</span>
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.05}
-                  value={settings.volume}
-                  onChange={(e) => onUpdateSettings({ ...settings, volume: Number(e.target.value) })}
-                />
-              </label>
-              <div className="skin-desc mic-optional" data-voice-optional>{t("声纹登记可选，未登记也能开麦。")}</div>
-              {preview && <>
-                <label className="toggle-row">
-                  <span>{t("启动桌宠时自动开启麦克风")}</span>
-                  <input type="checkbox" checked={settings.autoStartMic}
-                    onChange={(e) => onUpdateSettings({ ...settings, autoStartMic: e.target.checked })} />
-                </label>
-                <label className="toggle-row">
-                  <span>{t("麦克风只回应本人")}</span>
-                  <input type="checkbox" checked={settings.ownerOnly}
-                    onChange={(e) => onUpdateSettings({ ...settings, ownerOnly: e.target.checked })} />
-                </label>
-                <label className="field-row">
-                  <span>{t("声纹门槛（只回应本人或一起看时）")}</span>
-                  <select className="select-input" value={settings.voiceMargin}
-                    onChange={(e) => onUpdateSettings({ ...settings, voiceMargin: Number(e.target.value) })}>
-                    <option value={0}>{t("使用登记阈值")}</option>
-                    <option value={0.05}>{t("稍严 · 提高 0.05")}</option>
-                    <option value={0.1}>{t("严格 · 提高 0.10")}</option>
-                  </select>
-                </label>
-                <div className="skin-desc">
-                  {t("登记后生效。一起看时会比对桌面外放。门槛过高可能漏掉短句。")}
-                  {micStatus && <div role="status">{t(micStatus)}</div>}
-                </div>
-              </>}
-              <label className="slider-row">
-                <span>{t("人声触发阈值（VAD） {0}%", settings.positiveSpeechThreshold)}</span>
-                <input
-                  type="range"
-                  min={20}
-                  max={90}
-                  step={5}
-                  value={settings.positiveSpeechThreshold}
-                  onChange={(e) =>
-                    onUpdateSettings({ ...settings, positiveSpeechThreshold: Number(e.target.value) })
-                  }
-                />
-              </label>
-              {!window.petApi?.localPort && <label className="field-row">
-                <span>{t("后端 WebSocket 地址")}</span>
-                <input
-                  value={settings.backendWsUrl}
-                  onChange={(e) =>
-                    onUpdateSettings({
-                      ...settings,
-                      backendWsUrl: e.target.value,
-                      backendHttpUrl: e.target.value
-                        .replace(/^ws:/i, "http:")
-                        .replace(/^wss:/i, "https:")
-                        .replace(/\/client-ws\/?$/i, ""),
-                    })
-                  }
-                />
-              </label>}
-            </div>
-          </div>
-        )}
-      </div>
+      {overlay === "find" && <SettingsFinder studio={preview} onVisit={jump} onClose={() => setOverlay(undefined)}/>}
+      {overlay === "roles" && <RolePicker active={subject ? "" : currentConfUid} roles={companion.summary.roles}
+        roster={roster} binOpen={binOpen} onDelete={askDelete} onRestore={restore} onErase={role => setRemoving({ role, forever: true })}
+        onClose={() => setOverlay(undefined)} onSwitch={switchTo} onCreate={create}/>}
+      {removing && <DeleteRole key={removing.role.id + (removing.forever ? "!" : "")} name={removing.role.name} forever={removing.forever} days={roster?.keep_days ?? 30}
+        heir={removing.role.id === currentConfUid && heir ? roleDisplayName(heir.id, heir.name) : undefined} onDelete={remove} onClose={() => setRemoving(undefined)}/>}
+      {leave && <DeskDialog title={t("放弃未保存的修改？")} onClose={() => setLeave(undefined)} warning>
+        <p>{t("离开后，这一页还没保存的修改会丢失。")}</p>
+        <div className="desk-confirm">
+          <button data-initial-focus type="button" className="ghost-btn" onClick={() => setLeave(undefined)}>{t("继续编辑")}</button>
+          <button type="button" data-discard className="primary-btn" onClick={() => {
+            setLeave(undefined); leave.run();
+          }}>{t("放弃修改")}</button>
+        </div>
+      </DeskDialog>}
+      {refused && <DeskDialog title={t(refused.deleting ? "没能删除「{0}」" : "无法切换到 {0}", roleDisplayName(refused.role.id, refused.role.name))} onClose={() => setRefused(undefined)} warning>
+        <p role="alert">{t(refused.deleting ? refused.reason : refused.reason === repairable ? "立绘或设定不完整，请先在角色工坊补全。" : "角色切换失败，请刷新后重试。")}</p>
+        <div className="desk-confirm">
+          <button data-initial-focus type="button" className="ghost-btn" onClick={() => setRefused(undefined)}>{t("知道了")}</button>
+          {refused.reason === repairable && !refused.deleting && <button type="button" data-repair-role className="primary-btn" onClick={() => {
+            const { id } = refused.role;
+            setRefused(undefined);
+            guard(() => onRepairRole(id));
+          }}>{t("打开工坊")}</button>}
+        </div>
+      </DeskDialog>}
     </div>
   );
 };
 
-interface ConnectionProps {
-  base: string;
-  enrolling: boolean;
-  onOpenSetup?: () => void;
-  onApplied: () => void;
-}
-
-// Mount a new editor when the panel, backend or settings page changes.
-// Only keep the typed key and any consent for the lifetime of this draft.
-function ConnectionSettings({ base, enrolling, onOpenSetup, onApplied }: ConnectionProps) {
-  const portable = Boolean(window.petApi?.localPort);
-  const [current, setCurrent] = useState<LLMConfigInfo>();
-  const [draft, setDraft] = useState<ModelDraft>();
-  const [catalog, setCatalog] = useState<string[]>([]);
-  const [hint, setHint] = useState("");
-  const [problem, setProblem] = useState("");
-  const [notice, setNotice] = useState("");
-  const [applying, setApplying] = useState(false);
-  const [reading, setReading] = useState(false);
-  const lookup = useRef<AbortController | null>(null);
-  const active = useRef(false);
-
-  function showConfig(config: LLMConfigInfo) {
-    setCurrent(config);
-    setDraft(editConnection(config));
-  }
-
-  useEffect(() => {
-    active.current = true;
-    const controller = new AbortController();
-    void awaitSetup(fetchLLMConfig(base, controller.signal)).then(config => {
-      if (!controller.signal.aborted) showConfig(config);
-    }).catch(() => {
-      if (!controller.signal.aborted) {
-        controller.abort();
-        setProblem("读不到聊天设置。请等桌宠连接后，点击右上角的刷新按钮。");
-      }
-    });
-    return () => {
-      active.current = false;
-      controller.abort();
-      lookup.current?.abort();
-    };
-  }, [base]);
-
-  function resetCatalog() {
-    lookup.current?.abort();
-    lookup.current = null;
-    setReading(false);
-    setCatalog([]);
-    setHint("");
-  }
-
-  function update(changes: Partial<ModelDraft>) {
-    setDraft(previous => previous && { ...previous, ...changes });
-    setProblem("");
-    setNotice("");
-  }
-
-  function select(kind: string, url?: string) {
-    if (!draft || !current) return;
-    resetCatalog();
-    update(changeDestination(draft, current, kind, url));
-  }
-
-  async function readModels() {
-    if (!draft) return;
-    resetCatalog();
-    const error = localAddressError(draft.base_url);
-    if (error) { setHint(error); return; }
-    const controller = new AbortController();
-    lookup.current = controller;
-    setReading(true);
-    setProblem("");
-    setNotice("");
-    try {
-      const names = await awaitSetup(fetchLocalModels(base, draft.base_url.trim(), draft.api_key, controller.signal));
-      if (controller.signal.aborted) return;
-      setCatalog(names);
-      if (names.length === 1) update({model: names[0]});
-      setHint(names.length === 0 ? "服务未列出可用模型。先加载模型，或手动填写名称。" :
-        names.length === 1 ? "已填入本机模型。" : "请选择一个已加载的模型。");
-    } catch (error) {
-      if (!controller.signal.aborted) {
-        setHint("读取失败。请确认本机服务已启动，核对端口和密钥，或手动填写模型名。");
-        if (error instanceof SetupTimeout) controller.abort();
-      }
-    } finally {
-      if (lookup.current === controller) {
-        lookup.current = null;
-        setReading(false);
-      }
-    }
-  }
-
-  async function save() {
-    if (!draft || !current || applying || reading) return;
-    setNotice("");
-    const error = validateModelSettings(draft, current, portable);
-    if (error) { setProblem(error); return; }
-    setProblem("");
-    setApplying(true);
-    try {
-      const updated = await awaitSetup(updateLLMConfig(base, modelPayload(draft)));
-      if (!active.current) return;
-      resetCatalog();
-      showConfig(updated);
-      setNotice("设置已应用。发一句话试试能否正常聊天。");
-      onApplied();
-    } catch (error) {
-      setProblem(error instanceof SetupTimeout
-        ? "还没收到结果。请稍后点击右上角的刷新按钮，确认当前设置。"
-        : "未能应用设置。请检查服务地址、模型名和密钥，再试一次。");
-    } finally {
-      setApplying(false);
-    }
-  }
-
-  const heading = (
-    <div className="connection-heading">
-      <div className="card-label">{t("聊天模型")}</div>
-      {onOpenSetup && <button type="button" className="ghost-btn" data-open-setup disabled={applying || enrolling}
-        onClick={() => { resetCatalog(); update({api_key: "", cliproxy_acknowledged: false}); onOpenSetup(); }}>
-        {t("重新打开设置向导")}
-      </button>}
-    </div>
-  );
-  if (!draft || !current) return (
-    <div className="panel-card connection-card">
-      {heading}
-      {problem ? <p role="alert">{t(problem)}</p> : <p role="status">{t("正在读取聊天设置…")}</p>}
-    </div>
-  );
-
-  const local = draft.local_model;
-  const kind = connectionKind(draft.base_url, local);
-  const proxy = kind === "cliproxy";
-  const direct = kind === "gemini" || kind === "grok";
-  const hasKey = matchesKey(draft, current);
-  const configured = current.local_model || current.api_key_masked || connectionKind(current.base_url, false) === "cliproxy"
-    || (!portable && connectionKind(current.base_url, false) === "custom");
-  return (
-    <div className="panel-card connection-card">
-      {heading}
-      {configured && <p className="connection-current">{t("当前设置")} <strong>{current.model}</strong></p>}
-      {portable && !configured && direct && (
-        <div className="local-welcome">
-          <strong>{t("先试试问她「现在几点了？」")}</strong>
-          <p>{t("想继续聊天，填入自己的 API 密钥，或选择已在电脑上启动的本机模型。想听她说话，可以去「声线」里试听。")}</p>
-        </div>
-      )}
-      <label className="field-row">
-        {t("连接方式")}
-        <select data-connection-kind className="select-input" disabled={applying} value={kind}
-          onChange={e => select(e.target.value)}>
-          <option value="gemini">{t("Gemini 直连")}</option>
-          <option value="grok">{t("Grok 直连 · 文本测试")}</option>
-          <option value="custom">{t("其他 OpenAI 兼容接口")}</option>
-          <option value="local">{t("本机部署 · OpenAI 兼容")}</option>
-          <option value="cliproxy">{t("CLIProxy · 高风险")}</option>
-        </select>
-      </label>
-
-      {proxy && (
-        <section className="connection-warning" aria-label={t("CLIProxy 风险与免责声明")}>
-          <strong><ShieldAlert size={17} />{t("高风险 · CLIProxy 免责声明")}</strong>
-          <p>{t("即使地址在本机，第三方代理仍可能记录或转发聊天、记忆片段、语音和画面。使用方式可能违反上游条款，导致账号受限、停用或产生额外费用。")}</p>
-          <p>{t("极其猫不提供代理、账号或授权，不保证代理安全或可用。请自行核实授权并承担风险。有疑问请选官方 API 或本机模型。")}</p>
-          <label className="connection-check"><input data-proxy-consent type="checkbox" disabled={applying}
-            checked={draft.cliproxy_acknowledged} onChange={e => update({cliproxy_acknowledged: e.target.checked})} />
-            {t("我已阅读免责声明，已获授权并愿意承担风险。")}</label>
-        </section>
-      )}
-
-      {local && (
-        <div className="local-welcome">
-          <strong>{t("先在电脑上启动服务并加载模型")}</strong>
-          <p>{t("选择你使用的软件，下面会填入常用地址。普通聊天能用文本模型，陪看需要视觉模型。麦克风输入会先转成文字。")}</p>
-          <div className="connection-presets">
-            {localPresets.map(({ name, url }) => (
-              <button key={name} type="button" className="ghost-btn" disabled={applying}
-                title={url} aria-pressed={draft.base_url === url} onClick={() => select("local", url)}>
-                {name}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {direct || proxy ? (
-        <div className="connection-host">
-          {proxy ? t("请先启动本机代理，后台模型任务保持关闭。") : t("服务地址")}
-          <code>{draft.base_url}</code>
-        </div>
-      ) : (
-        <label className="field-row">
-          {local ? t("本机地址") : t("服务地址（Base URL）")}
-          <input value={draft.base_url} disabled={applying} spellCheck={false} autoComplete="off"
-            onChange={e => select(connectionKind(e.target.value, local), e.target.value)}
-            placeholder={local ? localPresets[0].url : "https://example.com/v1"} />
-        </label>
-      )}
-
-      <label className="field-row">
-        <span>{local ? t("本机密钥") : proxy ? t("代理访问密钥") : t("API 密钥")}{hasKey ? t("（已配置）") : local || proxy ? t("（选填）") : ""}</span>
-        <input type="password" autoComplete="new-password" spellCheck={false} value={draft.api_key} disabled={applying}
-          onChange={e => { resetCatalog(); update({api_key: e.target.value}); }}
-          placeholder={hasKey ? t("留空沿用当前密钥") : proxy ? t("代理访问密钥") : local ? t("未设置密钥时留空") : t("粘贴服务商提供的 API Key")} />
-        {proxy && <small>{t("仅填代理密钥，勿填账号密码或令牌")}</small>}
-        {portable && <small>{t("密钥仅在本次运行期间使用，退出后不保存。")}</small>}
-        {!portable && window.petApi?.previewMode && <small>{t("开发预览仅本次生效。")}</small>}
-      </label>
-
-      {local && (
-        <div className="field-row">
-          <button type="button" className="ghost-btn" disabled={applying || reading} onClick={() => void readModels()}>
-            {reading ? t("正在读取本机模型…") : t("获取模型列表")}
-          </button>
-          {catalog.length > 1 && (
-            <select className="select-input" aria-label={t("可用本机模型")} disabled={applying}
-              value={catalog.includes(draft.model) ? draft.model : ""} onChange={e => update({model: e.target.value})}>
-              <option value="" disabled>{t("请选择模型（{0} 个）", catalog.length)}</option>
-              {catalog.map(name => <option key={name} value={name}>{name}</option>)}
-            </select>
-          )}
-          {hint && <span role="status">{t(hint)}</span>}
-        </div>
-      )}
-
-      <label className="field-row">
-        {t("模型名称")}
-        <input value={draft.model} disabled={applying || reading} spellCheck={false}
-          onChange={e => update({model: e.target.value})}
-          placeholder={local ? t("手填模型名，或从上方列表选择") : t("服务提供的模型名称")} />
-      </label>
-
-      <details className="connection-advanced">
-        <summary>{proxy ? t("更多选项 · 回复随机性") : draft.use_for_background
-          ? t("更多选项 · 回复随机性 · 后台任务已勾选") : t("更多选项 · 回复随机性与后台任务")}</summary>
-        <label className="slider-row">
-          <span>{t("回复随机性 ({0})", draft.temperature.toFixed(2))}</span>
-          <input type="range" min={0} max={1.5} step={0.05} value={draft.temperature} disabled={applying}
-            onChange={e => update({temperature: Number(e.target.value)})} />
-        </label>
-        {!proxy && <label className="connection-check">
-          <input type="checkbox" checked={draft.use_for_background} disabled={applying}
-            onChange={e => update({use_for_background: e.target.checked})} />
-          {local ? t("也用这个本机模型陪看视频、整理记忆。请确认服务是否在本机运行。")
-            : t("允许此接口陪看视频、整理记忆。授权的画面、录音和相关记忆可能发给服务商并产生费用。")}
-        </label>}
-      </details>
-
-      {problem && <p role="alert">{t(problem)}</p>}
-      {notice && <p className="connection-saved" role="status">{t(notice)}</p>}
-      <button type="button" data-apply-connection className="primary-btn" disabled={applying || reading || (proxy && !draft.cliproxy_acknowledged)}
-        onClick={() => void save()}>
-        <Save size={15} />
-        {applying ? t("正在应用…") : local ? t("应用本机模型") : proxy ? t("确认使用 CLIProxy") : t("应用 API 设置")}
-      </button>
-    </div>
-  );
+function RoleCard({ role, kind, connected, model, onOpen }: {
+  role: KnownRole; kind: "here" | "arriving" | "draft" | "away"; connected: boolean; model: string; onOpen: () => void;
+}) {
+  const status = kind === "arriving" ? "切换中…" : kind === "draft" ? "未保存" : kind === "away" ? "未启用" : connected ? "" : "正在连接…";
+  const label = roleDisplayName(role.id, role.name);
+  const name = label || t(kind === "draft" ? "新角色" : "正在连接…");
+  return <button type="button" className="role-card" data-role-picker data-kind={kind} data-online={connected || undefined}
+    disabled={kind === "arriving" || !connected} onClick={onOpen} title={t("切换角色") + (model ? " · " + model : "")} aria-label={t("切换角色") + " · " + name} aria-haspopup="dialog">
+    <RoleFace id={role.id} name={label}/>
+    <span><bdi>{name}</bdi><small><span>{status ? t(status) : model || t("当前")}</span></small></span>
+    <ChevronsUpDown size={15} aria-hidden="true"/>
+  </button>;
 }

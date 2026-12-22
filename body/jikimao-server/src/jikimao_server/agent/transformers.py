@@ -1,3 +1,4 @@
+from dataclasses import replace
 from typing import AsyncIterator, Tuple, Callable, List, Union, Dict, Any
 from functools import wraps
 import re
@@ -5,6 +6,7 @@ from .output_types import Actions, SentenceOutput, DisplayText
 from ..utils.tts_preprocessor import tts_filter as filter_text
 from ..live2d_model import Live2dModel
 from ..config_manager import TTSPreprocessorConfig
+from ..expression_tags import normalize_tags, strip_tags
 from ..utils.sentence_divider import BILINGUAL_MARKER, SentenceDivider
 from ..utils.sentence_divider import SentenceWithTags, TagState
 from .. import jikimao_tts_prefetch
@@ -72,7 +74,17 @@ def actions_extractor(live2d_model: Live2dModel):
             Union[Tuple[SentenceWithTags, Actions], Dict[str, Any]]
         ]:  # Yield type hint
             stream = func(*args, **kwargs)
+            pending = None
             async for item in stream:
+                # The legacy divider drops the newline after a standalone word.
+                # Only a following language marker confirms a bare action label.
+                if pending:
+                    original, control = pending
+                    pending = None
+                    if isinstance(item, SentenceWithTags) and BILINGUAL_MARKER.match(item.text):
+                        item = replace(item, text=control + item.text)
+                    else:
+                        yield original, Actions()
                 if isinstance(item, SentenceWithTags):
                     sentence = item
                     actions = Actions()
@@ -81,9 +93,20 @@ def actions_extractor(live2d_model: Live2dModel):
                         tag.state in [TagState.START, TagState.END]
                         for tag in sentence.tags
                     ):
-                        expressions = live2d_model.extract_emotion(sentence.text)
+                        # Extract from a canonical tag before removing it. An action-only
+                        # fragment must reach display_processor to attach to the next line.
+                        if re.fullmatch(r"[\w-]{1,64}", sentence.text):
+                            control = normalize_tags(sentence.text + "\n", live2d_model).rstrip("\n")
+                            if control != sentence.text:
+                                pending = sentence, control
+                                continue
+                        normalized = normalize_tags(sentence.text, live2d_model)
+                        expressions = live2d_model.extract_emotion(normalized)
                         if expressions:
                             actions.expressions = expressions
+                        cleaned = strip_tags(normalized, live2d_model)
+                        if cleaned != sentence.text:
+                            sentence = replace(sentence, text=cleaned)
                     yield sentence, actions  # Yield the tuple
                 elif isinstance(item, dict):
                     # Pass through dictionaries
@@ -92,6 +115,8 @@ def actions_extractor(live2d_model: Live2dModel):
                     logger.warning(
                         f"actions_extractor received unexpected type: {type(item)}"
                     )
+            if pending:
+                yield pending[0], Actions()
 
         return wrapper
 
@@ -133,10 +158,9 @@ def display_processor():
 
             def _clean(body):
                 # 清掉模型漏出来的内部标记，例如 【Z_SHOW_LAST_IMAGE】
-                body = re.sub(r"[【\[]\s*Z_[^】\]]*[】\]]", "", body)
+                body = re.sub(r"[【\[]\s*(?:Z_[^】\]]*|silent\s*)[】\]]", "", body, flags=re.I)
                 body = MARKER.sub("", body)
-                body = body.replace("【", "").replace("】", "")
-                return body.strip().strip("{}[]（）()<>,，、 ").strip()
+                return body.strip().strip("{}<>,，、 ").strip()
 
             def _classify(kind, body):
                 """有假名 → 日语（中文里不会有假名）；
@@ -198,13 +222,9 @@ def display_processor():
                     sentence, actions = item
                     if any(tag.name == "think" for tag in sentence.tags):
                         continue
-                    # Preserve markers including [ JA ] and a standalone expression
-                    # preceding the next line. Never read a bare [joy] out loud.
-                    text = re.sub(
-                        r"\[(?!\s*(?:日|中|ja|zh)\s*[\]】])[^\]]*\]", "",
-                        sentence.text, flags=re.I,
-                    )
-                    parts = _split_bilingual(text)
+                    # Only the model's action tags are controls. Keep ordinary
+                    # bracketed text and language markers such as [ JA ] intact.
+                    parts = _split_bilingual(sentence.text)
                     if not parts:
                         if actions.expressions:
                             next_actions = actions
@@ -307,6 +327,13 @@ def tts_filter(
                     and isinstance(item[1], DisplayText)
                 ):
                     sentence, display, actions = item
+                    # These rows already have assigned languages. A one-word
+                    # answer such as "Happy" is dialogue, not a line prefix.
+                    cleaned = "\n".join(strip_tags(row) for row in display.text.split("\n"))
+                    if cleaned != display.text:
+                        if not cleaned.strip():
+                            continue
+                        display = replace(display, text=cleaned)
                     if any(tag.name == "think" for tag in sentence.tags):
                         tts = ""
                     else:
@@ -322,11 +349,13 @@ def tts_filter(
                     )
                 elif isinstance(item, dict):
                     if item.get("type") == jikimao_tts_prefetch.JKM_PREFETCH:
-                        # 极其猫补丁：日语行提前合成。朗读文本的算法必须和上面正式那一句完全一样，
-                        # tts_manager 才能按文本对上号、直接领走这份合成
-                        line = filtered(str(item.get("text", "")).split("\n", 1)[0])
-                        if line:
-                            jikimao_tts_prefetch.start(line, item.get("expression"))
+                        # Only a confirmed first row can be prefetched. Keep its
+                        # normalization identical to the eventual spoken text.
+                        raw = item.get("text")
+                        if isinstance(raw, str) and "\n" not in raw and "\r" not in raw:
+                            clean = strip_tags(raw).strip()
+                            if clean:
+                                jikimao_tts_prefetch.start(filtered(clean), item.get("expression"))
                         continue
                     # Pass through dictionaries
                     yield item

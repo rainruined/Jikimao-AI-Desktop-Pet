@@ -13,6 +13,7 @@ from httpx import ASGITransport, AsyncClient
 from pydantic import BaseModel, ValidationError
 
 from legacy_identity_fixture import LEGACY_ADDRESS, use_preview_address
+from jikimao_server import backend_api, conversation_language as language
 from jikimao_server import jikimao_tap as tap, skin_library as skins
 from jikimao_server.live2d_import import install
 from jikimao_server.memory_scope import DEFAULT_ROLE, bind_role, current_role, memory_dir
@@ -59,6 +60,8 @@ class Studio(IsolatedAsyncioTestCase):
         use_preview_address(self)
         stack = ExitStack()
         self.addCleanup(stack.close)
+        stack.enter_context(patch.object(backend_api, "_configured", backend_api._Configured()))
+        stack.enter_context(patch("jikimao_server.background_settings.load_preferences"))
         self.root = Path(stack.enter_context(tempfile.TemporaryDirectory())).resolve()
         stack.enter_context(patch.multiple(skins, SERVER=self.root, MANIFEST=self.root / "model_dict.json",
                                           CHOICE=self.root / "skin.local.json"))
@@ -132,6 +135,16 @@ class Studio(IsolatedAsyncioTestCase):
             with self.assertRaises(ValueError):
                 bind(req.model_copy(update=changes), skins.read(skins.MANIFEST))
 
+    def test_author_tags_survive_edits_without_exposing_them_as_free_form_bindings(self):
+        uid = install(self.model)["model"]
+        items = skins.read(skins.MANIFEST)
+        items[0]["emotionMap"].update(wink_r=0, invalid=5)
+        req = Binding(model=uid, label="测试", emotions={"blush": 0}, touch={"head": "", "body": ""})
+        self.assertEqual(bind(req, items)["emotionMap"], {"wink_r": 0, "blush": 0})
+        with self.assertRaises(ValueError):
+            bind(req.model_copy(update={"emotions": {"wink_r": 0}}), items)
+        self.assertEqual(skins.read(skins.MANIFEST)[0]["emotionMap"], {"wink_r": 0, "blush": 0})
+
     def roles(self):
         uid = install(self.model)["model"]
         item, = skins.read(skins.MANIFEST)
@@ -142,6 +155,160 @@ class Studio(IsolatedAsyncioTestCase):
         manager = RoleStudio(Config(), "generic")
         new = manager.validate(Profile(name="小夜", persona="看星星", models=[uid, "q"], selected=uid), entries)
         return manager, entries, new
+
+    def stock_outfits(self):
+        # Match the public identifiers and URLs but keep all model files synthetic.
+        catalog = Path(__file__).resolve().parents[3] / "tools/public_live2d.json"
+        # Only the cat's outfits can be lent to new characters as stock.
+        entries = [row for row in skins.read(catalog)["models"] if row["name"] in {"jikimao", "StarCat_Reactions"}]
+        self.assertEqual({item["name"] for item in entries}, {"jikimao", "StarCat_Reactions"})
+        entries.append(skins.orbit_model())
+        for row in entries:
+            if skins.is_orbit(row):
+                continue
+            manifest = skins.manifest_path(self.root, row)
+            manifest.parent.mkdir(parents=True)
+            manifest.write_bytes(self.model.read_bytes())
+            for name in ("test.moc3", "face.png", "smile.exp3.json", "wave.motion3.json"):
+                (manifest.parent / name).write_bytes((self.source / name).read_bytes())
+        skins.save(entries)
+        return entries
+
+    async def test_stock_loan_survives_activation_and_restart_without_stealing_owner_outfits(self):
+        entries = self.stock_outfits()
+        stock = {row["name"] for row in entries}
+        manager = RoleStudio(Config(), "generic")
+        cache = FakeCache()
+        self.assertNotIn(DEFAULT_ROLE, manager.profiles)
+        for index, item in enumerate(entries):
+            name = item["name"]
+            other = manager.validate(Profile(name=f"Friend {index}", persona="Different story",
+                                             models=[name], selected=name), entries)
+            manager.persist(other, DEFAULT_ROLE)
+            self.assertNotIn(DEFAULT_ROLE, manager.profiles)
+            self.assertEqual({m["name"] for m in manager.wardrobe(entries)}, stock)
+            await manager.activate(cache, other)
+            self.assertEqual([m["name"] for m in manager.wardrobe(entries)], [name])
+            with bind_role(other.id):
+                self.assertEqual(memory_dir().name, other.id)
+            # A later wardrobe selection by the owner must still be accepted.
+            skins.select(name)
+            manager = RoleStudio(Config(), "generic")
+            self.assertEqual(manager.startup().character_config.conf_uid, other.id)
+            owner = manager.catalog(entries)[DEFAULT_ROLE]
+            self.assertEqual(owner.selected, name)
+            self.assertEqual(set(owner.models), stock)
+            self.assertEqual(owner.persona, "")
+
+        await manager.activate(cache, owner)
+        self.assertEqual(cache.character_config.conf_uid, DEFAULT_ROLE)
+        self.assertEqual({m["name"] for m in manager.wardrobe(entries)}, stock)
+        self.assertNotIn("Different story", cache.system_prompt)
+
+    def test_new_character_rejects_replaced_or_ambiguous_stock_identifiers(self):
+        entries = self.stock_outfits()
+        manager = RoleStudio(Config(), "generic")
+        for index, item in enumerate(entries):
+            key = item["name"]
+            draft = Profile(name=f"Friend {index}", persona="My story", models=[key], selected=key)
+            alternatives = [m for m in entries if m["name"] != key]
+            for records in ([dict(item, imported=True)], [dict(item, imported=None)], [dict(item, imported=0)],
+                            [dict(item, url="/live2d-models/users/local.model3.json")],
+                            [item, dict(item, imported=True)], [dict(item, imported=True), item]):
+                with self.subTest(name=key, records=len(records)), self.assertRaisesRegex(ValueError, "内置立绘已变化"):
+                    manager.validate(draft, alternatives + records)
+            # A legacy character may own a similarly named private model. Its
+            # name or outfit group must not turn that model into a public one.
+            manager.persist(draft.model_copy(update={"id": f"other_{index}"}), DEFAULT_ROLE)
+            self.assertNotIn(key, manager.catalog(alternatives + [dict(item, imported=True)])[DEFAULT_ROLE].models)
+            self.assertNotIn(key, manager.catalog(alternatives + [dict(item, url="other")])[DEFAULT_ROLE].models)
+
+    async def test_save_only_then_replace_starter_with_import_keeps_wardrobes_independent(self):
+        entries = self.stock_outfits()
+        cache = FakeCache()
+        cache.studio = RoleStudio(Config(), "generic")
+        app = FastAPI()
+        app.include_router(studio_routes(cache, lambda: skins.read(skins.MANIFEST)))
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            catalog = (await client.get("/studio")).raise_for_status().json()
+            starter = next(m["name"] for m in catalog["models"] if m["name"] == "jikimao")
+            owner, = catalog["roles"]
+            self.assertFalse(cache.studio.path.exists())
+            draft = Profile(name="Sora", persona="Late-night host", models=[starter], selected=starter)
+            response = await client.post("/studio/save", json={"profile": draft.model_dump(), "activate": False})
+            saved = response.raise_for_status().json()
+            self.assertNotEqual(saved["id"], owner["id"])
+            cache.studio = RoleStudio(Config(), "generic")
+            self.assertEqual(cache.studio.active, owner["id"])
+            self.assertEqual(cache.studio.catalog(entries)[DEFAULT_ROLE].model_dump(), owner)
+            response = await client.post("/studio/import", json={"path": str(self.model)})
+            imported = response.raise_for_status().json()["item"]
+            self.assertTrue(imported["imported"])
+            item = imported["name"]
+            # Importing the file leaves both saved wardrobes untouched until save.
+            updated = (await client.get("/studio")).raise_for_status().json()
+            self.assertEqual(updated["roles"], [owner, saved])
+            saved.update(models=[item], selected=item)
+            response = await client.post("/studio/save", json={"profile": saved, "activate": True})
+            self.assertEqual(response.raise_for_status().json(), saved)
+
+        restored = RoleStudio(Config(), "generic")
+        installed = skins.read(skins.MANIFEST)
+        self.assertEqual(restored.active, saved["id"])
+        self.assertEqual(restored.startup().character_config.live2d_model_name, item)
+        self.assertEqual([row["name"] for row in restored.wardrobe(installed)], [item])
+        self.assertEqual(restored.catalog(installed)[DEFAULT_ROLE].model_dump(), owner)
+
+    def test_owner_does_not_adopt_another_roles_legacy_stock_or_picker_choice(self):
+        manager, entries, other = self.roles()
+        extra = {**entries[0], "name": "other-stock", "outfit": {}}
+        entries.append(extra)
+        skins.save(entries)
+        other.models.append("other-stock")
+        manager.persist(Profile(id=DEFAULT_ROLE, name="小雪", models=["normal"], selected="normal"), DEFAULT_ROLE)
+        manager.persist(other, DEFAULT_ROLE)
+        # Even a newer picker file cannot silently create a cross-role binding.
+        skins.select("other-stock")
+        newer = manager.path.stat().st_mtime_ns + 2_000_000_000
+        os.utime(skins.CHOICE, ns=(newer, newer))
+        restored = RoleStudio(Config(), "generic")
+        owner = restored.catalog(entries)[DEFAULT_ROLE]
+        self.assertEqual((owner.models, owner.selected), (["normal"], "normal"))
+        self.assertEqual([m["name"] for m in restored.wardrobe(entries)], ["normal"])
+        self.assertEqual(restored.validate(owner, entries).models, ["normal"])
+        self.assertEqual(restored.startup().character_config.live2d_model_name, "normal")
+        # Explicit sharing still works, including reloading the saved wardrobe.
+        owner.models.append("other-stock")
+        restored.persist(restored.validate(owner, entries), DEFAULT_ROLE)
+        shared = RoleStudio(Config(), "generic")
+        self.assertEqual([m["name"] for m in shared.wardrobe(entries)], ["normal", "other-stock"])
+        self.assertIn("other-stock", shared.catalog(entries)[other.id].models)
+
+    def test_missing_wardrobe_uses_only_runtime_fallback_without_changing_role(self):
+        from jikimao_server.live2d_model import Live2dModel
+
+        manager, entries, other = self.roles()
+        manager.persist(other, DEFAULT_ROLE)
+        entries = entries[2:]  # Only another character's imported model is installed.
+        skins.save(entries)
+        skins.select(other.selected)
+        before = (manager.path.read_bytes(), skins.MANIFEST.read_bytes(), skins.CHOICE.read_bytes())
+        template = Config()
+        template.character_config.live2d_model_name = other.selected
+        restored = RoleStudio(template, "generic")
+        owner = restored.catalog(entries)[DEFAULT_ROLE]
+        self.assertEqual((owner.models, owner.selected), ([], ""))
+        self.assertEqual(restored.wardrobe(entries), [])
+        char = restored.startup().character_config
+        self.assertEqual((char.conf_uid, char.live2d_model_name), (DEFAULT_ROLE, skins.ORBIT_NAME))
+        live = Live2dModel(char.live2d_model_name, str(skins.MANIFEST))
+        self.assertTrue(skins.is_orbit(live.model_info))
+        self.assertEqual(before, (manager.path.read_bytes(), skins.MANIFEST.read_bytes(), skins.CHOICE.read_bytes()))
+        # Missing assets also leave a non-owner's identity and history intact.
+        manager.persist(other, other.id)
+        skins.save([])
+        char = RoleStudio(template, "generic").startup().character_config
+        self.assertEqual((char.conf_uid, char.live2d_model_name), (other.id, skins.ORBIT_NAME))
 
     async def test_imported_profiles_cannot_alias_an_existing_role(self):
         import json
@@ -177,6 +344,29 @@ class Studio(IsolatedAsyncioTestCase):
         self.assertEqual(cache.agent_engine, DEFAULT_ROLE)
         self.assertNotIn("private", recovered.path.read_text("utf-8"))
 
+    def test_edited_character_keeps_its_persona_when_switching_reply_language(self):
+        manager, _, role = self.roles()
+        role.name = "Grok-chan"
+        role.persona = "You tease your friends, but look out for them."
+        for rules in ("Keep private details out of search queries.",
+                      f"Keep private details out of search queries.\n{language.DEFAULT_REPLY_RULE}"):
+            with self.subTest(rules=rules):
+                manager.instructions = rules
+                prompt = manager.configure(role).character_config.persona_prompt
+                selected = language.reply_prompt(prompt, "zh-en")
+                self.assertIn("Your name is Grok-chan.", selected)
+                self.assertIn(role.persona, selected)
+                self.assertIn("Keep private details out of search queries.", selected)
+                self.assertIn("Speak in Simplified Chinese and translate each sentence into English.", selected)
+                self.assertLess(selected.index("【中】"), selected.index("【英】"))
+                self.assertNotIn("【日】", selected)
+                self.assertNotIn("Japanese", selected)
+                self.assertNotIn(PUBLIC_PERSONA, selected)
+                default = language.reply_prompt(prompt, "default")
+                self.assertEqual(default.count("【日】"), 1)
+                self.assertEqual(default.count("【中】"), 1)
+                self.assertLess(default.index("【日】"), default.index("【中】"))
+
     def test_owner_persona_is_editable_but_identity_is_fixed(self):
         manager, entries, draft = self.roles()
         owner = manager.validate(draft.model_copy(update={"id": DEFAULT_ROLE}), entries)
@@ -185,6 +375,9 @@ class Studio(IsolatedAsyncioTestCase):
         configured = manager.configure(owner).character_config
         self.assertEqual(configured.conf_uid, DEFAULT_ROLE)
         self.assertIn(draft.persona, configured.persona_prompt)
+        self.assertTrue(configured.persona_prompt.startswith("【角色核心】"))
+        self.assertLess(configured.persona_prompt.index(draft.persona),
+                        configured.persona_prompt.index("【对话与操作规则】"))
         self.assertIn("generic", configured.persona_prompt)
         self.assertNotIn("private-prompt", configured.persona_prompt)
         self.assertTrue({"normal", "q"}.issubset(owner.models))
@@ -278,12 +471,15 @@ class Studio(IsolatedAsyncioTestCase):
         manager = RoleStudio(Config(), "tool policy", default_persona=PUBLIC_PERSONA)
         self.assertFalse(manager.path.exists())
         self.assertEqual(manager.startup().character_config.human_name, DEFAULT_ADDRESS)
-        self.assertEqual(manager.startup().character_config.persona_prompt, PUBLIC_PERSONA + "\n\ntool policy")
+        baseline = manager.startup().character_config.persona_prompt
+        self.assertTrue(baseline.startswith(PUBLIC_PERSONA + "\n\ntool policy"))
+        self.assertIn("极其猫 in Chinese dialogue and subtitles", baseline)
+        self.assertIn("jikimao for your name in other languages", baseline)
         owner = manager.catalog(entries)[DEFAULT_ROLE]
         for posted in ("", "   ", PUBLIC_PERSONA):
             role = manager.validate(owner.model_copy(update={"persona": posted}), entries)
             self.assertEqual(role.persona, "")
-            self.assertEqual(manager.configure(role).character_config.persona_prompt, PUBLIC_PERSONA + "\n\ntool policy")
+            self.assertEqual(manager.configure(role).character_config.persona_prompt, baseline)
         self.assertNotIn("private", identity_block())
         self.assertIn(DEFAULT_ADDRESS, identity_block())
 

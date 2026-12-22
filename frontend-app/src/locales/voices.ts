@@ -1,5 +1,165 @@
 // The backend expects original names and IDs. Only display strings belong here.
 export default {
+  "内置声线": ["Built-in voices", "内蔵ボイス", "기본 제공 음성"],
+  "恢复自动选声": ["Use automatic voice", "自動選択に戻す", "자동 선택으로 복원"],
+  "未能恢复自动选声，请重试。": [
+    "Couldn’t restore automatic voice selection. Try again.",
+    "声の自動選択に戻せませんでした。もう一度お試しください。",
+    "음성 자동 선택으로 돌아가지 못했어요. 다시 시도해 주세요."
+  ],
+  "娇蛮傲气": ["Sassy", "強気なお嬢様", "새침한 아가씨"],
+  "这条内置声线使用 CPU 朗读，无需显卡。": [
+    "This built-in voice runs on the CPU. No GPU needed.",
+    "この内蔵ボイスは CPU で動作します。GPU は不要です。",
+    "이 기본 제공 음성은 CPU로 실행돼요. 그래픽 카드가 필요 없어요."
+  ],
+  "想更快听到回复，可以试试 Bella。": [
+    "For faster speech generation, try Bella.",
+    "待ち時間を短くしたいときは Bella をお試しください。",
+    "더 빨리 답변을 듣고 싶다면 Bella를 사용해 보세요."
+  ],
+  "离线 · 无需密钥": ["Offline · No key needed", "オフライン・キー不要", "오프라인 · 키 필요 없음"],
+  "美式英语": ["American English", "アメリカ英語", "미국 영어"],
+  "普通话": ["Mandarin", "中国語（標準語）", "표준 중국어"],
+  "晓晓": ["Xiaoxiao", "シャオシャオ", "샤오샤오"],
+  "晓贝": ["Xiaobei", "シャオベイ", "샤오베이"],
+  "晓伊": ["Xiaoyi", "シャオイー", "샤오이"],
+  "选择「内置声线」即可试听。双语回复时，可以选一行来朗读。": [
+    "Select “Built-in voices” to listen. For bilingual replies, you can choose a voice for either line.",
+    "「内蔵ボイス」で試聴できます。2 言語で返事をする場合は、どちらの言語の声も選べます。",
+    "‘기본 제공 음성’에서 미리 들어 보세요. 두 언어로 답할 때는 원하는 줄의 언어에 맞는 목소리를 고를 수 있어요."
+  ],
+  "没有匹配当前回复语言的内置声线。可以查看 Windows 系统语音，或更改回复语言。": [
+    "No built-in voice matches the reply language. Try a Windows voice or change the reply language.",
+    "今の返答の言語に合う内蔵ボイスがありません。Windows の音声を試すか、返答の言語を変更してください。",
+    "현재 답변 언어에 맞는 기본 제공 음성이 없어요. Windows 시스템 음성을 사용하거나 답변 언어를 바꿔 보세요."
+  ],
+  "角色默认 · 内置声线 · {0}": ["Character default · Built-in · {0}", "このキャラの初期ボイス · {0}", "캐릭터 기본 음성 · {0}"],
+  "仅字幕 · {0} · {1}": ["Subtitles only · {0} · {1}", "字幕のみ · {0} · {1}", "자막만 표시 · {0} · {1}"],
+  "内置声线不可用": ["Built-in voice unavailable", "内蔵ボイスを使えません", "기본 제공 음성을 사용할 수 없어요"],
+  "默认跟随主语言。点名字试听，点「应用声线」后固定使用所选声音。": [
+    "The voice follows the main language. Select a name to preview. “Apply voice” keeps that voice even if the language changes.",
+    "初期設定ではメインの言語に合わせて声が変わります。名前を押して試聴し、「音声を適用」でその声に固定できます。",
+    "기본적으로 주 언어에 맞춰 목소리가 바뀌어요. 이름을 눌러 들어 보고 ‘음성 적용’을 누르면 그 목소리로 고정돼요."
+  ],
+  "点名字试听。想换声音，选好后点「应用声线」。": [
+    "Select a name to preview a voice. Choose “Apply voice” to switch.",
+    "名前を押すと試聴できます。気に入ったら「音声を適用」を押してください。",
+    "이름을 눌러 미리 들어 보세요. 마음에 드는 목소리를 고른 뒤 ‘음성 적용’을 누르세요."
+  ],
+  "内置声线暂时无法朗读。请重试，或重新安装完整的 Windows 版。": [
+    "The built-in voice isn’t available right now. Try again or reinstall the full Windows version.",
+    "今は内蔵ボイスで読み上げられません。もう一度試すか、Windows の完全版を再インストールしてください。",
+    "지금은 기본 제공 음성으로 읽을 수 없어요. 다시 시도하거나 Windows 전체 버전을 다시 설치하세요."
+  ],
+  "已保存声线。请在「回复语言」中选择它支持的语言。": [
+    "Voice saved. Choose a language it supports in “Reply language”.",
+    "声を保存しました。「返答の言語」でこの声が対応する言語を選んでください。",
+    "목소리를 저장했어요. ‘답변 언어’에서 이 목소리가 지원하는 언어를 선택하세요."
+  ],
+  "只看字幕": ["Use subtitles only", "字幕のみにする", "자막만 보기"],
+  "中文或日语": ["Chinese or Japanese", "中国語または日本語", "중국어 또는 일본어"],
+  "已保留上次的声线和语速": ["Previous voice and speed saved", "前の声と読み上げ速度を保存しました", "이전 목소리와 속도를 저장했어요"],
+  "未能保存字幕设置。": ["Couldn’t save the captions setting.", "字幕の設定を保存できませんでした。", "자막 설정을 저장하지 못했어요."],
+  "还不能确认声线是否保存成功。请重新读取，核对当前设置。": [
+    "We couldn’t confirm the save. Reload to check the current voice settings.",
+    "保存できたか確認できませんでした。再読み込みして今の音声設定を確認してください。",
+    "저장 여부를 확인할 수 없어요. 다시 불러와서 현재 목소리 설정을 확인해 주세요."
+  ],
+  "声线已在别处修改，请重新读取。": ["This voice changed elsewhere. Reload to see the latest choice.", "別の画面で音声が変更されました。再読み込みしてください。", "다른 화면에서 목소리가 바뀌었어요. 다시 불러오세요."],
+  "对话语言 · {0}": ["Replies · {0}", "会話の言語 · {0}", "대화 언어 · {0}"],
+  "上次使用 {0} · {1}": ["Last used {0} · {1}", "前回の声 · {0} · {1}", "이전 목소리 · {0} · {1}"],
+  "点「应用声线」恢复朗读。": ["Select “Apply voice” to hear replies again.", "「音声を適用」で読み上げを再開できます。", "‘음성 적용’을 누르면 다시 읽어 줘요."],
+  "载入上次声线": ["Load previous voice", "前の声を読み込む", "이전 목소리 불러오기"],
+  "先试试 Windows 系统语音": ["Start with a Windows voice", "まずは Windows の音声を試そう", "Windows 음성으로 시작해 보세요"],
+  "选择 Windows 查看已安装的语音包，无需密钥。试听满意后，点「应用声线」让当前角色开口。": [
+    "Select Windows to see the voices on this PC. No key is needed. Preview a voice, then select “Apply voice” to use it for this character.",
+    "Windows を選ぶと、PC に入っている音声をキーなしで試せます。気に入ったら「音声を適用」でこのキャラの声にできます。",
+    "Windows를 선택하면 키 없이 이 PC에 설치된 목소리를 들어볼 수 있어요. 마음에 드는 목소리를 찾으면 ‘음성 적용’을 눌러 이 캐릭터에 사용하세요."
+  ],
+  "这台电脑上的声音": ["Voices on this PC", "この PC の音声", "이 PC의 음성"],
+  "联网朗读": ["Online voices", "オンライン音声", "온라인 음성"],
+  "需要本机语音服务": ["Requires a local speech service", "PC 上の音声サービスが必要", "로컬 음성 서비스 필요"],
+  "尚未应用": ["Not applied", "未適用", "적용 전"],
+  "正在使用": ["In use", "使用中", "사용 중"],
+  "试听只播放一句样音。应用后，从下一轮对话开始使用。": [
+    "Preview plays a sample. Apply the voice to use it from the next reply.",
+    "試聴ではサンプルを一言再生します。適用すると次の返事からこの声になります。",
+    "미리 듣기에서는 예문 한 문장만 재생해요. 적용하면 다음 답변부터 이 목소리를 사용해요."
+  ],
+  "这条声线支持{0}，当前回复为{1}。聊天时只显示字幕。": [
+    "This voice reads {0}. Replies are in {1}, so you’ll only see subtitles.",
+    "この声の対応言語は{0}です。今の返事は{1}なので、字幕だけが表示されます。",
+    "이 목소리는 {0}을 지원해요. 현재 답변 언어가 {1}이므로 자막만 표시돼요."
+  ],
+  "比较本机英语声线": ["Compare English voices on this PC", "PC の英語音声を聴き比べる", "이 PC의 영어 음성 비교"],
+  "找不到可用的系统音色。可以继续看字幕，或在 Windows 语音设置中添加中文、日语、英语或韩语的微软女声后刷新。": [
+    "No compatible voices found. Keep using subtitles, or add a female Microsoft voice in Chinese, Japanese, English or Korean in Windows speech settings and refresh.",
+    "使えるシステム音声がありません。字幕で続けるか、Windows の音声設定で中国語・日本語・英語・韓国語の Microsoft 製女性音声を追加してから更新してください。",
+    "사용할 수 있는 시스템 음성이 없어요. 자막으로 계속 보거나 Windows 음성 설정에서 중국어, 일본어, 영어 또는 한국어로 된 Microsoft 여성 음성을 추가한 뒤 새로 고침하세요."
+  ],
+  "上次选择的系统音色已不可用。请重新选择，或安装原来的语音包后刷新。": [
+    "The previous Windows voice is unavailable. Choose another voice, or reinstall its voice pack and refresh.",
+    "前のシステム音声は使えません。別の声を選ぶか、元の音声パックをインストールしてから更新してください。",
+    "이전에 선택한 시스템 음성을 사용할 수 없어요. 다른 목소리를 선택하거나 원래 음성 팩을 다시 설치한 뒤 새로 고침하세요."
+  ],
+  "这里只列出已安装的微软本机女声，优先匹配角色的对话语言。": [
+    "Installed female Microsoft voices appear here, with matching reply languages first.",
+    "この PC に入っている Microsoft 製の女性音声を、会話の言語に合う順に表示します。",
+    "이 PC에 설치된 Microsoft 여성 음성 중 캐릭터의 대화 언어에 맞는 음성을 먼저 보여 줘요."
+  ],
+  "选择朗读语言": ["Choose a spoken language", "読み上げ言語を選ぶ", "읽어 줄 언어 선택"],
+  "请选择音色": ["Choose a voice", "声を選んでください", "목소리를 선택하세요"],
+  "撤销选择": ["Discard changes", "選択を取り消す", "선택 취소"],
+  "载入 VOICEVOX 默认值": ["Load VOICEVOX defaults", "VOICEVOX の初期設定を読み込む", "VOICEVOX 기본값 불러오기"],
+  "当前角色已切换，请重新选择声线。": ["The active character changed. Choose a voice for this character.", "キャラが切り替わりました。もう一度音声を選んでください。", "현재 캐릭터가 바뀌었습니다. 음성을 다시 선택하세요."],
+  "美式英语 · GPU 离线": ["American English · Offline GPU", "アメリカ英語 · GPU オフライン", "미국 영어 · GPU 오프라인"],
+  "美式 · 轻声挖苦": ["American English · Soft sarcasm", "アメリカ英語 · ささやくような皮肉", "미국 영어 · 나지막한 빈정거림"],
+  "美式 · 娇蛮傲气": ["American English · Spoiled and sassy", "アメリカ英語 · 強気なわがままお嬢様", "미국 영어 · 새침하고 당돌한 말투"],
+  "首次加载约需 15～40 秒，朗读时占用约 4～5 GB 显存。闲置 1 分钟后释放大部分显存，再次开口需稍等。": [
+    "The first load takes about 15–40 seconds. Speech uses about 4–5 GB of GPU memory. Most of it is freed after a minute of silence, so the next line may take a few seconds longer.",
+    "初回の読み込みは約 15～40 秒、読み上げ時の GPU メモリ使用量は約 4～5 GB です。1 分間使わないと大部分を解放するため、次の読み上げまで少し時間がかかります。",
+    "처음 불러오는 데 약 15~40초가 걸리며 음성 합성 중에는 GPU 메모리를 약 4~5GB 사용해요. 1분간 사용하지 않으면 대부분을 해제하므로 다음 대사를 읽기까지 조금 더 걸려요."
+  ],
+  "请检查本机 Qwen3-TTS 离线环境和可用显存，首次加载需要稍等。": [
+    "Check the local Qwen3-TTS setup and available GPU memory. The first load may take a moment.",
+    "Qwen3-TTS のオフライン環境と GPU メモリの空き容量を確認してください。初回の読み込みには少し時間がかかります。",
+    "Qwen3-TTS 오프라인 환경과 남은 GPU 메모리를 확인하세요. 처음 불러올 때는 시간이 조금 걸려요."
+  ],
+  "Qwen3-TTS 等待超时，请检查可用显存后重试。": [
+    "Qwen3-TTS timed out. Check available GPU memory and try again.",
+    "Qwen3-TTS がタイムアウトしました。GPU メモリの空き容量を確認してやり直してください。",
+    "Qwen3-TTS 응답 시간이 초과됐어요. 남은 GPU 메모리를 확인하고 다시 시도하세요."
+  ],
+  "请检查本机 Pocket TTS 英语声库和离线运行环境。首次合成需要加载模型。": [
+    "Check the local Pocket TTS English voice pack and offline runtime. The model loads the first time it generates speech.",
+    "この PC の Pocket TTS 英語ボイスとオフライン実行環境を確認してください。初回の音声合成時にモデルを読み込みます。",
+    "이 컴퓨터의 Pocket TTS 영어 음성 팩과 오프라인 실행 환경을 확인하세요. 처음 음성을 합성할 때 모델을 불러옵니다."
+  ],
+  "美式英语 · 离线": ["American English · Offline", "アメリカ英語 · オフライン", "미국 영어 · 오프라인"],
+  "美式英语 · 离线 · 同句试听": [
+    "American English · Offline · Compare samples",
+    "アメリカ英語 · オフライン · 同じせりふで聴き比べ",
+    "미국 영어 · 오프라인 · 같은 대사로 비교"
+  ],
+  "Ivy · 美式俏皮": ["Ivy · Playful American English", "Ivy · いたずらっぽいアメリカ英語", "Ivy · 장난기 있는 미국 영어"],
+  "Blair · 美式冷调": ["Blair · Cool American English", "Blair · クールなアメリカ英語", "Blair · 시크한 미국 영어"],
+  "试听台词": ["Sample line", "試聴するせりふ", "미리 듣기 대사"],
+  "调侃": ["Teasing", "からかう", "장난치기"],
+  "关心": ["Caring", "気遣う", "걱정하기"],
+  "请检查本机 Kokoro 英语声库和离线运行环境。首次合成需要加载模型。": ["Check the local Kokoro English voice pack and offline runtime. The model loads the first time it generates speech.", "この PC の Kokoro 英語ボイスとオフライン実行環境を確認してください。初回の音声合成時にモデルを読み込みます。", "이 컴퓨터의 Kokoro 영어 음성 팩과 오프라인 실행 환경을 확인하세요. 처음 음성을 합성할 때 모델을 불러옵니다."],
+  "当前角色已启用 · {0} · {1}": ["Active for this character · {0} · {1}", "このキャラに適用中 · {0} · {1}", "현재 캐릭터에 적용 중 · {0} · {1}"],
+  "英语 · 离线": ["English · Offline", "英語 · オフライン", "영어 · 오프라인"],
+  "离线英语声线": ["Offline English voices", "オフラインの英語ボイス", "오프라인 영어 음성"],
+  "英语 · 离线 · 同句试听": ["English · Offline · Compare samples", "英語 · オフライン · 同じせりふで聴き比べ", "영어 · 오프라인 · 같은 대사로 비교"],
+  "Midnight · 小恶魔大小姐": ["Midnight · Mischievous heiress", "Midnight · 小悪魔お嬢様", "Midnight · 장난기 가득한 아가씨"],
+  "Vale · 英式": ["Vale · British", "Vale · イギリス英語", "Vale · 영국식"],
+  "Sol · 美式": ["Sol · American", "Sol · アメリカ英語", "Sol · 미국식"],
+  "只朗读英文。双语回复时，英文可以放在任一行。": [
+    "Reads English only, whether it’s the first or second line of a bilingual reply.",
+    "英語のみ読み上げます。2言語の返事では英語が1行目でも2行目でも読み上げられます。",
+    "영어만 읽어요. 두 언어로 답할 때는 영어를 첫째 줄과 둘째 줄 중 어디에 두어도 돼요."
+  ],
   "日语女声包": ["Japanese female voices", "日本語の女性ボイス", "일본어 여성 음성"],
   "同句试听 · 本机": ["Compare locally", "同じせりふで聴き比べ · ローカル", "같은 대사로 비교 · 로컬"],
   "日语 / 中文 · 本机": ["Japanese / Chinese · Local", "日本語 / 中国語 · ローカル", "일본어 / 중국어 · 로컬"],
@@ -26,7 +186,7 @@ export default {
   "没有找到该语言的可用声线。": ["No voices are available for this language.", "この言語で使える音声が見つかりません。", "이 언어에 사용할 수 있는 음성이 없어요."],
   "无法连接桌宠语音服务。": ["Can’t connect to the pet’s voice service.", "読み上げサービスに接続できません。", "음성 서비스에 연결할 수 없어요."],
   "本机未找到 {0}，请在 AivisSpeech 安装后刷新。": ["{0} wasn’t found on this PC. Install it in AivisSpeech, then refresh.", "この PC に {0} が見つかりません。AivisSpeech でインストールし、一覧を更新してください。", "이 PC에 {0} 음성이 없어요. AivisSpeech에서 설치한 후 새로 고침해 주세요."],
-  "桌宠音量为零，请先在「设置 & API」中调高音量。": ["Volume is at zero. Turn it up in Settings & API first.", "音量が 0 です。「設定 & API」で音量を上げてください。", "볼륨이 0이에요. ‘설정 및 API’에서 볼륨을 높여 주세요."],
+  "桌宠音量为零，请先在设置里调高语音音量。": ["Voice volume is at zero. Turn it up in Settings first.", "音量が 0 です。設定で音声の音量を上げてください。", "음성 볼륨이 0이에요. 설정에서 음성 볼륨을 높여 주세요."],
   "试听失败，请检查语音服务。": ["Preview failed. Check the voice service.", "試聴できませんでした。読み上げサービスを確認してください。", "미리 듣기에 실패했어요. 음성 서비스를 확인해 주세요."],
   "未能应用，原声线保持不变。": ["Couldn’t apply the voice. Your current voice is unchanged.", "適用できませんでした。元の音声を引き続き使用します。", "적용하지 못했어요. 기존 음성은 그대로 유지됩니다."],
   "无法播放样音。": ["Couldn’t play the sample.", "サンプルを再生できませんでした。", "샘플을 재생하지 못했어요."],

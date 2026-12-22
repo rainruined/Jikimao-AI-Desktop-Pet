@@ -30,13 +30,29 @@ def sha(path):
     return obj.hexdigest()
 
 
-def render(version, *, size, digest, example):
+def render(version, *, size, digest, example, source: zipfile.ZipFile | None = None):
     if not re.fullmatch(r"\d+\.\d+\.\d+", version) or not re.fullmatch("[a-f0-9]{64}", digest):
         raise ValueError("Invalid version or hash")
     text = (HERE / "Download.html").read_text("utf-8-sig")
+    # The 0.3.9 release has two outfits for one character and a different wizard.
+    header_version = re.compile(r"(?<!\d)" + re.escape(version) + r"(?![\d.])")
+    if version != "0.3.9" and not header_version.search((HERE / "Guide.txt").read_text("utf-8-sig").partition("\n")[0]):
+        raise ValueError(f"Use the download template for {version}")
+    text = re.sub(r"@@CURRENT@@(.*?)@@LEGACY@@(.*?)@@END@@",
+                  r"\2" if version == "0.3.9" else r"\1", text, flags=re.S)
     guides = []
     for lang, title in (("en", "English"), ("ja", "日本語"), ("ko", "한국어")):
-        body = (HERE / f"Guide.{lang}.txt").read_text("utf-8-sig").strip()
+        name = f"Guide.{lang}.txt"
+        if source is None:
+            body = (HERE / name).read_text("utf-8-sig").strip()
+        else:
+            # Read only the matching release's plain text. Never extract or run archive content.
+            entries = [p for p in source.infolist() if p.filename == "tools/windows/" + name]
+            if len(entries) != 1 or entries[0].file_size > 256 * 1024:
+                raise ValueError(f"Check {name} in the public source archive")
+            body = source.read(entries[0]).decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n").strip()
+        if not header_version.search(body.partition("\n")[0]) or "@@" in body or "\x00" in body:
+            raise ValueError(f"Use the {version} edition of {name}")
         guides.append(f'<details lang="{lang}"><summary>{title}</summary><pre id="guide-{lang}">{escape(body)}</pre></details>')
     fields = {"EXE": f"Gemini-Chan-{version}-Windows-x64.exe", "SOURCE": f"Gemini-Chan-{version}-Source.zip",
               "GUIDES": "\n".join(guides),
@@ -66,7 +82,8 @@ def generate(directory, version, example):
     if not zipfile.is_zipfile(source):
         raise ValueError("Source file must be an audited ZIP archive")
     digest = sha(exe)
-    result = render(version, size=exe.stat().st_size, digest=digest, example=example)
+    with zipfile.ZipFile(source) as archive:
+        result = render(version, size=exe.stat().st_size, digest=digest, example=example, source=archive)
     manifest = f"{digest}  {exe.name}\n{sha(source)}  {source.name}\n"
     for name, payload in (("index.html", result), ("SHA256SUMS.txt", manifest)):
         target = directory / name

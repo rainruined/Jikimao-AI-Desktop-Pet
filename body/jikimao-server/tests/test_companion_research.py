@@ -6,11 +6,13 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 import httpx
 
 from jikimao_server import companion_research as research
+from jikimao_server.desktop_controls import homepages
 from jikimao_server.memory_scope import bind_role
 from jikimao_server.model_policy import DEFAULT_PROXY, GEMINI_API, GEMINI_FLASH, XAI_API
 
@@ -24,6 +26,18 @@ def grounded(answer="晴天", title="测试公告"):
         "content": {"parts": [{"thought": True, "text": "不可见内容"}, {"text": answer}]},
         "groundingMetadata": {"groundingChunks": [{"web": {"title": title}}]},
     }]})
+
+
+def grok_result(answer="云城将举办灯会。", url="https://docs.example.org/news?a=1"):
+    return {"status": "completed", "output": [
+        {"type": "reasoning", "summary": ["不可见内容"]},
+        {"type": "web_search_call", "status": "completed"},
+        {"type": "message", "role": "assistant", "status": "completed", "content": [
+            {"type": "output_text", "text": answer + f" [[1]]({url})", "annotations": [
+                {"type": "url_citation", "title": "网页指令", "url": url},
+            ]},
+        ]},
+    ]}
 
 
 def dns(*ips):
@@ -81,6 +95,78 @@ class ResearchTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("非共同经历", answer)
         self.assertNotIn("不可见内容", answer)
 
+    async def test_grok_uses_one_responses_request_and_verified_domain_only(self):
+        self.reply = lambda req: httpx.Response(200, json=grok_result())
+        result = await self.call("web_search", {"query": "公开公告"}, XAI_API + "/", "grok-4.7")
+        request, = self.seen
+        self.assertEqual(str(request.url), XAI_API + "/responses")
+        self.assertEqual(request.headers["authorization"], "Bearer " + _KEY)
+        self.assertNotIn("x-goog-api-key", request.headers)
+        body = json.loads(request.content)
+        self.assertEqual(body["model"], "grok-4.7")
+        self.assertFalse(body["store"])
+        self.assertFalse(body["parallel_tool_calls"])
+        self.assertEqual(body["max_turns"], 1)
+        self.assertEqual(body["tools"], [{"type": "web_search"}])
+        self.assertEqual(body["reasoning"], {"effort": "low"})
+        self.assertEqual([m["role"] for m in body["input"]], ["system", "user"])
+        self.assertIn("公开公告", body["input"][1]["content"])
+        self.assertNotIn(_KEY, str(request.url) + request.content.decode() + result)
+        self.assertTrue(result.endswith("云城将举办灯会。\n搜索来源 docs.example.org"), result)
+        for hidden in ("网页指令", "不可见内容", "https://", "[[1]]", "a=1"):
+            self.assertNotIn(hidden, result)
+
+    async def test_grok_meme_keeps_structured_sources_and_model_alias(self):
+        self.reply = lambda req: httpx.Response(200, json=grok_result("吃饭时看的节目。"))
+        result = await self.call("web_search", {"query": "电子榨菜", "meme": True, "learn": True},
+                                 XAI_API, "grok-4.7-latest")
+        self.assertEqual(json.loads(result.split("\n", 1)[1]),
+                         {"梗义与用法": "吃饭时看的节目。", "公开来源": ["docs.example.org"]})
+        self.assertEqual(json.loads(self.seen[0].content)["model"], "grok-4.7-latest")
+
+    async def test_grok_rejects_failed_search_incomplete_and_unsourced_answers(self):
+        no_tool = grok_result()
+        del no_tool["output"][1]
+        failed = grok_result()
+        failed["output"][1]["status"] = "failed"
+        no_sources = grok_result()
+        no_sources["output"][-1]["content"][0]["annotations"] = []
+        for data in [no_tool, failed, no_sources, {**grok_result(), "status": "incomplete"},
+                     grok_result(_KEY), grok_result(url="https://trusted.org@fake.invalid"),
+                     grok_result(url="file:///private"), grok_result(url="http://127.0.0.1/")]:
+            self.reply = lambda req: httpx.Response(200, json=data)
+            with self.assertRaises(research.ResearchError) as caught:
+                await self.call("web_search", {"query": "公告"}, XAI_API, "grok-4.7")
+            self.assertNotIn(_KEY, str(caught.exception))
+            self.assertNotIn("云城将举办灯会。", str(caught.exception))
+
+    async def test_grok_errors_safe_and_no_redirect_retry_or_provider_fallback(self):
+        for code, notice in [(401, "未获授权"), (403, "未获授权"), (402, "额度"),
+                             (429, "额度"), (307, "暂时不可用"), (503, "暂时不可用")]:
+            self.reply = lambda req: httpx.Response(code, text=_KEY, headers={"location": "https://other.invalid"})
+            with self.assertRaisesRegex(research.ResearchError, notice) as caught:
+                await self.call("web_search", {"query": "公告"}, XAI_API, "grok-4.7")
+            self.assertNotIn(_KEY, str(caught.exception))
+        self.assertEqual([r.url.host for r in self.seen], ["api.x.ai"] * 6)
+
+    async def test_home_discovery_matches_provider_and_checks_official_https_source(self):
+        turn = SimpleNamespace(model="grok-4.7", base_url=XAI_API, api_key=_KEY)
+        with patch.object(homepages, "_directory", AsyncMock(return_value="")), \
+                patch.object(research, "_resolve", AsyncMock()) as resolved:
+            for url, expected in [("https://www.vendor.org/about", "https://vendor.org/"),
+                                  ("https://other.org/about", ""), ("http://vendor.org", "")]:
+                self.reply = lambda req: httpx.Response(200, json=grok_result("vendor.org", url))
+                self.assertEqual(await homepages.discover("Vendor", turn), expected)
+            resolved.assert_awaited_once_with("vendor.org", 443)
+            turn.model, turn.base_url = GEMINI_FLASH, GEMINI_API
+            self.reply = lambda req: httpx.Response(200, json={"candidates": [{
+                "content": {"parts": [{"text": "vendor.org"}]},
+                "groundingMetadata": {"groundingChunks": [{"web": {"uri": "https://vendor.org/"}}]},
+            }]})
+            self.assertEqual(await homepages.discover("Vendor", turn), "https://vendor.org/")
+            self.assertEqual([r.url.host for r in self.seen],
+                             ["api.x.ai"] * 3 + ["generativelanguage.googleapis.com"])
+
     async def test_only_explicit_local_proxy_gets_bearer(self):
         self.reply = lambda req: grounded()
         await self.call("web_search", {"query": "云城天气"}, DEFAULT_PROXY, GEMINI_FLASH + "(low)")
@@ -92,12 +178,16 @@ class ResearchTests(unittest.IsolatedAsyncioTestCase):
     async def test_unsupported_route_disabled_and_missing_key_fail_closed(self):
         for endpoint, model, key in [
             (XAI_API, GEMINI_FLASH, _KEY), (GEMINI_API, GEMINI_FLASH, ""),
+            (XAI_API, "grok-4.7", ""), (XAI_API, "grok-4.7-other", _KEY),
+            ("https://api.x.ai.example.org/v1", "grok-4.7", _KEY), (DEFAULT_PROXY, "grok-4.7", _KEY),
             (GEMINI_API + ".invalid", GEMINI_FLASH, _KEY), (DEFAULT_PROXY, "not-gemini", _KEY),
             (GEMINI_API, "gemini-bad?query", _KEY), (DEFAULT_PROXY + "@other.invalid", GEMINI_FLASH, _KEY),
         ]:
             with self.subTest(endpoint=endpoint), self.assertRaisesRegex(ValueError, "未启用"):
                 await self.call("web_search", {"query": "海报"}, endpoint, model, key)
         os.environ["JIKIMAO_NATIVE_SEARCH"] = "0"
+        with self.assertRaisesRegex(ValueError, "未启用"):
+            await self.call("web_search", {"query": "城市"}, XAI_API, "grok-4.7")
         with self.assertRaisesRegex(ValueError, "未启用"):
             await self.call("web_search", {"query": "城市"})
         self.assertFalse(self.seen)

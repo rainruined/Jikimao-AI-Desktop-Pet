@@ -49,7 +49,7 @@ export const FloatingPill: React.FC<FloatingPillProps> = ({
     >
       <div className="pill-summary">
         <span className={`status-dot ${connected ? "online" : "offline"}`} />
-        <span>{!connected ? t("重连中") : watching ? t("👀 观看屏幕中") : micOn ? "🐾" : "🔇"}</span>
+        {!connected ? <span>{t("重连中")}</span> : watching ? <span>{t("👀 观看屏幕中")}</span> : micOn ? <Mic size={13}/> : <MicOff size={13}/>}
       </div>
 
       <div className="pill-actions">

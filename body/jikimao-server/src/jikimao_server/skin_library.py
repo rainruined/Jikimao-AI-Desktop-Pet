@@ -1,6 +1,7 @@
 """Validate Cubism runtime references before indexing, installing or selecting a skin."""
 import json
 import math
+import os
 from pathlib import Path
 
 from .memory_scope import atomic_write
@@ -97,6 +98,30 @@ def files(model):
     return list(dict.fromkeys(checked))
 
 
+def check_artwork(manifest):
+    # Imported files can be moved or damaged after installation. Check the
+    # manifest, references and the same file signatures used by the importer.
+    doc = read(manifest)
+    refs = doc["FileReferences"]
+    if (doc.get("Version") != 3 or not refs["Moc"].lower().endswith(".moc3")
+            or not isinstance(refs["Textures"], list)
+            or any(not texture.lower().endswith(".png") for texture in refs["Textures"])):
+        raise ValueError
+    for path in files(manifest):
+        suffix = path.suffix.lower()
+        if suffix == ".moc3":
+            with path.open("rb") as stream:
+                header = stream.read(64)
+            if len(header) < 64 or header[:4] != b"MOC3" or not 1 <= header[4] <= 6:
+                raise ValueError
+        elif suffix == ".png":
+            with path.open("rb") as stream:
+                if stream.read(8) != b"\x89PNG\r\n\x1a\n":
+                    raise ValueError
+        elif suffix == ".json" and path != manifest and not isinstance(read(path), dict):
+            raise ValueError
+
+
 def saved_choice():
     """Return a validated explicit selection, distinct from the fallback outfit."""
     try:
@@ -112,7 +137,10 @@ def saved_choice():
 def live2d_default(entries, *, verify=False):
     """Preserve the local Live2D default when an update adds the lightweight form."""
     available = {item["name"]: item for item in entries if not item.get("imported")}
-    for name in ("jikimao", "StarCat_Reactions"):
+    # The public manifest and installer both start with the full-size model.
+    # A saved outfit always wins in preferred() and in an existing profile.
+    order = ("StarCat_Reactions", "jikimao") if os.getenv("JIKIMAO_PORTABLE") == "1" else ("jikimao", "StarCat_Reactions")
+    for name in order:
         if name not in available:
             continue
         if verify:

@@ -2,6 +2,7 @@
 import argparse
 import ast
 import hashlib
+import json
 from http.client import HTTPException
 import os
 from pathlib import Path
@@ -53,6 +54,23 @@ def manifest():
     for name, expected in lock["SPEECH"].items():
         url = None if name in ASR else SHERPA + "speaker-recongition-models/" + SPEAKER
         sources["models/" + name] = expected, url
+    voice = json.loads((HERE / "voice_inputs.json").read_bytes())
+    voice.update(json.loads((HERE / "bii_inputs.json").read_bytes()))
+    voice.update(json.loads((HERE / "brat_inputs.json").read_bytes()))
+    for name, spec in voice.items():
+        if spec["url"] is None:
+            if name != "brat/" + Path(name).name or not name.endswith(".wav") or not valid(
+                    HERE / "samples" / Path(name).name, HERE, spec["sha256"]):
+                raise ValueError("Missing or modified synthetic character sample")
+            continue
+        url = urlsplit(spec["url"])
+        github_asset = url.netloc == "github.com" and url.path.startswith(
+            ("/VOICEVOX/", "/ggml-org/llama.cpp/releases/download/")) and "/releases/download/" in url.path
+        if (url.scheme != "https" or not (github_asset or url.netloc in {"files.pythonhosted.org", "huggingface.co"})
+                or "\\" in name or ":" in name or any(p in ("", ".", "..") for p in name.split("/"))
+                or Path(name).name != Path(url.path).name):
+            raise ValueError("Unexpected voice input source")
+        sources["voice-inputs/" + name] = spec["sha256"], spec["url"]
     return sources
 
 
@@ -61,9 +79,10 @@ class ReleaseRedirect(HTTPRedirectHandler):
         dest = urlsplit(newurl)
         host = dest.hostname or ""
         allowed = {"github.com", "raw.githubusercontent.com", "release-assets.githubusercontent.com",
-                   "objects.githubusercontent.com", "downloads.sourceforge.net"}
+                   "objects.githubusercontent.com", "downloads.sourceforge.net", "files.pythonhosted.org",
+                   "huggingface.co", "cas-bridge.xethub.hf.co"}
         if (dest.scheme != "https" or dest.port not in (None, 443) or dest.username is not None
-                or (host not in allowed and not host.endswith(".dl.sourceforge.net"))):
+                or (host not in allowed and not host.endswith((".dl.sourceforge.net", ".cdn.hf.co")))):
             raise ValueError("Unexpected release redirect")
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
@@ -94,7 +113,8 @@ def valid(path, base, digest):
 
 def stage(src, path, expected):
     with path.open("xb") as out:
-        actual = transfer(src, out, (2 if path.name in LICENSES else 256) * MIB)
+        limit = 2 if path.name in LICENSES else 680 if path.suffix == ".gguf" else 256
+        actual = transfer(src, out, limit * MIB)
     if actual != expected:
         raise ValueError(f"SHA-256 mismatch for {path.name} (expected {expected}, got {actual})")
 
@@ -152,7 +172,9 @@ def prepare(inputs, offline=False):
             if url is None:
                 asr[name] = digest
             else:
-                download(url, tmp / Path(name).name, digest)
+                target = tmp / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                download(url, target, digest)
         if asr:
             sense_files(tmp, asr)
         # Publish only verified files. Both operations fail if a concurrent writer won.
@@ -162,7 +184,8 @@ def prepare(inputs, offline=False):
             target.parent.mkdir(parents=True, exist_ok=True)
             if target.is_symlink() or not target.resolve().is_relative_to(inputs):
                 raise ValueError(f"Unsafe input path: {target}")
-            publish(tmp / target.name, target)
+            staged = tmp / (target.name if pending[name][1] is None else name)
+            publish(staged, target)
             print("Verified and added", name)
 
 

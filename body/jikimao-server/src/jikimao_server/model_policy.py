@@ -13,7 +13,11 @@ DEEPSEEK_API = "https://api.deepseek.com"
 DEEPSEEK_ROOTS = frozenset((DEEPSEEK_API, DEEPSEEK_API + "/v1"))
 GEMINI_FLASH = "gemini-3.8-flash"
 GEMINI_LITE = "gemini-3.5-flash-lite"
-GEMINI_DEEP = "gemini-4-hydrogen"
+GEMINI_HELIUM = "gemini-helium"
+GEMINI_HYDROGEN = "gemini-4-hydrogen"
+GEMINI_DEEP = GEMINI_HELIUM
+_HELIUM_IDS = (GEMINI_HELIUM, "gemini-4-helium")
+_DIRECT_DEEP = (*_HELIUM_IDS, GEMINI_HYDROGEN)
 
 # These are names already used by this proxy. No model discovery or prefix matching.
 _FAST = "gemini-3.8-flash(low)"
@@ -91,7 +95,8 @@ _MODELS = {
     "gemini-3.1-flash-lite": ("minimal", *_LEVELS),
     "gemini-3.6-flash": ("minimal", *_LEVELS),
     GEMINI_FLASH: _LEVELS,
-    GEMINI_DEEP: _LEVELS,
+    GEMINI_HYDROGEN: _LEVELS,
+    **{model: ("minimal", *_LEVELS) for model in _HELIUM_IDS},
     "gemini-4-carbon": _LEVELS,
     "gemini-4-neon": _LEVELS,
     "gemini-4-argon": _LEVELS,
@@ -115,7 +120,13 @@ def supported_efforts(endpoint, model):
     return _MODELS.get(model, ()) if normalize_endpoint(endpoint) == GEMINI_API else ()
 
 
+def direct_grok(endpoint, model):
+    return normalize_endpoint(endpoint) == XAI_API and model in ("grok-4.7", "grok-4.7-latest")
+
+
 def effort_for(task, endpoint, model, *, environ=None):
+    if task in ("chat", "vision", "watch", "peek", "tap") and direct_grok(endpoint, model):
+        return "low"
     choices = supported_efforts(endpoint, model)
     if not choices:
         return ""
@@ -125,6 +136,8 @@ def effort_for(task, endpoint, model, *, environ=None):
     override = env.get(f"JIKIMAO_{task.upper()}_EFFORT", "").strip().lower()
     if override in choices:
         return override
+    if model in _HELIUM_IDS and task in ("chat", "launch"):
+        return "minimal"
     if task == "launch":
         return "medium"
     default = _EFFORT[_profile(env)].get(task, "low")
@@ -172,6 +185,20 @@ _COMPLEX = re.compile(
 def simple_greeting(text):
     return bool(isinstance(text, str) and 1 <= len(text) <= 48
                 and _GREETING.fullmatch(text.strip(" \t，。！!？?~～.、\r\n")))
+
+
+_IDENTITY_ONLY = re.compile(
+    r"who (?:are you|is your (?:dad|father))|who['’]s your (?:dad|father)|"
+    r"what(?:['’]s| is) your name|tell me about yourself|introduce yourself|"
+    r"你(?:是谁|叫什么(?:名字)?|爸爸是谁|爸是谁)|(?:介绍一下你自己|自我介绍一下)|"
+    r"(?:あなた|君)は誰(?:ですか)?|自己紹介して|お名前は|누구세요|넌 누구야|자기소개해 줘", re.I,
+)
+
+
+def simple_role_chat(text):
+    """Only standalone greetings and self-introductions, never compound commands."""
+    return simple_greeting(text) or bool(isinstance(text, str) and len(text) <= 64
+                                        and _IDENTITY_ONLY.fullmatch(text.strip(" \t，。！!？?~～.、\r\n")))
 
 
 def quick_candidate(text, *, watch=False, audio=False, pending=False):
@@ -235,7 +262,9 @@ def watch_reply_models(configured, endpoint, primary, fallback, *, environ=None)
             or (choice != "deep" and env.get("JIKIMAO_WATCH_MODEL", "").strip())):
         return primary, fallback or primary
     if endpoint == GEMINI_API and (choice == "deep" or configured == GEMINI_FLASH):
-        return GEMINI_DEEP, GEMINI_FLASH
+        # Explicit deep-model selections retain the exact name accepted by the account.
+        deep = next((name for name in (primary, configured) if name in _DIRECT_DEEP), GEMINI_DEEP)
+        return deep, GEMINI_FLASH
     # Third party model names and proxy aliases are meaningful only to their
     # own endpoints. Retain the user's selection and never reroute their data.
     return primary, fallback or primary
@@ -248,9 +277,11 @@ def launch_models(configured, endpoint, *, environ=None):
     env = effective_env() if environ is None else environ
     if _profile(env) == "single":
         return (env.get("JIKIMAO_SINGLE_MODEL", "").strip() or configured,)
-    if configured not in (GEMINI_FLASH, GEMINI_LITE, GEMINI_DEEP):
-        return (configured,)
-    return GEMINI_DEEP, GEMINI_FLASH
+    if configured in _DIRECT_DEEP:
+        return configured, GEMINI_FLASH
+    if configured in (GEMINI_FLASH, GEMINI_LITE):
+        return GEMINI_DEEP, GEMINI_FLASH
+    return (configured,)
 
 
 def foreground_models(

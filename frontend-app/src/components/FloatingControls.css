@@ -7,19 +7,17 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.pet-root .quick-input-bar,
 .pet-root .agy-opening { width: min(346px, calc(100vw - 32px)); }
-.pet-root .boot-splash.has-error {
-  width: min(344px, calc(100vw - 24px));
-  max-height: calc(100vh - 24px);
-  overflow-y: auto;
+.quick-input-bar .bar-options {
+  width:100%; display:flex; justify-content:space-between; font-size:12px; line-height:1.5;
+  align-items:center; gap:8px; padding:2px 4px 7px; border-bottom:1px solid var(--ui-stroke);
+  color:var(--ui-muted);
 }
-.boot-splash .boot-sub.err {
-  line-height: 1.5;
-  overflow-wrap: anywhere;
+.quick-input-bar .bar-options button {
+  color:var(--ui-accent); background:none; font:inherit; text-align:start;
+  cursor:pointer; padding:4px; border:0; border-radius:6px; text-wrap:balance; overflow-wrap:anywhere;
 }
-.boot-splash .boot-err-actions { flex-wrap: wrap; justify-content: center; }
-.boot-splash .boot-err-actions button { white-space: nowrap; }
+.quick-input-bar .bar-options button:is(:hover,:focus-visible) { background:var(--ui-tint) }
 @media (max-width: 520px) {
   .floating-pill .pill-actions { gap: 3px; }
   .floating-pill .pill-btn { gap: 3px; padding-inline: 5px; }
@@ -36,7 +34,4 @@
     clip-path: inset(50%);
   }
   .floating-pill .pill-btn { padding-inline: 8px; }
-}
-@media (max-height: 320px) {
-  .boot-splash.has-error .boot-paw-wrap { display: none; }
 }

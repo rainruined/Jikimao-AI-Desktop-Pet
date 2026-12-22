@@ -1,0 +1,150 @@
+.settings-workspace { display:grid; grid-template-columns:196px minmax(0,1fr); gap:34px; align-items:start; min-width:0 }
+.settings-sections { position:sticky; top:0; display:grid; gap:24px; min-width:0 }
+.settings-sections > div { display:grid; gap:3px }
+.settings-sections b { padding:0 12px 6px; font-size:12px; font-weight:600; line-height:1.5; color:var(--ui-faint); overflow-wrap:anywhere }
+.settings-sections [data-scope=her] b { color:var(--ui-ink) }
+.settings-sections button {
+  display:flex; align-items:center; gap:10px; min-width:0; padding:10px 12px; border:0; border-radius:12px; background:none;
+  color:var(--ui-muted); font-size:13.5px; line-height:1.4; text-align:start; overflow-wrap:anywhere; transition:background-color .15s,color .15s;
+}
+.settings-sections button:hover { background:var(--ui-shine); color:var(--ui-text) }
+.settings-sections button[aria-pressed=true] { background:var(--ui-tint); color:var(--ui-ink); font-weight:650 }
+.settings-content { display:flex; flex-direction:column; gap:16px; width:100%; max-width:660px; min-width:0 }
+.settings-content > header { margin-bottom:4px }
+.settings-content > header h2 { margin:0; font-size:19px; font-weight:650; line-height:1.4 }
+.settings-content > header p { margin:4px 0 0; font-size:13px; line-height:1.7; color:var(--ui-muted) }
+
+/* Rows inside a card */
+.settings-content .toggle-row { padding-top:14px; border-top:1px solid var(--ui-stroke) }
+.settings-content .toggle-row > span { min-width:0 }
+.settings-content .toggle-row small { display:block; margin-top:2px; font-size:12px; font-weight:400; line-height:1.6; color:var(--ui-muted) }
+.settings-content .brightness-row { flex-wrap:wrap; cursor:default }
+.settings-content .audio-control .slider-row { padding-top:14px; border-top:1px solid var(--ui-stroke) }
+.audio-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px }
+.audio-heading > div { min-width:0; flex:1 1 200px }
+.audio-heading h3,.settings-content .panel-card > h3 { margin:0 }
+.audio-heading [data-settings-mic][aria-pressed=true] { color:var(--good); background:var(--good-bg); border-color:color-mix(in srgb,var(--good) 40%,transparent) }
+.audio-advanced { padding-top:12px; border-top:1px solid var(--ui-stroke) }
+.audio-advanced summary { font-size:13px; font-weight:600; color:var(--ui-muted) }
+.audio-advanced[open] summary { margin-bottom:14px }
+.audio-advanced :is(.field-row,.slider-row,.skin-desc) + :is(.field-row,.slider-row,.skin-desc) { margin-top:12px }
+.audio-advanced .slider-row { border:0 !important; padding:0 !important }
+.console-shell .desk-watch-row { flex-direction:row; align-items:center; flex-wrap:wrap; gap:14px }
+.desk-watch-row > span { flex:1 1 220px; min-width:0 }
+.desk-watch-row :is(b,small) { display:block }
+.desk-watch-row b { font-size:15px; font-weight:650 }
+.desk-watch-row small { margin-top:2px; font-size:12.5px; line-height:1.6; color:var(--ui-muted) }
+
+/* Model connection */
+.console-shell .connection-card { gap:16px; overflow-wrap:anywhere }
+.connection-card > * { min-width:0; margin:0 }
+.connection-card .local-welcome { padding:13px 15px; border-radius:14px; background:var(--ui-tint); font-size:13px; line-height:1.7; color:var(--ui-muted) }
+.connection-card .local-welcome strong { color:var(--ui-text); font-size:14px }
+.connection-card .local-welcome p { margin:2px 0 0 }
+.connection-host { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:5px 14px; margin-top:-8px !important; font-size:12.5px; line-height:1.6; color:var(--ui-muted) }
+.connection-host code { min-width:0; font:12px/1.5 "Cascadia Mono",Consolas,monospace; color:var(--ui-muted); user-select:text; overflow-wrap:anywhere }
+.key-guide { display:inline-flex; align-items:center; gap:5px; padding:2px 0; border:0; background:none; font-size:12.5px; line-height:1.5; text-align:start; color:var(--ui-ink) }
+button.key-guide:hover { text-decoration:underline; text-underline-offset:4px }
+.connection-check { display:flex; align-items:flex-start; gap:10px; font-size:13px; line-height:1.6; cursor:pointer }
+.connection-check :is(strong,small) { display:block }
+.connection-check strong { font-size:13.5px; font-weight:650 }
+.connection-check small { margin-top:2px; font-size:12.5px; line-height:1.65; color:var(--ui-muted) }
+.connection-card :is(.grok-dual,.grok-voice) { padding:13px 15px; border:1px solid var(--ui-stroke); border-radius:14px; background:var(--ui-field) }
+.connection-presets { display:flex; flex-wrap:wrap; gap:7px }
+.connection-card > .connection-presets { margin-top:-8px }
+.connection-card .local-welcome .connection-presets { margin-top:10px }
+.connection-presets small { flex-basis:100%; font-size:12.5px; line-height:1.6; color:var(--ui-muted) }
+.connection-presets button { min-height:32px; padding:4px 14px; border-radius:99px; font-size:12.5px; background:var(--ui-surface) }
+.connection-presets button[aria-pressed=true] { background:var(--ui-accent); color:var(--ui-on-accent); border-color:transparent }
+.connection-warning { display:grid; gap:9px; padding:15px; border-radius:14px; background:var(--bad-bg); border:1px solid color-mix(in srgb,var(--bad) 28%,transparent); font-size:12.5px; line-height:1.7 }
+.connection-warning p { margin:0 }
+.connection-warning strong { display:flex; align-items:center; gap:8px; font-size:14px; color:var(--bad) }
+.connection-warning .connection-check { padding-top:11px; border-top:1px solid color-mix(in srgb,var(--bad) 22%,transparent); font-weight:600 }
+.connection-advanced { font-size:13px }
+.connection-advanced summary { font-weight:600; color:var(--ui-muted) }
+.connection-advanced label { margin-top:14px }
+.connection-current { font-size:13px; color:var(--ui-muted) }
+.connection-commit { display:grid; gap:10px; padding-top:14px; border-top:1px solid var(--ui-stroke); background:var(--ui-surface) }
+.connection-commit p { margin:0; font-size:13px; line-height:1.6 }
+.connection-commit > div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:9px }
+.connection-commit .primary-btn { margin-left:auto }
+.connection-saved { color:var(--good) }
+@media (min-height:535px) {
+  .connection-commit { position:sticky; bottom:-30px; z-index:1; margin:0 -20px -18px !important; padding:13px 20px 15px; border-radius:0 0 18px 18px }
+}
+
+/* Permissions, names, background work */
+.console-shell .bg-settings { display:flex }
+/* A details element lays its content out by itself, so space the rows here. */
+details.bg-settings > * + * { margin-top:16px }
+.bg-settings > summary { list-style:none; flex-wrap:wrap }
+.bg-settings summary svg { transition:transform .16s }
+.bg-settings[open] > summary > svg,.bg-settings .bg-fold[open] > summary > svg { transform:rotate(90deg) }
+.bg-settings > summary > span { margin-left:auto; font-size:12.5px; font-weight:400; font-variant-numeric:tabular-nums; color:var(--ui-muted) }
+.bg-settings :is(fieldset,form) { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; min-width:0; margin:0; padding:0; border:0 }
+.bg-settings p { margin:0; font-size:12.5px; line-height:1.7; color:var(--ui-muted); overflow-wrap:anywhere }
+.bg-settings p[role=status] { color:var(--ui-ink) }
+.bg-settings p strong { color:var(--ui-text) }
+.settings-content .bg-settings fieldset > div:has(> .toggle-row) { display:grid; gap:3px }
+.settings-content .bg-settings fieldset > div:has(> .toggle-row) > div { padding-right:62px }
+.settings-content .bg-settings fieldset > div:has(> .toggle-row) p + p { margin-top:3px }
+.bg-settings :is(form,fieldset) > .primary-btn { justify-self:end }
+.form-commit { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px 16px; padding-top:14px; border-top:1px solid var(--ui-stroke); background:var(--ui-surface) }
+.form-commit p { flex:1 1 160px }
+@media (min-height:535px) {
+  .permissions .form-commit { position:sticky; bottom:-30px; z-index:1; margin:0 -20px -18px; padding:13px 20px 15px; border-radius:0 0 18px 18px }
+}
+.bg-current { display:grid; gap:6px; padding:12px 14px; border-radius:13px; background:var(--ui-field); font-size:13px; line-height:1.6 }
+.bg-current strong { margin-inline-start:5px }
+.bg-fields,.bg-metrics { display:grid; grid-template-columns:minmax(0,1fr); gap:13px; min-width:0 }
+.bg-line { display:grid; grid-template-columns:minmax(0,1fr) minmax(92px,30%); gap:12px; align-items:end }
+.watch-usage { display:grid; gap:9px; padding:13px 15px; border-radius:14px; background:var(--ui-field) }
+.watch-usage > div { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; font-size:13px; font-variant-numeric:tabular-nums }
+.watch-usage :is(button,small) { margin-left:auto; padding:0; border:0; background:none; font-size:12.5px; color:var(--ui-ink) }
+.watch-usage button:hover { text-decoration:underline; text-underline-offset:4px }
+.bg-check { display:flex; align-items:center; gap:12px; font-size:13.5px; font-weight:600; line-height:1.5; cursor:pointer }
+.bg-check input { order:2; margin-left:auto !important }
+.bg-check span { order:1; padding:1px 9px; border-radius:99px; font-size:12px; font-weight:500; color:var(--ui-muted); background:var(--ui-field) }
+.bg-check .quick-active { color:var(--good); background:var(--good-bg) }
+.bg-fold { padding-top:13px; border-top:1px solid var(--ui-stroke) }
+.bg-fold > summary { list-style:none; font-size:13.5px }
+.bg-fold > summary span { margin-left:auto; font-size:12.5px; font-weight:400; color:var(--ui-muted) }
+.bg-fold[open] > summary { margin-bottom:13px }
+.bg-route { display:grid; grid-template-columns:minmax(0,1fr) minmax(136px,42%); gap:8px 14px; align-items:center; font-size:13px }
+.bg-route > :only-child { grid-column:1/-1 }
+:is(.bg-columns,.bg-task,.bg-metric) { padding-top:13px; border-top:1px solid var(--ui-stroke) }
+.bg-columns { font-size:12.5px; font-weight:600; color:var(--ui-muted) }
+.bg-task { display:grid; grid-template-columns:minmax(0,1fr); gap:9px }
+.bg-effort small { display:block; margin-top:4px; font-size:12px; color:var(--warn) }
+:is(.bg-refresh,.bg-metric > div) { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 12px; font-size:13px; font-variant-numeric:tabular-nums }
+.bg-metric p { margin:4px 0 6px }
+.bg-metric b { font-weight:600 }
+:lang(ko) .bg-settings { word-break:keep-all }
+
+.reply-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 12px }
+.reply-reset { padding:2px 0; border:0; background:none; font-size:12.5px; color:var(--ui-ink) }
+.reply-reset:enabled:hover { text-decoration:underline; text-underline-offset:4px }
+.reply-pickers { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:end; gap:10px }
+.reply-pickers .reply-swap { width:42px; min-height:42px; padding:0 }
+.reply-settings p[role=status]:empty { display:none }
+
+@media (max-width:835px) {
+  .settings-workspace { grid-template-columns:minmax(0,1fr); gap:18px }
+  .settings-sections { position:static; grid-template-columns:repeat(2,auto); justify-content:start; gap:10px 22px }
+  .settings-sections > div { display:flex; flex-wrap:wrap; align-content:start; gap:4px }
+  .settings-sections b { flex-basis:100%; padding:0 2px 2px }
+  .settings-sections button { padding:7px 11px; gap:6px; border:1px solid var(--ui-stroke); border-radius:99px; font-size:12.5px }
+  .settings-content { max-width:none }
+}
+@media (max-width:670px) {
+  .connection-commit,.permissions .form-commit { position:static }
+  .settings-sections { grid-template-columns:minmax(0,1fr) }
+  .settings-content > header h2 { font-size:17px }
+}
+@media (max-width:430px) {
+  .settings-sections button svg { display:none }
+  .bg-line,.bg-route { grid-template-columns:minmax(0,1fr) }
+  .bg-columns { display:none }
+  .reply-pickers { gap:6px }
+  .reply-pickers .reply-swap { width:34px }
+}

@@ -3,14 +3,14 @@ import type { Live2DStageHandle, Live2DStageProps } from "../Live2DStage";
 import type { HeadRect } from "../../types/pet";
 import { loadModelPosition, saveModelPosition } from "../../services/config";
 import { beginWindowDrag, mouseInScene, onViewport, viewport, workArea } from "../../services/petViewport";
-import { animateCat, coreHint, type Zone } from "./orbit";
+import { animateCat, coreHint, orbitThumbnail, type Zone } from "./orbit";
 import { t } from "../../i18n";
 import "./orbit.css";
 
 const UNIT = 920;
 const NAME = "jikimao_orbit";
 type Pose = { x: number; y: number; scale: number };
-type Props = Live2DStageProps & { fallback?: boolean };
+type Props = Live2DStageProps & { fallback?: Live2DStageHandle["fallbackReason"] };
 
 function fit(p: Pose): Pose {
   const { width, height } = workArea();
@@ -60,8 +60,10 @@ function start(holder: HTMLDivElement, props: () => Props) {
     window.petApi?.updateModelRect?.({ left: Math.floor(pos.x - size), top: Math.floor(pos.y - size),
       right: Math.ceil(pos.x + size), bottom: Math.ceil(pos.y + size) }, true);
     props().onHeadRectChange?.(head());
-    if (!drag) props().onTransformChange?.(pos.scale, pos.x - area.width / 2, pos.y - area.height / 2);
-    if (commit) saveModelPosition(NAME, pos);
+    if (!props().fallback) {
+      if (!drag) props().onTransformChange?.(pos.scale, pos.x - area.width / 2, pos.y - area.height / 2);
+      if (commit) saveModelPosition(NAME, pos);
+    }
   }
   function resize() {
     const next = workArea();
@@ -172,6 +174,9 @@ function start(holder: HTMLDivElement, props: () => Props) {
   publish(false);
   props().onModelLoaded?.(true);
   const api: Live2DStageHandle = {
+    portrait: () => orbitThumbnail,
+    figure: () => ({ src: orbitThumbnail, canvas: { width: UNIT, height: UNIT }, crop: { x: 0, y: 0, width: 1, height: 1 } }),
+    fallbackReason: props().fallback,
     setExpression: cat.expression, speak: cat.speak, quiet: cat.quiet,
     setLipSync: cat.lip, playMotion: cat.motion, getHeadRect: head,
     isDragging: () => !!drag,
@@ -209,6 +214,8 @@ export const OrbitStage = React.forwardRef<Live2DStageHandle, Props>(function Or
     <div className="orbit-pet" ref={holder}>
       <canvas className="orbit-art" width={640} height={640} aria-label={t("桌宠立绘")}/>
     </div>
-    {props.fallback && <div className="orbit-missing" role="status">{t(coreHint)}</div>}
+    {props.fallback && <div className="orbit-missing" role="status">
+      {props.fallback === "model" ? t("立绘加载失败，暂用轻量立绘。请从托盘打开控制台，在「角色工坊」换一套立绘或重新导入。") : t(coreHint)}
+    </div>}
   </div>;
 });

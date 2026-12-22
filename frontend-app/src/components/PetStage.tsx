@@ -10,8 +10,19 @@ export type { Live2DStageHandle } from "./Live2DStage";
 const CubismStage = React.lazy(async () => ({ default: (await import("./Live2DStage")).Live2DStage }));
 
 export const Live2DStage = React.forwardRef<Live2DStageHandle, Live2DStageProps>(function PetStage(props, ref) {
-  if (!props.modelInfo?.url) return null;
+  // An explicit error handler (AGY) owns recovery in its mode. The desktop
+  // keeps the same role and offers a usable fallback until the next outfit.
+  const [failed, setFailed] = React.useState<Live2DStageProps["modelInfo"]>(null);
+  React.useEffect(() => setFailed(previous => previous === props.modelInfo ? previous : null), [props.modelInfo]);
+  if (!props.modelInfo) return null;
   const builtin = isOrbit(props.modelInfo);
-  if (builtin || !hasCore()) return <OrbitStage {...props} ref={ref} fallback={!builtin}/>;
-  return <React.Suspense fallback={null}><CubismStage {...props} ref={ref}/></React.Suspense>;
+  if (builtin) return <OrbitStage {...props} ref={ref}/>;
+  if (!hasCore()) return <OrbitStage {...props} ref={ref} fallback="core"/>;
+  const invalid = typeof props.modelInfo.url !== "string" || !props.modelInfo.url.trim();
+  if ((invalid || failed === props.modelInfo) && !props.onModelError) {
+    return <OrbitStage {...props} ref={ref} fallback="model"/>;
+  }
+  return <React.Suspense fallback={null}>
+    <CubismStage {...props} ref={ref} onModelError={props.onModelError ?? (() => setFailed(props.modelInfo))}/>
+  </React.Suspense>;
 });

@@ -15,6 +15,9 @@ body/jikimao-server/characters/
 body/jikimao-server/.rig-*/
 body/jikimao-server/frontend/
 body/jikimao-server/generated-images/
+# A local wardrobe can include private models, labels and touch bindings.
+# The source exporter writes a clean manifest from tools/public_live2d.json.
+body/jikimao-server/model_dict.json
 body/jikimao-server/live2d-models/*
 !body/jikimao-server/live2d-models/jikimao/
 !body/jikimao-server/live2d-models/StarCat_Reactions/
@@ -29,14 +32,34 @@ tap_voice_cache/
 logs/
 *.log
 *.local.json
+# Only the reviewed English preset is public. Keep alternate drafts local.
+*.persona.txt
+*.persona.*.txt
+/docs/characters/*
+!/docs/characters/grok-chan.en.txt
 *.lock.tmp
 *.sqlite*
 *.wav
+!/tools/windows/samples/brat.wav
+!/tools/windows/samples/brat-hello.wav
+!/tools/windows/samples/brat-bye.wav
+!/tools/windows/samples/brat-cheer.wav
+!/tools/windows/samples/brat-preview.wav
 *.mp3
 *.psd
 *.psb
+*.clip
+*.sai
+*.sai2
+*.kra
+*.cmo
+*.can
 *.cmo3
 *.can3
+*.cmo3.*
+*.can3.*
+*.psd.*
+*.psb.*
 jikimao-backups/
 migration-*/original.zip
 migration-*/manifest.json
@@ -45,6 +68,25 @@ incomplete-记忆/
 *.moc3
 !body/jikimao-server/live2d-models/jikimao/**/*.moc3
 !body/jikimao-server/live2d-models/StarCat_Reactions/**/*.moc3
+# Grok-chan V6. Keep every other asset in this folder private.
+!body/jikimao-server/live2d-models/GrokChan/
+body/jikimao-server/live2d-models/GrokChan/**
+!body/jikimao-server/live2d-models/GrokChan/GrokChan.model3.json
+!body/jikimao-server/live2d-models/GrokChan/GrokChan.moc3
+!body/jikimao-server/live2d-models/GrokChan/GrokChan.cdi3.json
+!body/jikimao-server/live2d-models/GrokChan/GrokChan.physics3.json
+!body/jikimao-server/live2d-models/GrokChan/GrokChan.4096/
+!body/jikimao-server/live2d-models/GrokChan/GrokChan.4096/texture_00.png
+!body/jikimao-server/live2d-models/GrokChan/Expressions/
+!body/jikimao-server/live2d-models/GrokChan/Expressions/Expr0[0-9].exp3.json
+!body/jikimao-server/live2d-models/GrokChan/Expressions/Expr1[0-7].exp3.json
+!body/jikimao-server/live2d-models/GrokChan/Motions/
+!body/jikimao-server/live2d-models/GrokChan/Motions/Idle.motion3.json
+!body/jikimao-server/live2d-models/GrokChan/Motions/Summon.motion3.json
+!body/jikimao-server/live2d-models/GrokChan/Motions/Dismiss.motion3.json
+!body/jikimao-server/live2d-models/GrokChan/Motions/AxeShow.motion3.json
+!body/jikimao-server/live2d-models/GrokChan/Motions/Phone.motion3.json
+!body/jikimao-server/live2d-models/GrokChan/Motions/Peace.motion3.json
 *.npy
 *.onnx
 *.bat.local
@@ -64,6 +106,8 @@ auths-off/
 *.bak
 *.tmp
 tools/wire_models.py
+tools/*grokchan*.py
+GrokChan*.html
 /摸头台词.txt
 /读音修正.txt
 /qq/config.json

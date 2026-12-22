@@ -1,0 +1,44 @@
+{
+  "bii/13.vvm": {
+    "sha256": "df381d94df92992c4170017d2f1ca386f7a5c3cb559e1bd0578f899910529e29",
+    "url": "https://github.com/VOICEVOX/voicevox_vvm/releases/download/0.17.1/13.vvm"
+  },
+  "bii/README.txt": {
+    "sha256": "5f22fc4a915a3fa07eff3422bfc36ee4ecdd7cdc8aa34b4970c4b9cf8c109354",
+    "url": "https://github.com/VOICEVOX/voicevox_vvm/releases/download/0.17.1/README.txt"
+  },
+  "bii/TERMS.txt": {
+    "sha256": "9c0caf98b31ef82e3686e8fca39d53c85965059d2206be3c83efc3751d32c83a",
+    "url": "https://github.com/VOICEVOX/voicevox_vvm/releases/download/0.17.1/TERMS.txt"
+  },
+  "voicevox_core-0.17.1-cp310-abi3-win_amd64.whl": {
+    "sha256": "faaac91e7b19c32d60fcbd4f38b91681e576ec3de01330aa3f37c33ae05db6d1",
+    "url": "https://github.com/VOICEVOX/voicevox_core/releases/download/0.17.1/voicevox_core-0.17.1-cp310-abi3-win_amd64.whl",
+    "files": {
+      "voicevox_core/asyncio.py": "c2d024330d356f790ac55464717f90d8638f010762ca61aed85e1f0d1f82bca2",
+      "voicevox_core/blocking.py": "848adacf5f671d0669c921c3ec311b8036bc25ae60858948113a4eea78f63894",
+      "voicevox_core/_python/_please_do_not_use.py": "d5ed26db7d315dff064dcfce84bba8009aa89751adb5f4973fb32d90aefba2fe",
+      "voicevox_core/_python/__init__.py": "bd94526a0585b143a1c123725a4818416df9de131e2460b41c8eb00ed123da0e",
+      "voicevox_core/__init__.py": "348393852823bdeae2df0cd7084312a47bb28cb2180d6623ec0caef1a405430b",
+      "voicevox_core/_rust.pyd": "0c28ba90bf8fa5ab1e50c6454e970281ee03599a1cf7eaa7ec1849e2837a449e",
+      "voicevox_core-0.17.1.dist-info/licenses/LICENSE": "2a2d0bebde656c91599652ca87cccdd7a691f89506beaf7757eab75ad79b2407"
+    },
+    "rename": {
+      "voicevox_core-0.17.1.dist-info/licenses/LICENSE": "core-LICENSE.txt"
+    }
+  },
+  "voicevox_onnxruntime-win-x64-1.17.3.tgz": {
+    "sha256": "32b07e7c6c59030434b54eb0255912510942faf193c7a14e0e1a168db5796265",
+    "url": "https://github.com/VOICEVOX/onnxruntime-builder/releases/download/voicevox_onnxruntime-1.17.3/voicevox_onnxruntime-win-x64-1.17.3.tgz",
+    "files": {
+      "voicevox_onnxruntime-win-x64-1.17.3/lib/voicevox_onnxruntime.dll": "fb8359e8a4db0902bb3bd54730f49503402cf515d5356430230b9e4758cec05d",
+      "voicevox_onnxruntime-win-x64-1.17.3/TERMS.txt": "e8bf34f85e46d8ac5b8928bcb0f1461235eaed55bb70b6e01add242c52ec11d3",
+      "voicevox_onnxruntime-win-x64-1.17.3/third-party-notices.html": "314ec6c25299b751e92fb89509504c84652e102e8650806295cac257abf8593d"
+    },
+    "rename": {
+      "voicevox_onnxruntime-win-x64-1.17.3/lib/voicevox_onnxruntime.dll": "voicevox_onnxruntime.dll",
+      "voicevox_onnxruntime-win-x64-1.17.3/TERMS.txt": "runtime-TERMS.txt",
+      "voicevox_onnxruntime-win-x64-1.17.3/third-party-notices.html": "runtime-third-party-notices.html"
+    }
+  }
+}

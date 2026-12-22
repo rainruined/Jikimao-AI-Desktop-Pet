@@ -65,6 +65,19 @@ export interface GalleryImageItem {
 }
 
 export interface LLMConfigInfo {
+  role_id?: string;
+  role_name?: string;
+  active_role_id?: string;
+  connection_revision?: string;
+  grok_dual?: boolean;
+  grok_voice?: boolean;
+  connection_roles?: {id: string; name: string; model: string; grok_dual?: boolean; needs_setup?: boolean}[];
+  key_storage?: "none" | "session" | "installed" | "protected";
+  remember_key?: boolean;
+  can_remember_key?: boolean;
+  needs_key?: boolean;
+  needs_proxy_ack?: boolean;
+  invalid_connection?: boolean;
   local_model?: boolean;
   use_for_background?: boolean;
   provider: string;
@@ -98,6 +111,7 @@ export interface PetSettings {
   voiceMargin: number;
   showFloatingPill: boolean;
   musicDance: boolean;
+  colorMode: "system" | "light" | "dark";
 }
 
 export interface BootServiceItem {
@@ -138,6 +152,15 @@ export interface ElectronPetAPI {
   localPort?: number;
   micAtStart?: boolean;
   selectLive2D?: (folder: boolean) => Promise<string | null>;
+  openKeyPage?: (provider: "gemini" | "grok" | "deepseek") => Promise<boolean>;
+  // Only where the console gets a native window of its own.
+  consoleWindow?: {
+    show: (color?: string) => void;
+    minimize: () => void;
+    close: () => void;
+    onFront: (callback: (front: boolean) => void) => () => void;
+  };
+  setPetAway?: (away: boolean) => void;
   getAgyModelRoot: () => Promise<string>;
   agySend: (text: string) => Promise<{ ok: boolean; cancelled?: boolean; error?: string }>;
   agyCancel: () => Promise<void>;
@@ -145,7 +168,7 @@ export interface ElectronPetAPI {
   onAgyStatus: (callback: (status: string) => void) => () => void;
   updateComponentHover: (componentId: string, isHovering: boolean) => void;
   updateModelRect?: (rect: HeadRect | null, mesh?: boolean) => void;
-  setOverlayOpen: (open: boolean, mode?: "input" | "panel" | "studio" | "image" | "error") => void;
+  setOverlayOpen: (open: boolean, mode?: "input" | "panel" | "studio" | "image" | "error", panelReady?: boolean) => void;
   clearHover: () => void;
   setIgnoreMouseEvents: (ignore: boolean) => void;
   showPetContextMenu?: (state: {

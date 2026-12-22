@@ -1,7 +1,7 @@
-Gemini-chan · 极其猫   0.3.9 · Windows x64
+Gemini-chan · 极其猫   v0.4.0 · Windows x64
 
-You write each character's personality and Gemini plays the role. Turn on
-your mic to chat. Each character has her own memories of your conversations
+You write each character’s personality and Gemini plays the role. Type or
+talk to her. Each character has her own memories of your conversations
 and the shows you watch together.
 
 EXAMPLE DIALOGUE
@@ -15,25 +15,103 @@ up for you.”
 A soft-spoken late-night radio host
 “Welcome home. This next song's for you, and I'll be right here when it ends.”
 
-Replies appear as captions by default. To hear your companion speak, open
-Voice in the control panel. Pick a voice, click Preview, then Apply voice.
+You can hear her reply with the microphone off. The Windows app includes
+offline voices in Japanese, American English and Mandarin. Gemini-chan
+speaks Japanese by default. Grok-chan speaks American English.
 
 FIRST LAUNCH
 
-Leave “Launch Gemini-chan and open setup” checked and click Finish. Next
-time, use the desktop shortcut or double-click 极其猫.exe in the installation
-folder.
+By default, each public version gets its own folder under
+%LOCALAPPDATA%\Programs\Jikimao. Use Browse to pick another empty folder
+you can write to. Keep your old folder when updating. Your chats and
+settings stay there until you move them yourself.
+
+Leave “Launch Gemini-chan and open setup” checked and click Finish. You
+can also check “Open the install folder”. Next time, use the desktop
+shortcut or double-click 极其猫.exe in the installation folder.
 
 The installer, setup wizard, control panel and tray menu are available in
 Simplified Chinese, English, Japanese and Korean. The app starts in the
 language you picked during installation. To switch, use the selector in
 the wizard or control panel, or choose Language from the tray menu.
+Changing the interface language leaves replies and subtitles unchanged.
 
-VOICE OR TEXT
+CHOOSE YOUR COMPANION
 
-A voiceprint is optional. Choose “Skip recording” to go straight to model
-selection. You can still type or turn on the mic for voice chat. Without a
-voiceprint, she may respond to other speakers too.
+The first option shows Gemini-chan in her regular outfit. Switch to
+Chibi any time and she’ll keep her memories. Pick Grok-chan to meet
+a second character with her own V6 Live2D model and English profile.
+
+Each character keeps her original voice and language. Subtitles default to
+the language you chose during installation. When the two languages match,
+you see just one line. If you install in English, Gemini-chan speaks Japanese
+with English subtitles and Grok-chan replies in English on a single line.
+
+Grok-chan starts with xAI’s grok-4.7 selected. Dual-model mode may use
+4.3 for casual chat. No key is included. Grok Voice, the optional mic
+transcription service, starts off. You can choose another chat provider
+for her. Each character has a separate profile, memories, permissions
+and model connection.
+
+Have a Live2D model of your own? On the welcome screen, choose
+“New character” with the Live2D label.
+
+1. Click “Choose file” for a .model3.json file or a ZIP containing one
+   model. You can also click “Folder” to select the whole model folder.
+   Keep the textures and other model files together.
+2. Check the preview. Keep the suggested name or change it. Write a
+   description, or leave it blank to use the example shown.
+3. Click “Create and switch”. You can try your new companion right away
+   or connect a chat model just for this character.
+
+If you cancel before creating the character, your current companion stays
+selected. Find the imported outfit on this PC under Studio → Wardrobe →
+Choose an unassigned outfit.
+
+TRY IT WITHOUT A KEY
+
+1. Choose “Try the desktop pet”. Click “Say hi” or “Ask the time” and
+   press Enter to send “Hello!” or “What time is it?” No key or mic needed.
+   You can hear the preset greeting offline. The exchange stays out of
+   chat history and memory. The clock and diary work offline too.
+2. For a conversation, choose “Connect a chat model” in the text box or
+   on the welcome screen. You can also open Settings & API → Chat model.
+3. If the text box is still open, press Esc. Click the tray icon by the
+   Windows clock to open the control panel. You can also right-click your
+   companion and choose “Open control panel”.
+
+You can click your companion or drag her to move her. By default, clicks
+pass through her and the floating toolbar when the active app is in full
+screen on the same monitor. To change this, right-click the tray icon and
+choose “Mouse interaction”.
+
+The control panel is an ordinary window. Minimize it or put it behind other
+windows whenever you like. Open Chat on the left to read earlier messages
+and keep typing, turn the mic on or off, or watch together. To type on the
+desktop instead, choose On desktop. Both share one conversation. Finished
+drawings are in Gallery. Press Ctrl + K to find a feature.
+
+To switch characters, click the name in the top left of the control panel.
+The colors, memories and settings switch with her. You can’t delete the
+original Gemini-chan. You can delete other characters from the list and
+restore them from Recently deleted within 30 days.
+
+In Settings & API, the first four pages apply only to the current character.
+· Chat model — Choose a service, model and key for her. To set up another
+  character, switch to her first.
+· Reply language — Choose one or two languages for her replies.
+· Co-watching & usage — Set how often she comments and review usage limits.
+· Permissions — Choose which tools she can use.
+The last two are shared by everyone.
+· About me — What your characters call you. A name set in Studio comes first.
+· Mic & interface — Voiceprint, mic startup, volume, light or dark mode and
+  on-screen controls.
+
+OPTIONAL VOICEPRINT
+
+Choose “Set up voiceprint” on the welcome screen or come back later.
+You can use the mic without a voiceprint. She may respond to other
+speakers too.
 
 The mic is off by default. If you checked “Turn on the microphone at
 startup” during installation, it turns on automatically once you finish
@@ -47,46 +125,57 @@ voices in a video. To record one in the wizard, mute your speakers first.
 3. The mic turns off after the sixth sentence. Click Save voiceprint
    within three minutes of starting, or Cancel recording to discard the
    samples.
-4. Once saved, click Choose a model.
+4. Once saved, click “Back to welcome” or “Back to settings”.
 
 The app processes enrollment audio on your PC. It never uploads or keeps
 the recordings. Only after you confirm does it save voiceprint features
 and metadata in 记忆/声纹 inside the installation folder. These files are
 unencrypted. Regular voice chat may send audio to your chosen service.
 
-To record later, turn on the mic first. In the control panel, open
-Settings & API → My voiceprint and click “Set up voiceprint”. The wizard
-skips enrollment if you already have a voiceprint. To change it, click
-“Record again”. Your original stays in place until you click “Replace
-voiceprint” and the save succeeds.
-
-To try it offline, choose “Set up later” on the model selection screen.
-Right-click the Gemini-chan icon by the Windows clock and choose “Show or
-hide text box”. Type “What time is it?” and press Enter.
-
-Hold Ctrl + Alt and right-click your companion, or choose Open control
-panel from the tray menu. Go to Settings & API → Reopen setup to return
-to model selection.
+To record later, open Settings & API → Mic & interface and click
+“Set up voiceprint”. To replace an existing voiceprint, click
+“Record again”, then “Start recording”. The wizard turns on the mic and
+leaves it off when you finish or cancel. Your original stays in place
+until you click “Replace voiceprint” and the save succeeds.
 
 REPLY LANGUAGE AND VOICE
 
-Open Settings & API → Reply language. Keep Japanese and Chinese (default)
-or pick English, 简体中文, 日本語 or 한국어. The change takes effect from
-the next message. The interface language stays the same.
+Select a character and open Settings & API → Reply language. Pick one
+language or pair any two of English, Chinese, Japanese and Korean.
+You can swap the lines or turn off translation. To go back to her original
+language and the subtitle language you chose during installation, choose
+“Restore character defaults”. Changes apply to the next reply.
+An English voice reads the English line in either position.
 
-For spoken replies, open Voice and choose an engine and voice that support
-your reply language. If the voice doesn't support it, you'll see captions
-only. Your speech recognition model determines which languages you can
-speak into the mic.
+The default voice follows your primary reply language. In Voice →
+Built-in voices, click a name to hear a sample. Select “Apply voice” to
+keep that voice for this character, or “Use subtitles only” to mute her.
+You can pick a different voice for each character.
+
+Grok-chan uses Sassy, one of 12 built-in voices. It runs on your CPU,
+so new lines can take a few seconds. Try Bella for a quicker reply.
+Choose “Use automatic voice” to follow the reply language again.
+
+Gemini-chan’s default Japanese voice is VOICEVOX:猫使ビィ (style 58, 1.05×).
+You don’t need to install or launch VOICEVOX separately.
+
+For Korean-only replies, choose a Korean voice installed in Windows or
+an online voice such as Edge. If no voice matches, you still get subtitles.
+Your speech recognition model determines which languages you can speak
+into the mic.
 
 CHOOSING A CONNECTION
 
 The installer doesn't include a chat model or API key. Choose one option.
 
 Cloud API
-Choose Google Gemini, xAI Grok or an OpenAI-compatible service. Check the
-address, paste your key and enter a model name your account can use.
-Custom cloud addresses must use HTTPS. Your provider may charge for usage.
+Choose Google Gemini, xAI Grok or DeepSeek directly. If you need a key,
+stop screen sharing first. A button such as “Get a key from xAI Console”
+opens the provider’s site in your browser. Create your own key, check
+the character name and paste the key into the API key field.
+You can also enter the address of another OpenAI-compatible service.
+Custom cloud addresses must use HTTPS. Your provider receives messages
+and relevant memories and may charge for usage.
 
 Local model
 Load a model in Ollama, LM Studio or llama.cpp on your PC. Choose the
@@ -94,9 +183,9 @@ matching preset and check the port. Click “List models” or type the model
 name. Leave the key blank if your server doesn't require one.
 
 DeepSeek
-Under Cloud API, choose Other OpenAI-compatible cloud service. Enter
-https://api.deepseek.com as the base URL, then your own API key and a
-model such as deepseek-flash. Leave off /chat/completions.
+Choose Cloud API → DeepSeek. Check that the suggested address is
+https://api.deepseek.com and enter your key and choose a model such
+as deepseek-flash. Leave off /chat/completions.
 The app transcribes speech locally and sends text to the official DeepSeek
 chat API. Screen sharing needs a model that can read images.
 
@@ -114,39 +203,46 @@ check the box confirming you've read the disclaimer, have permission and
 accept the risks. This mode supports foreground chat only. Background
 model tasks, including shared viewing, stay off.
 
-After choosing a connection, click “Apply and continue”. Send a message
-after setup to test it. Quitting clears the connection settings and key.
-Reconnect in Settings & API next time. Your character and memories stay on
-your PC.
+Click “Apply and continue” and finish setup. Try asking “What should we
+call our late-night radio show?” Checking the time won't test the model.
+By default the app clears the key when you quit. You can opt to save it
+for that character, encrypted with your Windows account. CLIProxy needs
+your consent each time you start the app.
 
 YOUR CHARACTER
 
-Enter a nickname in “What to call you”. In “Character description”, try
+For Grok-chan, open Studio → Character settings after setup.
+For Gemini-chan, enter a nickname in “What to call you” during setup.
+In “Character description”, try
 “You host a late-night radio show. Speak softly. When I come home tired,
 give me a moment before asking about my day.”
 
 Leave both fields blank on first launch for the default personality.
 She'll call you ご主人様.
 
-Choose Start chatting or Go to desktop. To create your character first,
-choose “Skip the connection and set up my character” on the model selection
-screen. Edit her personality later in Studio → Character settings.
+Choose Start chatting or Go to desktop. To set up Gemini-chan’s profile
+before connecting a model, choose “Skip the connection and set up my
+character”. Edit the profile later in Studio → Character settings.
 
-Both default Live2D outfits of jikimao (regular and chibi) are bundled directly
-in the Windows installer and ready to use out of the box. Switch outfits anytime
-from the right-click menu—her regular and chibi outfits share the same memories.
-Each new character has separate chats and viewing memories. You can also import
-your own Live2D (.model3.json) models in Studio → Wardrobe.
+In Studio → New character, enter a name and personality. Under “Start
+with a built-in outfit”, choose Regular or Chibi. No extra Live2D files
+are needed. Choose “Save only” or “Save and switch”, then set up the
+new character's connection.
+
+To change Gemini-chan’s outfit, open Studio → Wardrobe. Click the Regular
+or Chibi card, then choose “Save and apply”. You can also import another
+outfit here. In Appearance, select “Full body” or “Upper body” for each
+regular outfit. Changing outfits keeps the same character and memories.
 
 THINGS TO TRY
 
 Click “Type” on the floating toolbar to open the text box. For voice chat,
 click “Mic off”. When it reads “Mic on”, start talking. If the toolbar is
-hidden, hold Ctrl + Alt, right-click your companion and select “Turn on
+hidden, right-click your companion and select “Turn on
 microphone”. Try “Open ChatGPT” or, if you have Steam installed, “Could
 you launch Steam for me?”
 
-In Settings & API → Web and desktop tools, enable the tools you want
+In Settings & API → Permissions, enable the tools you want
 and click “Save tool permissions”.
 
 Enable “Manage windows, browser tabs and apps”. Try “Switch to the second
@@ -166,9 +262,9 @@ message. She won’t search your contacts. Check the chat app to see whether
 it went through.
 
 Ask “What does the ‘touch grass’ meme mean?” to learn where it came from
-and how people use it. This uses “Search and read web pages” and requires
-a Gemini connection with search support. The search service receives
-your query.
+and how people use it. Enable “Search and read web pages” and connect
+directly to xAI with Grok 4.7, or use a Gemini connection that supports
+search. The search provider receives your query and may charge extra.
 
 Try the Spotify or Apple Music desktop app. Windows must report that the
 app is playing Music, and that same app must be producing sound continuously
@@ -181,12 +277,19 @@ and volume locally, without recording audio, sharing your screen or calling
 a model. To give her a break, turn off Appearance → Dance when music plays.
 
 To watch a show together, choose a model that accepts images. Enable
-background tasks in Settings & API → More options and apply the settings.
+background tasks under Settings & API → Chat model → More options and
+apply the change.
 Hide private windows first, play an episode in PotPlayer and say
 一起来看视频吧 (Let's watch together). Choose “Stop screen sharing” from
 the tray menu when you're done.
 
 WHAT SHE REMEMBERS
+
+Memory cards
+Open Memories to see what your character remembers. Click “Add a memory”,
+enter a fact like “I like my tea without sugar” and click “Remember”.
+Relevant details may go to your chosen model. Archiving hides a card but
+keeps its original text and chat history on your PC. Use Diary for private notes.
 
 Topics for next time
 Say “Let's talk about seaside photography next time” (下次聊海边摄影吧).
@@ -224,3 +327,6 @@ third-party credits and terms.
 
 Original Gemini catgirl artwork by ZipZipPipe (Bilibili UID 4168597).
 Please credit the artist. Non-commercial use only. See notices/README.txt.
+rainruined supplied the Grok-chan V6 Live2D model. Check the permissions
+for each character asset and icon before reusing or redistributing it.
+This project is independent of the model providers.

@@ -1,8 +1,7 @@
 极其猫 · Component sources and notices
 
-The desktop and server include modifications to the upstream software.
-The upstream MIT notice is in Application.txt. External services, optional
-models, voices and SDKs have their own terms. No API access is bundled.
+Application.txt contains the MIT license and copyright notices. External
+services, voices, models and SDKs have their own terms.
 
 Character artwork
   Original Gemini catgirl artwork and character design by ZipZipPipe
@@ -11,12 +10,34 @@ Character artwork
   大AI和小AI们  https://www.bilibili.com/video/BV1tE9XBbErS/
   The artist requests attribution and non-commercial use only.
 
-  The public installer bundles both default Live2D runtime models of jikimao
-  (regular form StarCat_Reactions and chibi form jikimao), created by the
-  repository author for free, non-commercial open-source distribution. Source
-  project files (.psd / .cmo3) remain private with the author. Artwork, models
-  and icons are separate from the software licenses. Check permissions before
-  redistributing these assets.
+  rainruined created the regular and chibi Live2D models of Jikimao and
+  supplied the Grok-chan V6 Live2D model for this project. The installer
+  includes the runtime files for both characters. Artwork, models and icons
+  have separate terms from the software. Check with the rights holders
+  before redistributing these assets.
+
+Local speech synthesis
+  Jikimao uses VOICEVOX:猫使ビィ (ノーマル, 58).
+  See Bii-notices.txt and body/jikimao-server/models/tts/bii for the
+  VOICEVOX Core, runtime, voice model and third-party notices.
+  Grok-chan uses Qwen3-TTS with a synthetic VoiceDesign reference.
+  See Brat-notices.txt for the model, llama.cpp and time-stretch licenses.
+  The English trial, encouragement, farewell and demo are fixed synthetic
+  utterances made with the same offline voice. No microphone input was used.
+
+  Kokoro-82M v1.0 (hexgrad), quantized ONNX export with ten public styles
+  by onnx-community, Apache License 2.0.
+  https://huggingface.co/hexgrad/Kokoro-82M
+  https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX
+  https://pypi.org/project/misaki/0.9.4/ (US pronunciation data, Apache 2.0)
+  https://pypi.org/project/pyopenjtalk-plus/0.4.1.post11/
+  https://pypi.org/project/pypinyin/0.56.0/
+  https://pypi.org/project/onnxruntime/1.20.1/
+  In body/jikimao-server/models/tts/runtime see misaki/LICENSE for the
+  Apache 2.0 text, pyopenjtalk/notices and pyopenjtalk/dictionary/COPYING,
+  pypinyin/LICENSE.txt, onnxruntime/LICENSE and onnxruntime/ThirdPartyNotices.txt.
+  Only the data, CPU libraries and code required at runtime are included.
+  Microsoft Visual C++ Runtime. See Visual-Cpp-Runtime.txt.
 
 Local automatic speech recognition
   Alibaba Group, Tongyi Lab / FunAudioLLM, SenseVoiceSmall
@@ -43,10 +64,10 @@ Speech detection and bundled runtime
 
 Live2D Cubism Web Framework & Cubism Core
   Copyright (c) Live2D Inc. All rights reserved.
-  The desktop renderer includes Live2D Cubism Web Framework (via
-  pixi-live2d-display-lipsyncpatch) and bundles Live2D Cubism Core in the
-  compiled Windows installer under Live2D's free / indie publication terms
-  (see notices/Live2D.md). Source repositories exclude Cubism Core.
+  The desktop renderer uses Live2D Cubism Web Framework through
+  pixi-live2d-display-lipsyncpatch. The Windows installer includes
+  Cubism Core. The source distribution excludes Cubism Core.
+  See Live2D's official SDK and framework licensing information below.
   https://github.com/Live2D/CubismWebFramework/blob/develop/LICENSE.md
   https://www.live2d.com/eula/live2d-open-software-license-agreement_en.html
   https://www.live2d.com/en/sdk/license/

@@ -1,19 +1,33 @@
+import "./components/Theme.css";
+import "./components/Controls.css";
 import { t } from "./i18n";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { BootSplash } from "./components/BootSplash";
 import { BottomInputBar } from "./components/BottomInputBar";
 import { ComicBubble } from "./components/ComicBubble";
+import { ConsoleWindow, stylesReady } from "./components/ConsoleWindow";
 import { FloatingPill } from "./components/FloatingPill";
-import { GlassPanel } from "./components/GlassPanel";
+import { GlassPanel, type Leave } from "./components/GlassPanel";
+import { Host, useEscape } from "./components/host";
+import { useColorMode, useCompanion, useTheme } from "./components/useCompanion";
 import { WelcomeSetup } from "./components/WelcomeSetup";
 import { VoiceSetup } from "./components/VoiceSetup";
 import { Live2DStage, type Live2DStageHandle } from "./components/PetStage";
-import { fetchModels, switchLive2DModel } from "./services/api";
+import { fetchModels, OutfitSwitchError, RoleChanged, switchLive2DModel } from "./services/api";
+import { figureFor, rememberFigure } from "./services/avatars";
+import { rememberedRole, rememberRole, type KnownRole } from "./services/companion";
+import { firstView, viewFor, type ConsoleView, type Jump, type Subject } from "./services/consoleView";
+import { changeRoster, studioRequest, type Roster } from "./services/studio";
+import { awaitSetup } from "./services/welcomeSetup";
 import { groupOutfits, outfitFor, outfitMenuTitle } from "./services/outfits";
 import { spokenFace, supportsStarBeat } from "./services/starCat";
+import { GrokPhoneCue } from "./services/grokPhone";
 import { hasCore, isOrbit } from "./components/orbit/orbit";
 import { MusicDance } from "./services/musicDance";
 import { AudioQueuePlayer } from "./services/audioPlayer";
+import { chatLog } from "./services/chatLog";
+import type { PreviewActions } from "./components/StudioPreview";
+import { expressionText } from "./services/expressionText";
 import { loadSettings, saveSettings } from "./services/config";
 import { pictureMessage, toolFeedback, type ToolNotice } from "./services/toolFeedback";
 import { ScreenWatcher } from "./services/screenWatcher";
@@ -75,25 +89,26 @@ class PanelErrorBoundary extends React.Component<
   { onReset: () => void; children: React.ReactNode },
   { error: Error | null }
 > {
+  static contextType = Host;
+  declare context: React.ContextType<typeof Host>;
   state: { error: Error | null } = { error: null };
   static getDerivedStateFromError(error: Error) {
     return { error };
   }
   render() {
+    const hover = (on: boolean) => { if (this.context === window) window.petApi?.updateComponentHover("glass-panel-input", on); };
     if (this.state.error) {
       return (
         <div
-          className="glass-panel"
-          style={{ padding: 16 }}
-          onMouseEnter={() => window.petApi?.updateComponentHover("glass-panel-input", true)}
-          onMouseLeave={() => window.petApi?.updateComponentHover("glass-panel-input", false)}
+          className="glass-panel panel-crash"
+          onMouseEnter={() => hover(true)}
+          onMouseLeave={() => hover(false)}
         >
           <div style={{ fontWeight: 600, marginBottom: 8 }}>{t("控制台渲染出错")}</div>
           <div style={{ fontSize: 12, opacity: 0.75, marginBottom: 12 }}>
             {String(this.state.error.message || this.state.error)}
           </div>
           <button
-            className="primary-btn"
             onClick={() => {
               this.setState({ error: null });
               this.props.onReset();
@@ -108,13 +123,39 @@ class PanelErrorBoundary extends React.Component<
   }
 }
 
-const CharacterStudio = React.lazy(() => import("./components/CharacterStudio").then(m => ({ default: m.CharacterStudio })));
+const CharacterStudio = React.lazy(() => import("./components/CharacterStudio").then(async m => {
+  await stylesReady();
+  return { default: m.CharacterStudio };
+}));
+
+function Lightbox({ url, onClose }: { url: string; onClose: () => void }) {
+  const inPetWindow = React.useContext(Host) === window;
+  const hover = (on: boolean) => { if (inPetWindow) window.petApi?.updateComponentHover("lightbox", on); };
+  return <div className="lightbox-backdrop" onClick={() => { onClose(); hover(false); }}
+    onMouseEnter={() => hover(true)} onMouseLeave={() => hover(false)}>
+    <img src={url} alt="" className="lightbox-img"/>
+  </div>;
+}
+
+function LastEscape({ run }: { run?: () => void }) {
+  useEscape(run);
+  return null;
+}
 const setupMarker = "jikimao.welcome.v1";
 type SetupState = "waiting" | "first" | "settings" | "voice" | null;
 
-function formatMicStatus(status: string) {
+const grokVoiceLabels = new Map([
+  ["ok", "本次由 Grok Voice 3.0 识别"],
+  ["fallback", "Grok Voice 3.0 未完成识别，本次改用本机识别"],
+  ["auth", "Grok Voice 3.0 授权失败，本次改用本机识别"],
+  ["timeout", "Grok Voice 3.0 响应超时，本次改用本机识别"],
+  ["unavailable", "Grok Voice 3.0 暂时不可用，本次改用本机识别"],
+]);
+
+function formatMicStatus(status: string, source: string) {
   const [label, score, threshold] = status.split("\t");
-  return score && threshold ? t("{0} · 相似度 {1} / 阈值 {2}", t(label), score, threshold) : t(label);
+  const speaker = score && threshold ? t("{0} · 相似度 {1} / 阈值 {2}", t(label), score, threshold) : t(label);
+  return [speaker, t(source)].filter(Boolean).join(" · ");
 }
 
 function initialSetup(): SetupState {
@@ -138,12 +179,21 @@ export const App: React.FC = () => {
   const [modelInfo, setModelInfo] = useState<Live2DModelInfo | null>(null);
   const [models, setModels] = useState<Live2DModelInfo[]>([]);
   const [changingOutfit, setChangingOutfit] = useState(false);
-  const switching = useRef(false);
+  // Identity matters even for an A → B → A switch on the same socket.
+  // A late completion belongs only to the wardrobe that started it.
+  const wardrobe = useRef<{ uid: string; name: string; list: number; switching: boolean;
+    loading?: Promise<Live2DModelInfo[] | undefined> }>();
+  const resetWardrobe = useCallback((uid?: string, name = "") => {
+    wardrobe.current = uid === undefined ? undefined : { uid, name, list: 0, switching: false };
+    setModels([]);
+    setChangingOutfit(false);
+  }, []);
   const socketSkinRef = useRef<Live2DModelInfo | null>(null);
   const renderedSkinRef = useRef(modelInfo);
   renderedSkinRef.current = modelInfo;
   const [modelLoaded, setModelLoaded] = useState(false);
   const [confName, setConfName] = useState("");
+  const [confUid, setConfUid] = useState("");
   const [configFiles, setConfigFiles] = useState<ConfigFileItem[]>([]);
   const [headRect, setHeadRect] = useState<HeadRect | null>(null);
   const [liveTransform, setLiveTransform] = useState({ scale: 0.23, x: 0, y: 0 });
@@ -157,20 +207,61 @@ export const App: React.FC = () => {
   // A portable socket must confirm local recognition before any microphone access.
   const micAccess = useRef({ ready: !window.petApi?.localPort, issue: "", announced: false });
   const [micStatus, setMicStatus] = useState("");
+  const [recognitionSource, setRecognitionSource] = useState("");
   const hasPrint = useRef(false);
   const [peekOn, setPeekOn] = useState(false);
   const peek = useRef({ supported: false, enabled: false, revision: 0 });
-  const [studioOpen, setStudioOpen] = useState(false);
-  const studioGuard = useRef<((leave: () => void) => void) | null>(null);
-  const leaveStudio = (next: () => void) => {
-    const finish = () => { setStudioOpen(false); next(); };
-    if (studioGuard.current) studioGuard.current(finish);
-    else finish();
-  };
-  const closeConsole = () => { setStudioOpen(false); setPanelOpen(false); };
   const [roleRevision, setRoleRevision] = useState(0);
   const [panelOpen, setPanelOpen] = useState(false);
+  // The page outlives a change of character and a reconnect. Nobody should be
+  // sent back to the first page for asking someone else to come over.
+  const [view, setView] = useState<ConsoleView>(firstView);
+  const studioOpen = panelOpen && view.page === "studio";
+  // The studio opens on the desktop character unless it was asked to start a
+  // new one, repair one who could not come, or greet one who was just made.
+  const [studioTask, setStudioTask] = useState<{ key: number; create?: boolean; roleId?: string; activated?: string }>({ key: 0 });
+  const startStudio = (task: { create?: boolean; roleId?: string; activated?: string } = {}) =>
+    setStudioTask(last => ({ ...task, key: last.key + 1 }));
+  useEffect(() => {
+    if (!studioOpen) setStudioTask(last => last.create || last.roleId || last.activated ? { key: last.key + 1 } : last);
+  }, [studioOpen]);
+  const [subject, setSubject] = useState<Subject>();
+  const [arrival, setArrival] = useState<{ role: KnownRole; revision: number }>();
+  // On Windows the console is an ordinary window beside the pet. Anywhere else,
+  // or if that window cannot be opened, it covers the pet instead.
+  const [separate, setSeparate] = useState(() => Boolean(window.petApi?.consoleWindow));
+  const [consoleFront, setConsoleFront] = useState(false);
+  useEffect(() => window.petApi?.consoleWindow?.onFront(setConsoleFront), []);
+  const [pageImg, setPageImg] = useState<string | null>(null);
+  const [closeRequest, setCloseRequest] = useState(0);
+  const deleteAsk = useRef<((role: KnownRole) => void) | null>(null);
+  const [rosterRevision, setRosterRevision] = useState(0);
+  const lastKnown = useRef<KnownRole>();
+  lastKnown.current ??= rememberedRole() ?? { id: "", name: "" };
+  const openConsole = (id?: Jump) => {
+    if (id) setView(from => viewFor(id, from));
+    setInputOpen(false);
+    setPanelOpen(true);
+    // It may be open already, behind something else or minimised.
+    window.petApi?.consoleWindow?.show();
+  };
+  const studioGuard = useRef<Leave | null>(null);
+  const panelGuard = useRef<Leave | null>(null);
+  const leavePanel = useCallback<Leave>(next => {
+    if (panelGuard.current) panelGuard.current(next);
+    else next();
+  }, []);
+  const closeConsole = () => {
+    setPanelOpen(false);
+    setPageImg(null);
+    setView(from => from.page === "studio" ? viewFor("home", from) : from);
+  };
   const [inputOpen, setInputOpen] = useState(false);
+  const drafts = useRef(new Map<string, string>());
+  const [draftRole, setDraftRole] = useState("");
+  const [introduction, setIntroduction] = useState<"chat" | "try">();
+  const [connectionVersion, setConnectionVersion] = useState(0);
+  const refreshCompanion = useCallback(() => setConnectionVersion(n => n + 1), []);
   const [setup, setSetup] = useState<SetupState>(initialSetup);
   const [showVoice, setShowVoice] = useState(setup === "waiting");
   const setupOpen = setup === "first" || setup === "settings" || setup === "voice";
@@ -180,29 +271,50 @@ export const App: React.FC = () => {
   const enrollmentMic = useRef(false);
   const [isBusy, setIsBusy] = useState(false);
 
-  const welcomeShown = useRef(false);
+  const desktop = Boolean(window.petApi?.localPort || window.petApi?.previewMode);
+  const companion = useCompanion(settings.backendHttpUrl, confUid, desktop && connected && !setup, connectionVersion);
+  // One answer to "who is this about?" for the whole window. The colours, the
+  // card in the rail and every page read it, so they cannot disagree.
+  const shown: KnownRole = confUid ? { id: confUid, name: companion.summary.name || confName } : lastKnown.current;
+  const { palette: ownPalette } = useTheme((arrival?.role ?? shown).id);
+  const palette = !arrival && subject ? subject.palette : ownPalette;
+  const mode = useColorMode(settings.colorMode);
+  useEffect(() => {
+    if (!confUid) return;
+    lastKnown.current = { id: shown.id, name: shown.name };
+    rememberRole(lastKnown.current);
+  }, [shown.id, shown.name, confUid]);
+  useEffect(() => {
+    // The old character stays connected until the switch is accepted. Only the
+    // next connection can end the wait.
+    if (!arrival || arrival.revision === roleRevision || !confUid || !modelLoaded) return;
+    const timer = window.setTimeout(() => setArrival(undefined), 240);
+    return () => window.clearTimeout(timer);
+  }, [arrival, roleRevision, confUid, modelLoaded]);
+  useEffect(() => {
+    if (!arrival) return;
+    const timer = window.setTimeout(() => setArrival(undefined), 45000);
+    return () => window.clearTimeout(timer);
+  }, [arrival]);
   const [bubbleVisible, setBubbleVisible] = useState(false);
   const [bubbleThinking, setBubbleThinking] = useState(false);
   const [bubbleText, setBubbleText] = useState("");
   const [bubbleImg, setBubbleImg] = useState<string | null>(null);
   const [toolNotice, setToolNotice] = useState<ToolNotice | null>(null);
+  // Opening the input after a profile edit must wait for the new socket's
+  // identity. Never post a greeting or a sample without the owner's action.
   useEffect(() => {
-    if (!window.petApi?.localPort || setup || welcomeShown.current || !connected || !modelLoaded) return;
-    if (panelOpen || bubbleVisible || toolNotice || inputOpen || studioOpen) {
-      welcomeShown.current = true;
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      welcomeShown.current = true;
-      setToolNotice({ status: "completed", text: "想聊天？从托盘打开控制台，在「设置 & API」里重新连接模型。也可以按住 Ctrl + Alt 右键点我。" });
-    }, 550);
-    return () => window.clearTimeout(timer);
-  }, [setup, connected, modelLoaded, panelOpen, bubbleVisible, toolNotice, inputOpen, studioOpen]);
+    if (!introduction || setup || !connected || !modelLoaded || !confUid || panelOpen) return;
+    setInputOpen(true);
+    setIntroduction(undefined);
+  }, [introduction, setup, connected, modelLoaded, confUid, panelOpen]);
   const [galleryRevision, setGalleryRevision] = useState(0);
   const [zoomImg, setZoomImg] = useState<string | null>(null);
 
   const wsRef = useRef<WebSocket | null>(null);
   const stageRef = useRef<Live2DStageHandle | null>(null);
+  // The live copy on the console's home page. It speaks while the pet is covered.
+  const performer = useRef<PreviewActions | null>(null);
   const audioRef = useRef<AudioQueuePlayer | null>(null);
   const screenRef = useRef<ScreenWatcher>(new ScreenWatcher());
   const vadRef = useRef<VadMicController | null>(null);
@@ -215,6 +327,7 @@ export const App: React.FC = () => {
   const lastActivityRef = useRef(Date.now());
   const lastReactAtRef = useRef(0);
   const tapChainRef = useRef(false);
+  const grokPhone = useRef(new GrokPhoneCue());
   const bubbleHideTimerRef = useRef<number | null>(null);
   const relaxExprTimerRef = useRef<number | null>(null);
   const settingsRef = useRef(settings);
@@ -228,6 +341,9 @@ export const App: React.FC = () => {
     const timer = window.setTimeout(() => setToolNotice(null), 8500);
     return () => window.clearTimeout(timer);
   }, [toolNotice]);
+
+  const pondering = bubbleThinking && !toolNotice;
+  useEffect(() => { performer.current?.ponder?.(pondering); }, [pondering]);
 
   const [musicDance] = useState(() => new MusicDance());
   useEffect(() => {
@@ -301,9 +417,12 @@ export const App: React.FC = () => {
   const interruptConversation = useCallback(
     (notifyBackend = true) => {
       speechInterrupt.current.stopTurn();
+      grokPhone.current.end();
       backendSynthDoneRef.current = false;
       audioRef.current?.stopAll();
       stageRef.current?.quiet();
+      performer.current?.quiet?.();
+      if (!tapChainRef.current) chatLog.stop();
       if (notifyBackend && busyRef.current && !tapChainRef.current) {
         sendWs({ type: "interrupt-signal", text: fullResponseRef.current });
       }
@@ -428,6 +547,7 @@ export const App: React.FC = () => {
       if (revision !== micRevision.current || (micBlocked.current && !enrollment) ||
           !micAccess.current.ready || socket !== wsRef.current || socket.readyState !== WebSocket.OPEN ||
           watching !== screenRef.current.isOn() || !vadRef.current?.isRunning()) return;
+      setRecognitionSource("");
       const chunkSize = 4096;
       for (let i = 0; i < audio.length; i += chunkSize) {
         const slice = audio.slice(i, Math.min(i + chunkSize, audio.length));
@@ -449,6 +569,7 @@ export const App: React.FC = () => {
     const vad = vadRef.current;
     const revision = ++micRevision.current;
     if (!on) {
+      setRecognitionSource("");
       voiceInput.endUtterance(); // Discard any unfinished enrollment when the device closes.
       speechInterrupt.current.invalidate();
       vad?.stop();
@@ -456,10 +577,15 @@ export const App: React.FC = () => {
       return false;
     }
     if (!micAccess.current.ready || !vad || wsRef.current?.readyState !== WebSocket.OPEN) return false;
-    const ok = await vad.start();
+    const ok = await vad.start().catch(() => false);
     if (revision !== micRevision.current || vad !== vadRef.current) return false;
     setMicOn(ok);
-    if (!ok) setMicStatus("麦克风未能启动，请检查输入设备和系统麦克风权限。");
+    if (!ok) {
+      // A denial must not cause another prompt when the wizard closes or
+      // the local service reconnects. Leave the user's next-launch setting alone.
+      if (purpose === "chat") micWanted.current = false;
+      setMicStatus("麦克风未能启动，请检查输入设备和系统麦克风权限。");
+    }
     return ok;
   }, []);
 
@@ -467,7 +593,7 @@ export const App: React.FC = () => {
     const access = micAccess.current;
     if (!access.ready) return access.issue || "本地语音识别还在准备，请稍后再试。";
     const socket = wsRef.current;
-    if (!window.petApi?.localPort || !micBlocked.current || socket?.readyState !== WebSocket.OPEN ||
+    if (!(window.petApi?.localPort || window.petApi?.previewMode) || !micBlocked.current || socket?.readyState !== WebSocket.OPEN ||
         !localVoiceEndpoint(socket.url) || !localVoiceEndpoint(settingsRef.current.backendHttpUrl)) {
       return "声纹只能在本机登记，请检查连接后重试。";
     }
@@ -498,8 +624,10 @@ export const App: React.FC = () => {
   // Whichever arrives last, acknowledge once and use the current picture state.
   const finishPlayback = useCallback(() => {
     if (!backendSynthDoneRef.current || audioRef.current?.isBusy()) return;
+    grokPhone.current.end();
     backendSynthDoneRef.current = false;
     sendWs({ type: "frontend-playback-complete" });
+    if (!tapChainRef.current) chatLog.finish();
     busyRef.current = false;
     setIsBusy(false);
     lastActivityRef.current = Date.now();
@@ -518,23 +646,30 @@ export const App: React.FC = () => {
       onPlayStart: (payload: AudioPayload) => {
         const rawText = payload.display_text?.text || "";
         const image = !payload.audio && pictureMessage(settingsRef.current.backendHttpUrl, rawText);
-        clearBubbleTimer();
-        setBubbleThinking(false);
-        setBubbleVisible(true);
+        const display = image ? "" : expressionText(rawText, socketSkinRef.current, renderedSkinRef.current);
+        if (image || display.trim()) {
+          clearBubbleTimer();
+          setBubbleThinking(false);
+          setBubbleVisible(true);
+        }
 
         if (image) {
           hasPictureRef.current = true;
+          if (!tapChainRef.current) chatLog.picture(image);
           setBubbleImg(image);
           setGalleryRevision((n) => n + 1);
-        } else if (rawText.trim()) {
-          setBubbleText(rawText);
-          fullResponseRef.current += rawText;
+        } else if (display.trim()) {
+          setBubbleText(display);
+          if (!tapChainRef.current) chatLog.line(display);
+          fullResponseRef.current += display;
         }
 
         if (!image) {
           const value = payload.actions?.expressions?.[0];
           const face = tapChainRef.current ? value : spokenFace(value, socketSkinRef.current, renderedSkinRef.current);
           stageRef.current?.speak(face, rawText, !!payload.audio, tapChainRef.current);
+          performer.current?.speak?.(face, rawText, !!payload.audio);
+          if (grokPhone.current.line(renderedSkinRef.current, rawText)) stageRef.current?.playMotion("Phone");
         }
 
         sendWs({
@@ -544,9 +679,11 @@ export const App: React.FC = () => {
       },
       onVolume: (v: number) => {
         stageRef.current?.setLipSync(v);
+        performer.current?.lip?.(v);
       },
       onQueueEmpty: () => {
         stageRef.current?.quiet();
+        performer.current?.quiet?.();
         finishPlayback();
       },
     });
@@ -649,36 +786,50 @@ export const App: React.FC = () => {
     };
   }, []);
 
+  // Cache the confirmed outfit for the next launch even if the console stays closed.
+  const outfit = modelInfo?.name;
+  useEffect(() => {
+    if (!modelLoaded || !confUid || !outfit || isBusy || figureFor(confUid, outfit)) return;
+    const timer = window.setTimeout(() => {
+      const stage = stageRef.current;
+      const figure = !stage || stage.fallbackReason || stage.isDragging() ? undefined : stage.figure?.();
+      if (figure) void rememberFigure(confUid, figure, outfit).catch(() => { /* Photos are optional. */ });
+    }, 6000);
+    return () => window.clearTimeout(timer);
+  }, [modelLoaded, confUid, outfit, isBusy]);
+
   const bootReady = !bootStatus || bootStatus.phase === "ready";
   useEffect(() => {
     if (setup !== "waiting" || !bootReady || !connected || !modelInfo || !modelLoaded ||
-        panelOpen || studioOpen || inputOpen || zoomImg) return;
+        panelOpen || inputOpen || zoomImg) return;
     setSetup("first");
-  }, [setup, bootReady, connected, modelInfo, modelLoaded, panelOpen, studioOpen, inputOpen, zoomImg]);
-  const overlayOpen = setupOpen || studioOpen || panelOpen || inputOpen || Boolean(zoomImg) || bootStatus?.phase === "error";
+  }, [setup, bootReady, connected, modelInfo, modelLoaded, panelOpen, inputOpen, zoomImg]);
+  const covered = !separate && (setupOpen || panelOpen);
+  const overlayOpen = covered || inputOpen || Boolean(zoomImg) || bootStatus?.phase === "error";
   const overlayOpenRef = useRef(false);
   overlayOpenRef.current = overlayOpen;
 
   // The native panel owns focus and mouse input even in click-through mode.
-  const overlayMode = zoomImg ? "image" : setupOpen || studioOpen || panelOpen ? "panel"
-    : inputOpen ? "input" : "error";
+  const overlayMode = zoomImg ? "image" : covered ? "panel" : inputOpen ? "input" : "error";
   useEffect(() => {
-    window.petApi?.setOverlayOpen(overlayOpen, overlayMode);
-  }, [overlayOpen, overlayMode]);
+    window.petApi?.setOverlayOpen(overlayOpen, overlayMode, bootReady && setup !== "waiting");
+  }, [overlayOpen, overlayMode, bootReady, setup]);
 
-  // Global Escape shortcut closes any open overlay cleanly
+  // There is one of her. While a page that shows her is in front, she is there
+  // and not on the desktop. Turn to another window and she is back at her place.
+  const away = separate && consoleFront && panelOpen && !setupOpen && bootReady &&
+    (Boolean(arrival) || view.page === "home" || view.page === "studio");
   useEffect(() => {
-    if (!overlayOpen || studioOpen || setupOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.defaultPrevented) {
-        setZoomImg(null);
-        setInputOpen(false);
-        setPanelOpen(false);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [overlayOpen, studioOpen, setupOpen]);
+    window.petApi?.setPetAway?.(away);
+    if (away) { setInputOpen(false); setZoomImg(null); }
+  }, [away]);
+
+  // Escape closes what is on top. The studio and the setup guide have their own rules.
+  useEscape(overlayOpen && !(covered && (studioOpen || setupOpen)) ? () => {
+    if (zoomImg) setZoomImg(null);
+    else if (covered) leavePanel(closeConsole);
+    else setInputOpen(false);
+  } : undefined);
 
   // Clear stale hover on window blur / mouse leave (keeps PotPlayer Spacebar + clicks rock-solid!)
   useEffect(() => {
@@ -735,6 +886,7 @@ export const App: React.FC = () => {
       micAccess.current.ready = !window.petApi?.localPort;
       micAccess.current.issue = "";
       let mayRequestInitialModel = Boolean(window.petApi?.localPort);
+      let ignoredSpeech = false;
 
       ws.onopen = () => {
         void window.petApi?.setWindowPeek?.(false).catch(() => {});
@@ -750,6 +902,9 @@ export const App: React.FC = () => {
 
       ws.onclose = () => {
         if (disposed || wsRef.current !== ws) return;
+        resetWardrobe();
+        setConfUid("");
+        setConfName("");
         musicDance.disconnect();
         stopWatching();
         cancelMicStart();
@@ -802,19 +957,44 @@ export const App: React.FC = () => {
           setMicStatus(access.issue);
           if (!access.announced) {
             access.announced = true;
-            welcomeShown.current = true;
             setToolNotice({ status: "error", text: access.issue });
           }
         }
 
+        if (type === "grok-voice-status") {
+          // The socket can switch characters without remounting this handler.
+          const uid = wardrobe.current?.uid;
+          if (!uid || msg.role_id !== uid || ignoredSpeech || access.issue || micBlocked.current || micWanted.current === false) return;
+          const label = typeof msg.status === "string" && grokVoiceLabels.get(msg.status);
+          if (label) setRecognitionSource(label);
+          return;
+        }
+
         if (type === "set-model-and-conf") {
+          grokPhone.current.connect(msg.conf_uid);
           const info = msg.model_info as Live2DModelInfo | undefined;
+          const uid = typeof msg.conf_uid === "string" ? msg.conf_uid : "";
+          const name = typeof msg.conf_name === "string" ? msg.conf_name : "";
+          if (wardrobe.current?.uid !== uid || (!uid && wardrobe.current?.name !== name)) {
+            ignoredSpeech = false;
+            setRecognitionSource("");
+            resetWardrobe(uid, name);
+            setZoomImg(null);
+            if (!info) {
+              socketSkinRef.current = null;
+              setModelInfo(null);
+              setModelLoaded(false);
+            }
+          }
           if (info) {
             mayRequestInitialModel = false;
             socketSkinRef.current = info;
             setModelInfo(info);
           }
-          if (typeof msg.conf_name === "string") setConfName(msg.conf_name);
+          setConfName(name);
+          setConfUid(uid);
+          chatLog.enter(uid);
+          setDraftRole(uid || name);
         } else if (type === "config-files") {
           // The server normally sends the model first. Recover a missed greeting once.
           if (mayRequestInitialModel) {
@@ -864,12 +1044,14 @@ export const App: React.FC = () => {
             lastActivityRef.current = now;
             // The touch TTS queue may return after the next normal turn starts.
             tapChainRef.current = msg.source === "tap";
+            grokPhone.current.begin(tapChainRef.current);
             clearBubbleTimer();
             setToolNotice(null);
             hasPictureRef.current = false;
             setBubbleImg(null);
             setBubbleText("");
             if (!tapChainRef.current) {
+              chatLog.begin();
               setBubbleThinking(true);
               setBubbleVisible(true);
             }
@@ -878,9 +1060,12 @@ export const App: React.FC = () => {
             if (!audioRef.current?.isBusy()) {
               busyRef.current = false;
               setIsBusy(false);
+              if (!tapChainRef.current) chatLog.finish();
               if (!hasPictureRef.current && !fullResponseRef.current) hideBubble();
             }
           }
+        } else if (type === "user-input-transcription") {
+          if (typeof msg.text === "string" && !micBlocked.current) chatLog.hear(msg.text);
         } else if (type === "mic-barge-in-result") {
           if (!micBlocked.current && speechInterrupt.current.accept(msg.id, screenRef.current.isOn(), msg.confirmed) &&
               voiceInput.canProbe() && (busyRef.current || audioRef.current?.isBusy())) {
@@ -897,6 +1082,8 @@ export const App: React.FC = () => {
           ]);
           const label = labels.get(String(msg.decision));
           if (label) {
+            ignoredSpeech = ["enrolling", "unverified", "playback", "self", "stranger"].includes(String(msg.decision));
+            if (ignoredSpeech) setRecognitionSource("");
             // Playback can be rejected with or without an enrolled speaker.
             if (msg.decision !== "playback" && msg.decision !== "enrolling")
               hasPrint.current = msg.decision !== "off";
@@ -906,13 +1093,14 @@ export const App: React.FC = () => {
           }
         } else if (type === "tool_call_status") {
           const notice = toolFeedback(msg);
-          if (notice) setToolNotice(notice);
+          if (notice) { setToolNotice(notice); chatLog.note(notice); }
           else if (msg.status === "completed") {
             setToolNotice((n) => n?.status === "running" ? null : n);
           }
         } else if (type === "error") {
           busyRef.current = false;
           setIsBusy(false);
+          chatLog.fail();
           setToolNotice((n) => n?.status === "running" ? { status: "error", text: "操作中断，请检查结果。" } : n);
           if (!audioRef.current?.isBusy()) {
             if (hasPictureRef.current) scheduleHideBubble(0, true);
@@ -994,15 +1182,16 @@ export const App: React.FC = () => {
       }
       wsRef.current = null;
     };
-  }, [roleRevision, bootReady, setMic, finishPlayback, hideBubble, interruptConversation, scheduleHideBubble, sendWs, settings.backendWsUrl, startWatching, stopWatching]);
+  }, [roleRevision, bootReady, resetWardrobe, setMic, finishPlayback, hideBubble, interruptConversation, scheduleHideBubble, sendWs, settings.backendWsUrl, startWatching, stopWatching]);
 
   const handleSendText = useCallback(
     async (text: string, viaEnter: boolean) => {
-      if (!text.trim()) return;
+      const socket = wsRef.current;
+      const sender = wardrobe.current;
+      if (!text.trim() || !socket || socket.readyState !== WebSocket.OPEN || !sender) return false;
       if (busyRef.current) {
         interruptConversation(true);
       }
-      const socket = wsRef.current;
       const manualRevision = manualWatchRevision.current;
       const images: { source: string; data: string; mime_type: string }[] = [];
       if (screenRef.current.isOn()) {
@@ -1012,15 +1201,20 @@ export const App: React.FC = () => {
             socket?.readyState === WebSocket.OPEN) {
           setInputOpen(false);
         }
-        const frame = await screenRef.current.inputFrame();
+        const frame = await screenRef.current.inputFrame().catch(() => null);
         if (frame) {
           images.push({ source: "screen", data: frame.dataUrl, mime_type: "image/jpeg" });
         }
       }
       const staleWatch = manualRevision !== manualWatchRevision.current;
-      if (socket === wsRef.current) sendWs({ type: "text-input", text, images: staleWatch ? [] : images, staleWatch });
+      if (socket !== wsRef.current || sender !== wardrobe.current || socket.readyState !== WebSocket.OPEN) return false;
+      try {
+        socket.send(JSON.stringify({ type: "text-input", text, images: staleWatch ? [] : images, staleWatch }));
+        chatLog.say(text);
+        return true;
+      } catch { return false; }
     },
-    [inputOpen, interruptConversation, sendWs]
+    [inputOpen, interruptConversation]
   );
 
   const handleTapPart = useCallback(
@@ -1034,59 +1228,110 @@ export const App: React.FC = () => {
     [sendWs]
   );
 
-  const refreshModels = useCallback(async () => {
+  const loadOutfits = useCallback(async (reuse = false) => {
+    const scope = wardrobe.current;
+    if (!scope || scope.uid !== confUid) return;
+    if (reuse && scope.loading) return scope.loading;
     const base = settings.backendHttpUrl;
-    const result = await fetchModels(base);
-    if (base === settingsRef.current.backendHttpUrl) setModels(result.models || []);
-  }, [settings.backendHttpUrl]);
+    const seq = ++scope.list;
+    const current = () => wardrobe.current === scope && seq === scope.list && base === settingsRef.current.backendHttpUrl;
+    const pending = fetchModels(base, scope.uid || undefined).then(result => {
+      if (!current()) return;
+      const rows = result.models || [];
+      setModels(rows);
+      return rows;
+    }, error => {
+      if (current()) throw error;
+      return undefined;
+    });
+    scope.loading = pending;
+    try { return await pending; }
+    finally {
+      if (scope.loading === pending) scope.loading = undefined;
+    }
+  }, [settings.backendHttpUrl, confUid, confName]);
+  const refreshModels = useCallback(async () => { await loadOutfits(); }, [loadOutfits]);
 
   useEffect(() => {
     if (connected && modelInfo) void refreshModels().catch(() => {});
   }, [connected, !!modelInfo, refreshModels]);
 
+  // Native menus outlive a render. Two characters can own the same outfit,
+  // so checking its name alone cannot authorize a click after a role switch.
+  const outfitMenu = useRef<{ scope: typeof wardrobe.current }>();
+  const outfitNotice = useRef<ToolNotice>();
   const changeOutfit = useCallback(async (name: string) => {
-    if (switching.current || name === renderedSkinRef.current?.name) return false;
+    const scope = wardrobe.current;
+    if (!scope || scope.uid !== confUid || scope.switching || name === renderedSkinRef.current?.name) return false;
     const base = settingsRef.current.backendHttpUrl;
-    switching.current = true;
+    const current = () => wardrobe.current === scope && base === settingsRef.current.backendHttpUrl;
+    scope.switching = true;
     setChangingOutfit(true);
     try {
-      const next = await switchLive2DModel(base, name, true);
-      if (base !== settingsRef.current.backendHttpUrl) return false;
+      const next = await switchLive2DModel(base, name, true, scope.uid || undefined);
+      if (!current()) return false;
+      const previous = outfitNotice.current;
+      if (previous) setToolNotice(last => last === previous ? null : last);
       setModelInfo({ ...next.model_info, expressions: next.expressions });
       return true;
+    } catch (error) {
+      if (!current()) return false;
+      if (error instanceof RoleChanged || (error instanceof OutfitSwitchError && error.status === 404)) {
+        setModels([]);
+        void refreshModels().catch(() => {});
+      }
+      throw error;
     } finally {
-      switching.current = false;
-      setChangingOutfit(false);
+      if (wardrobe.current === scope) {
+        scope.switching = false;
+        setChangingOutfit(false);
+      }
     }
-  }, []);
+  }, [confUid, refreshModels]);
 
   // Handle native right-click context menu actions from Electron
   useEffect(() => {
     if (!window.petApi?.onPetAction) return;
     return window.petApi.onPetAction((action) => {
-      if (setupOpen && action !== "stop-watch") return;
+      if (action === "panel-gone") {
+        // The window went away by itself. Nothing may wait inside an invisible one.
+        if (setupOpen) setSeparate(false);
+        else closeConsole();
+        return;
+      }
+      if (action === "close-panel") {
+        if (setupOpen) { setCloseRequest(n => n + 1); return; }
+        leavePanel(closeConsole);
+        // Still open after that: it has a question to ask, so let it be seen.
+        window.setTimeout(() => { if (panelGuard.current) window.petApi?.consoleWindow?.show(); }, 60);
+        return;
+      }
+      if (setupOpen && action !== "stop-watch") {
+        if (action === "open-panel") window.petApi?.consoleWindow?.show();
+        return;
+      }
       if (action === "toggle-input") {
-        if (studioGuard.current) {
-          leaveStudio(() => { setPanelOpen(false); setInputOpen(true); });
-          return;
-        }
-        setInputOpen((v) => {
-          setStudioOpen(false);
-          const next = !v;
-          if (next) setPanelOpen(false);
-          return next;
-        });
+        toggleInput();
       } else if (action.startsWith("outfit:")) {
         const name = action.slice("outfit:".length);
-        if (!models.some(m => m.name === name && outfitFor(m))) return;
-        void changeOutfit(name).catch(() => setToolNotice({ status: "error", text: "换装失败，请稍后再试。" }));
+        const scope = wardrobe.current;
+        if (!scope || scope.switching || (outfitMenu.current && outfitMenu.current.scope !== scope)) return;
+        const wear = async () => {
+          const available = models.length ? models : await loadOutfits(true);
+          if (scope !== wardrobe.current || !available?.some(m => m.name === name && outfitFor(m))) return;
+          await changeOutfit(name);
+        };
+        void wear().catch(error => {
+          if (scope !== wardrobe.current) return;
+          const text = error instanceof RoleChanged ? "角色已切换，请重新打开菜单选择立绘。"
+            : error instanceof OutfitSwitchError ? error.message : "换装失败，请稍后再试。";
+          outfitNotice.current = { status: "error", text };
+          setToolNotice(outfitNotice.current);
+        });
       } else if (action === "open-studio") {
-        setInputOpen(false);
-        setPanelOpen(true);
-        setStudioOpen(true);
+        leavePanel(() => openConsole("studio"));
       } else if (action === "open-panel") {
-        setInputOpen(false);
-        setPanelOpen(true);
+        openConsole();
       } else if (action === "stop-watch") {
         ++manualWatchRevision.current;
         stopWatching(undefined, true);
@@ -1110,19 +1355,63 @@ export const App: React.FC = () => {
         stageRef.current?.resetPosition();
       }
     });
-  }, [setupOpen, sendWs, toggleMic, toggleWatching, stopWatching, togglePeek, changeOutfit, models]);
+  }, [setupOpen, sendWs, toggleMic, toggleWatching, stopWatching, togglePeek, changeOutfit, loadOutfits, models, leavePanel, separate]);
 
-  function reloadActiveRole() {
+  // With a window of its own the console can stay open next to the text box.
+  function toggleInput() {
+    if (separate) setInputOpen(open => !open);
+    else leavePanel(() => { closeConsole(); setInputOpen(open => !open); });
+  }
+
+  function reloadActiveRole(createdRoleId?: string) {
     stopWatching();
     interruptConversation(true);
-    setStudioOpen(false);
+    startStudio({ activated: createdRoleId });
     setZoomImg(null);
     setConnected(false);
     setConfigFiles([]);
-    setModels([]);
+    resetWardrobe();
+    socketSkinRef.current = null;
     setModelInfo(null);
     setModelLoaded(false);
+    setConfName("");
+    setConfUid("");
+    setDraftRole("");
+    setRecognitionSource("");
     setRoleRevision(n => n + 1);
+  }
+
+  // Returns a reason when she cannot come. Nothing changes in that case: the
+  // console goes back to the character who never left the desktop.
+  async function switchRole(role: KnownRole): Promise<string> {
+    if (role.id === confUid) { startStudio(); return ""; }
+    setArrival({ role: { id: role.id, name: role.name }, revision: roleRevision });
+    try {
+      const result = await awaitSetup(studioRequest<{ active: string }>(settings.backendHttpUrl, "/switch",
+        { role_id: role.id, active_role_id: confUid }), 30000);
+      if (result.active !== role.id) throw new Error();
+      reloadActiveRole();
+      return "";
+    } catch (cause) {
+      setArrival(undefined);
+      const { message } = cause as { message?: unknown };
+      return typeof message === "string" && message || "角色切换失败，请刷新后重试。";
+    }
+  }
+
+  // Whoever is on the desktop hands over to the original character first.
+  async function deleteRole(role: KnownRole, heir?: KnownRole): Promise<Roster> {
+    const here = role.id === confUid;
+    if (here && heir) setArrival({ role: { id: heir.id, name: heir.name }, revision: roleRevision });
+    try {
+      const roster = await awaitSetup(changeRoster(settings.backendHttpUrl, "delete", role.id, confUid), 30000);
+      if (here) reloadActiveRole();
+      else if (subject?.id === role.id) startStudio();
+      return roster;
+    } catch (cause) {
+      if (here) setArrival(undefined);
+      throw cause;
+    }
   }
 
   function finishVoiceSetup(saved: boolean) {
@@ -1138,7 +1427,7 @@ export const App: React.FC = () => {
     }
   }
 
-  function finishSetup(configured: boolean, roleChanged: boolean) {
+  function finishSetup(_configured: boolean, roleChanged: boolean, intent: "chat" | "try" | "dismiss" = "dismiss") {
     if (setup === "voice") return finishVoiceSetup(false);
     if (setup === "first") {
       stopSetupMic();
@@ -1149,17 +1438,16 @@ export const App: React.FC = () => {
         window.localStorage.removeItem("jikimao.voicePending.v1");
       } catch { /* session only */ }
       if (micWanted.current && !roleChanged) void setMic(true);
+    } else if (setup === "settings") {
+      micBlocked.current = false;
+      if (micWanted.current && !roleChanged) void setMic(true);
     }
-    welcomeShown.current = true;
     setSetup(null);
-    setPanelOpen(setup === "settings");
+    setPanelOpen(setup === "settings" && intent === "dismiss");
     if (roleChanged) reloadActiveRole();
-    if (setup === "first") {
-      const issue = micAccess.current.issue;
-      const text = configured
-        ? "可以打字聊天了。按住 Ctrl + Alt 右键点我，或从托盘打开控制台。"
-        : "试着问我「现在几点了？」。想接入模型，从托盘打开控制台，选「设置 & API」。";
-      setToolNotice(issue ? { status: "error", text: issue } : { status: "completed", text });
+    if (intent !== "dismiss") setIntroduction(intent);
+    if (setup === "first" && micAccess.current.issue) {
+      setToolNotice({ status: "error", text: micAccess.current.issue });
     }
   }
 
@@ -1169,118 +1457,63 @@ export const App: React.FC = () => {
     window.petApi?.saveUiPrefs?.({ showFloatingPill: next.showFloatingPill });
   }, []);
 
-  return (
-    <div className="pet-root">
-      <Live2DStage
-        ref={stageRef}
-        backendHttpUrl={settings.backendHttpUrl}
-        modelInfo={modelInfo}
-        thinking={bubbleThinking && !toolNotice}
-        isBusy={() => busyRef.current}
-        music={musicDance}
-        onTapPart={handleTapPart}
-        onModelLoaded={setModelLoaded}
-        onContextMenu={() => {
-          window.petApi?.showPetContextMenu?.({
-            inputOpen,
-            watching: watching || watchStarting,
-            micOn,
-            peekOn,
-            showPill: settings.showFloatingPill,
-            outfits: (() => {
-              const grouped = groupOutfits(models, modelInfo?.name).menus;
-              return grouped.map(menu => ({
-                ...menu,
-                title: outfitMenuTitle(menu, grouped.length, t("切换外观")),
-                items: menu.items.map(item => models.some(model => model.name === item.name && !model.imported)
-                  ? { ...item, label: t(item.label) } : item),
-              }));
-            })(),
-          });
-        }}
-        onHeadRectChange={setHeadRect}
-        onTransformChange={(scale, x, y) => setLiveTransform({ scale, x, y })}
-      />
-
-      <ComicBubble
-        visible={bubbleVisible || Boolean(toolNotice)}
-        thinking={bubbleThinking && !toolNotice}
-        notice={toolNotice}
-        text={bubbleText}
-        imageUrl={bubbleImg}
-        headRect={headRect}
-        onClose={() => { setToolNotice(null); hideBubble(); }}
-        onZoomImage={setZoomImg}
-      />
-
-      <BootSplash
-        status={bootStatus}
-        connected={connected}
-        modelReady={Boolean(modelInfo) && modelLoaded}
-        onRetry={() => window.petApi?.retryBoot?.()}
-        onQuit={() => window.petApi?.quitApp()}
-      />
-
-      {(bootReady || connected) && prefsLoaded && settings.showFloatingPill && (
-        <FloatingPill
-          connected={connected}
-          watching={watching || watchStarting}
-          micOn={micOn}
-          peekOn={peekOn}
-          inputOpen={inputOpen}
-          isBusy={isBusy}
-          onToggleInput={() => {
-            setInputOpen((v) => {
-              const next = !v;
-              if (next) setPanelOpen(false);
-              return next;
-            });
-          }}
-          onToggleWatch={toggleWatching}
-          onToggleMic={() => void toggleMic()}
-          onTogglePeek={() => void togglePeek()}
-          onInterrupt={() => interruptConversation(true)}
-          onOpenPanel={() => {
-            setPanelOpen((v) => {
-              const next = !v;
-              if (next) setInputOpen(false);
-              return next;
-            });
-          }}
-        />
-      )}
-
-      {inputOpen && !panelOpen && !studioOpen && !zoomImg && (
-        <div
-          className="overlay-click-catch"
-          onClick={() => {
-            setPanelOpen(false);
-            setInputOpen(false);
-          }}
-        />
-      )}
-
-      <BottomInputBar
-        open={inputOpen}
-        isBusy={isBusy}
-        onSendText={(t, viaEnter) => void handleSendText(t, viaEnter)}
-        onInterrupt={() => interruptConversation(true)}
-        onClose={() => setInputOpen(false)}
-      />
-
-      {setupOpen && <PanelErrorBoundary onReset={() => finishSetup(false, false)}>
-        <WelcomeSetup base={settings.backendHttpUrl} onFinish={finishSetup} voiceOnly={setup === "voice"}
+  const consoleOpen = setupOpen || panelOpen;
+  const consolePages = (ready: boolean) => <>
+      {ready && setupOpen && <PanelErrorBoundary onReset={() => finishSetup(false, false)}>
+        <WelcomeSetup base={settings.backendHttpUrl} onFinish={finishSetup} voiceOnly={setup === "voice"} closeRequest={closeRequest}
+          expectedRoleId={confUid}
+          shownRoleId={(arrival?.role ?? shown).id}
+          onSwitchRole={setup === "first" ? id => {
+            setArrival({ role: { id, name: "" }, revision: roleRevision });
+            reloadActiveRole();
+          } : undefined}
+          portraitModel={modelInfo?.name}
+          getPortrait={modelLoaded && confUid && modelInfo && (!arrival || arrival.role.id === confUid)
+            ? () => stageRef.current?.portrait?.() : undefined}
           voice={setup === "voice" || (setup === "first" && showVoice) ?
             <VoiceSetup base={settings.backendHttpUrl} voiceOnly={setup === "voice"}
               startMic={startSetupMic} stopMic={stopSetupMic} onDone={finishVoiceSetup} /> : undefined} />
       </PanelErrorBoundary>}
-
-      <PanelErrorBoundary onReset={() => setPanelOpen(false)}>
+      <PanelErrorBoundary onReset={closeConsole}>
         <GlassPanel
-          key={roleRevision}
-          open={panelOpen || studioOpen}
-          onVoiceSetup={window.petApi?.localPort && !setup && !micOn ? () => {
-            // Register without turning on chat or discarding edits in the console.
+          view={view}
+          onView={setView}
+          shown={shown}
+          subject={arrival ? undefined : subject}
+          arriving={arrival?.role}
+          guardRef={panelGuard}
+          studioGuard={studioGuard}
+          companion={companion}
+          onRefreshCompanion={refreshCompanion}
+          onOpenChat={() => { closeConsole(); setInputOpen(true); }}
+          busy={isBusy}
+          drafts={drafts.current}
+          draftKey={JSON.stringify([settings.backendHttpUrl, draftRole])}
+          onSend={text => handleSendText(text, false)}
+          onInterrupt={() => interruptConversation(true)}
+          speech={bubbleVisible ? bubbleText : ""}
+          petHidden={away || !separate}
+          notice={toolNotice}
+          performer={performer}
+          onSwitchRole={switchRole}
+          onCreateRole={() => { startStudio({ create: true }); openConsole("studio"); }}
+          onDeleteRole={deleteRole}
+          deleteRef={deleteAsk}
+          onRosterChange={() => setRosterRevision(n => n + 1)}
+          onRepairRole={roleId => { startStudio({ roleId }); openConsole("studio"); }}
+          getFigure={() => stageRef.current?.figure?.()}
+          fallbackReason={stageRef.current?.fallbackReason}
+          modelReady={modelLoaded}
+          connected={connected}
+          micOn={micOn}
+          onToggleMic={toggleMic}
+          watching={watching || watchStarting}
+          onToggleWatch={toggleWatching}
+          open={panelOpen && ready}
+          onVoiceSetup={desktop && !setup && localVoiceEndpoint(settings.backendHttpUrl) &&
+            localVoiceEndpoint(settings.backendWsUrl) ? () => {
+            // Stop capture before showing enrollment. Leave chat muted even if the wizard is cancelled.
+            if (watching || watchStarting) stopWatching(undefined, true);
             micWanted.current = false;
             micBlocked.current = true;
             void setMic(false);
@@ -1288,34 +1521,47 @@ export const App: React.FC = () => {
           } : undefined}
           onOpenSetup={window.petApi?.localPort ? () => {
             if (watching || watchStarting) stopWatching(undefined, true);
+            micWanted.current = !!vadRef.current?.isRunning();
+            micBlocked.current = true;
+            void setMic(false);
             setPanelOpen(false);
             setSetup("settings");
           } : undefined}
-          onOpenStudio={() => setStudioOpen(true)}
-          onLeaveStudio={leaveStudio}
           onClose={closeConsole}
-          studio={studioOpen && <React.Suspense fallback={null}><PanelErrorBoundary onReset={() => setStudioOpen(false)}>
-        <CharacterStudio base={settings.backendHttpUrl}
+          studio={studioOpen && <React.Suspense fallback={null}><PanelErrorBoundary onReset={() => openConsole("home")}>
+        <CharacterStudio base={settings.backendHttpUrl} key={studioTask.key}
+          create={studioTask.create}
+          initialRole={studioTask.roleId}
+          justActivated={studioTask.activated}
+          onSubject={setSubject}
+          onConfigureConnection={() => openConsole("model")}
+          onRosterChange={refreshCompanion}
+          onDelete={role => deleteAsk.current?.(role)}
+          rosterRevision={rosterRevision}
           onClose={closeConsole} guardRef={studioGuard}
-          onApply={(outfit) => {
-            if (outfit) {
+          onApply={(outfit, newcomer) => {
+            if (outfit && wardrobe.current?.uid === confUid) {
+              resetWardrobe(confUid, confName);
               setModelInfo(outfit);
-              setStudioOpen(false);
-              setPanelOpen(false);
+              closeConsole();
               void refreshModels().catch(() => {});
               return;
             }
-            setPanelOpen(false);
-            reloadActiveRole();
+            // Someone new gets the console at once and can be connected without
+            // another visit. An edit to the current character closes it to show her.
+            if (newcomer) setArrival({ role: newcomer, revision: roleRevision });
+            else closeConsole();
+            reloadActiveRole(newcomer?.id);
           }} />
       </PanelErrorBoundary></React.Suspense>}
           settings={settings}
           onUpdateSettings={handleUpdateSettings}
-          micStatus={formatMicStatus(micStatus)}
+          micStatus={formatMicStatus(micStatus, recognitionSource)}
           activeModel={modelInfo}
           liveTransform={liveTransform}
           configFiles={configFiles}
           currentConfName={confName}
+          currentConfUid={confUid}
           galleryRevision={galleryRevision}
           onSwitchCharacterConfig={(file) => {
             stopWatching();
@@ -1328,29 +1574,139 @@ export const App: React.FC = () => {
             stageRef.current?.applyLiveTransform(scale, x, y);
           }}
           onResetPosition={() => stageRef.current?.resetPosition()}
+          onDefaultSaved={place => setModelInfo(info => info &&
+            { ...info, kScale: place.scale, initialXshift: place.x, initialYshift: place.y })}
           models={models}
           changingOutfit={changingOutfit}
           onRefreshModels={refreshModels}
           onChangeOutfit={changeOutfit}
           onTestExpression={(idx) => stageRef.current?.setExpression(idx, true)}
           onTestMotion={(group) => stageRef.current?.playMotion(group)}
-          onZoomImage={setZoomImg}
+          onZoomImage={separate ? setPageImg : setZoomImg}
         />
       </PanelErrorBoundary>
+      {separate && ready && pageImg && <Lightbox url={pageImg} onClose={() => setPageImg(null)}/>}
+      {separate && <LastEscape run={panelOpen && !studioOpen && !setupOpen ? () => {
+        if (pageImg) setPageImg(null); else leavePanel(closeConsole);
+      } : undefined}/>}
+  </>;
 
-      {zoomImg && (
-        <div
-          className="lightbox-backdrop"
-          onClick={() => {
-            setZoomImg(null);
-            window.petApi?.updateComponentHover("lightbox", false);
+  return (
+    <div className="pet-root" data-theme={palette} data-mode={mode} data-away={away || undefined}>
+      <Live2DStage
+        ref={stageRef}
+        backendHttpUrl={settings.backendHttpUrl}
+        modelInfo={modelInfo}
+        thinking={pondering}
+        isBusy={() => busyRef.current}
+        music={musicDance}
+        onTapPart={handleTapPart}
+        onModelLoaded={setModelLoaded}
+        onContextMenu={async () => {
+          // Reuse the initial read, or recover a failed one. Keep the rest of
+          // the context menu available even if the local service stalls.
+          const scope = wardrobe.current;
+          const request = { scope };
+          outfitMenu.current = request;
+          let available = models;
+          if (!available.length && scope) {
+            let timer = 0;
+            try {
+              available = await Promise.race([loadOutfits(true), new Promise<undefined>(resolve => {
+                timer = window.setTimeout(() => resolve(undefined), 500);
+              })]) ?? [];
+            } catch { /* A later right-click can retry. */ }
+            finally { window.clearTimeout(timer); }
+            if (scope !== wardrobe.current || outfitMenu.current !== request) return;
+          }
+          window.petApi?.showPetContextMenu?.({
+            inputOpen,
+            watching: watching || watchStarting,
+            micOn,
+            peekOn,
+            showPill: settings.showFloatingPill,
+            outfits: (() => {
+              const grouped = groupOutfits(available, renderedSkinRef.current?.name).menus;
+              return grouped.map(menu => ({
+                ...menu,
+                title: outfitMenuTitle(menu, grouped.length, t("切换外观")),
+                items: menu.items.map(item => available.some(model => model.name === item.name && !model.imported)
+                  ? { ...item, label: t(item.label) } : item),
+              }));
+            })(),
+          });
+        }}
+        onHeadRectChange={setHeadRect}
+        onTransformChange={(scale, x, y) => setLiveTransform({ scale, x, y })}
+      />
+
+      <ComicBubble
+        visible={bubbleVisible || Boolean(toolNotice)}
+        thinking={pondering}
+        notice={toolNotice}
+        text={bubbleText}
+        imageUrl={bubbleImg}
+        headRect={headRect}
+        onClose={() => { setToolNotice(null); hideBubble(); }}
+        onZoomImage={setZoomImg}
+      />
+
+      {/* A change of character has its own picture. This card is for launch and
+          for failures, and never sits on top of a page someone is using. */}
+      {(separate || !panelOpen || !bootReady) && !arrival && <BootSplash
+        role={shown}
+        outfit={connected && confUid ? modelInfo?.name : undefined}
+        status={bootStatus}
+        connected={connected}
+        modelReady={Boolean(modelInfo) && modelLoaded}
+        onRetry={() => window.petApi?.retryBoot?.()}
+        onQuit={() => window.petApi?.quitApp()}
+      />}
+
+      {(bootReady || connected) && prefsLoaded && settings.showFloatingPill && (
+        <FloatingPill
+          connected={connected}
+          watching={watching || watchStarting}
+          micOn={micOn}
+          peekOn={peekOn}
+          inputOpen={inputOpen}
+          isBusy={isBusy}
+          onToggleInput={() => { if (!setupOpen) toggleInput(); }}
+          onToggleWatch={toggleWatching}
+          onToggleMic={() => void toggleMic()}
+          onTogglePeek={() => void togglePeek()}
+          onInterrupt={() => interruptConversation(true)}
+          onOpenPanel={() => {
+            if (setupOpen) return;
+            if (panelOpen && !separate) leavePanel(closeConsole);
+            else openConsole();
           }}
-          onMouseEnter={() => window.petApi?.updateComponentHover("lightbox", true)}
-          onMouseLeave={() => window.petApi?.updateComponentHover("lightbox", false)}
-        >
-          <img src={zoomImg} alt="preview" className="lightbox-img" />
-        </div>
+        />
       )}
+
+      {inputOpen && !covered && !zoomImg && <div className="overlay-click-catch" onClick={() => setInputOpen(false)}/>}
+
+      <BottomInputBar
+        key={JSON.stringify([settings.backendHttpUrl, draftRole])}
+        drafts={drafts.current}
+        draftKey={JSON.stringify([settings.backendHttpUrl, draftRole])}
+        open={inputOpen}
+        isBusy={isBusy}
+        connected={connected && Boolean(wardrobe.current)}
+        roleId={confUid}
+        roleName={companion.summary.name || confName}
+        chatState={desktop ? companion.summary.state : undefined}
+        onConnect={desktop && confUid ? () => openConsole("model") : undefined}
+        onExpand={desktop && confUid ? () => openConsole("chat") : undefined}
+        onSendText={handleSendText}
+        onInterrupt={() => interruptConversation(true)}
+        onClose={() => setInputOpen(false)}
+      />
+
+      {separate ? <ConsoleWindow open={consoleOpen} theme={palette} mode={mode} onFail={() => setSeparate(false)}>{consolePages}</ConsoleWindow>
+        : consolePages(true)}
+
+      {zoomImg && <Lightbox url={zoomImg} onClose={() => setZoomImg(null)}/>}
     </div>
   );
 };

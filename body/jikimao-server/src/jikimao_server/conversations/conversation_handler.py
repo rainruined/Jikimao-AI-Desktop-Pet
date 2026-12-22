@@ -13,11 +13,11 @@ from ..chat_history_manager import store_message, pop_recent_message
 from ..service_context import ServiceContext
 from .group_conversation import process_group_conversation
 from .single_conversation import process_single_conversation
-from .conversation_utils import EMOJI_LIST, _has_meaningful_speech
+from .conversation_utils import EMOJI_LIST, _has_meaningful_speech, verified_transcript
 from .types import GroupConversationState
 from .. import jikimao_audio_input
 from .. import jikimao_desktop_audio
-from .. import jikimao_voiceprint, mic_filter
+from .. import jikimao_voiceprint, mic_filter, grok_voice
 from .. import jikimao_watch_memory
 from ..watch_intent import watch_companion_action, watch_request
 from ..desktop_controls.commands import independent_voice_command
@@ -125,6 +125,7 @@ async def _gate_watching_mic_input(
     input_order: Optional[int] = None,
     received_lock: Optional[asyncio.Lock] = None,
     music_playing: bool = False,
+    voice_route=...,
 ) -> None:
     """看番及只回应本人模式共用的声纹过滤与续句合并。
 
@@ -141,6 +142,9 @@ async def _gate_watching_mic_input(
     pending = _mic_inputs.setdefault(client_uid, {})
     pending[task] = False
     try:
+        route = grok_voice.capture(context) if voice_route is ... else voice_route
+        if music_playing:
+            route = None
         voice = await mic_filter.classify(audio_buf, watching=watching_screen, strict=True, margin=voice_margin)
         # The renderer can still be sharing while watch memory is disabled
         # and this utterance has no frame. That grants no loopback access.
@@ -164,7 +168,7 @@ async def _gate_watching_mic_input(
             return
 
         unregistered_music = music_playing and voice.decision == "off"
-        if unregistered_music and not mic_filter.local_recognizer(context.asr_engine):
+        if (unregistered_music or route) and not mic_filter.local_recognizer(context.asr_engine):
             return
         input_text = await context.asr_engine.async_transcribe_np(audio_buf)
         if unregistered_music and input_text:
@@ -175,6 +179,19 @@ async def _gate_watching_mic_input(
         if voice.decision in ("off", "stop_only") and jikimao_voiceprint.is_text_echo(input_text):
             logger.debug(f"🔇 看番闸门：文字回声，静默忽略：{input_text}")
             return
+
+        metadata = {}
+        if route and voice.decision in ("owner", "off"):
+            # Stop watching locally even if the audio service is slow or down.
+            if watch_request(input_text, sharing=watching_screen or watch_context(client_uid)) != "stop_watching_screen":
+                input_text = await verified_transcript(
+                    route, audio_buf, input_text, voice, websocket.send_text, metadata,
+                    connected=lambda: _mic_inputs.get(client_uid) is pending,
+                )
+                if not input_text:
+                    return
+            if not route.valid():
+                return
 
         if voice.decision == "owner":
             logger.debug(f"声纹 {voice.score:.2f} ≥ {voice.threshold:.2f}，确认是主人（看番闸门放行）")
@@ -197,7 +214,7 @@ async def _gate_watching_mic_input(
         standalone = watch_control or local_control
         pending[task] = True
         async with lock:
-            if _mic_inputs.get(client_uid) is not pending:
+            if _mic_inputs.get(client_uid) is not pending or (route and not route.valid()):
                 return
             merged_audio = audio_buf
             merge_count = 0
@@ -281,9 +298,13 @@ async def _gate_watching_mic_input(
                 "merge_count": merge_count,
                 "input_text": input_text,
             }
+            if route:
+                turn_state["voice_connection"] = id(route.client)
             _active_turn_states[client_uid] = turn_state
 
-            metadata = {"_turn_state": turn_state}
+            metadata["_turn_state"] = turn_state
+            if route:
+                metadata["_voice_route"] = route
             if prepared_stop is not None:
                 metadata["_watch_stop"] = prepared_stop
             if voice.decision == "owner":
@@ -291,7 +312,7 @@ async def _gate_watching_mic_input(
                 metadata["voice_score"] = voice.score
             # Do not forward a mixed music/voice WAV for native listening,
             # background retranscription or a later merged utterance.
-            encoded = None if music_playing else jikimao_audio_input.audio_np_to_wav_b64(merged_audio)
+            encoded = None if music_playing or grok_voice.is_xai(context) else jikimao_audio_input.audio_np_to_wav_b64(merged_audio)
             if encoded:
                 metadata["user_audio_b64"], metadata["user_audio_secs"] = encoded
 
@@ -359,7 +380,8 @@ async def handle_conversation_trigger(
 
     # Only actual watch state allows use of the existing playback reference.
     # The microphone-only option never grants access to screen or desktop audio.
-    music_playing = not watching_screen and data.get("musicPlaying") is True
+    has_music = data.get("musicPlaying") is True
+    music_playing = not watching_screen and has_music
     protect_mic = music_playing or watching_screen or data.get("ownerOnly") is True
     if msg_type == "mic-audio-end" and protect_mic and not is_group:
         audio_buf = received_data_buffers[client_uid]
@@ -372,6 +394,9 @@ async def handle_conversation_trigger(
                 watching_screen=watching_screen,
                 voice_margin=data.get("voiceMargin", 0),
                 music_playing=music_playing,
+                # Screen sharing keeps its stricter echo filter even when
+                # music is active. Neither path may upload a mixed recording.
+                voice_route=None if has_music else grok_voice.capture(context),
                 input_order=order,
                 received_lock=_get_client_lock(client_uid),
                 images=images,
@@ -438,12 +463,19 @@ async def handle_conversation_trigger(
         user_input = data.get("text", "")
         _recent_unspoken_turns.pop(client_uid, None)
     else:  # mic-audio-end (非看番 / 群聊模式)
+        route = None if is_group else grok_voice.capture(context)
         user_input = received_data_buffers[client_uid]
         received_data_buffers[client_uid] = np.array([])
         if not len(user_input):
             return
         # 极其猫补丁：平时聊天时如果刚在思考期被打断（还没出声），6 秒内补说的后半句自动合并成完整一句
         prev_unspoken = _recent_unspoken_turns.pop(client_uid, None)
+        if prev_unspoken and (route or prev_unspoken.get("voice_connection")):
+            # Do not send a previous or unverified recording a second time.
+            # Only a finished transcript from this same connection can carry over.
+            if (not route or prev_unspoken.get("voice_connection") != id(route.client)
+                    or not prev_unspoken.get("input_text")):
+                prev_unspoken = None
         merge_count = 0
         if (
             not is_group
@@ -456,6 +488,8 @@ async def handle_conversation_trigger(
             # For the normal microphone path we have not transcribed this segment
             # yet. Inspect it on its own before splicing an interrupted question
             # in front of a control command. The normal speaker check still runs.
+            if route and not mic_filter.local_recognizer(context.asr_engine):
+                return
             latest = await context.asr_engine.async_transcribe_np(user_input)
             if not _has_meaningful_speech(latest):
                 # A VAD misfire must not replay the previous turn as new speech.
@@ -466,6 +500,9 @@ async def handle_conversation_trigger(
                 not attached and independent_voice_command(latest, watching=sharing)
             ):
                 metadata = {"_local_watch_transcript": latest}
+            elif route:
+                metadata = {"_local_watch_transcript": latest, "_voice_prefix": prev_unspoken["input_text"]}
+                merge_count = prev_unspoken.get("merge_count", 0) + 1
             else:
                 user_input = jikimao_audio_input.concat_audio_clips(
                     prev_unspoken["audio_buf"], user_input
@@ -483,8 +520,11 @@ async def handle_conversation_trigger(
                 "merge_count": merge_count,
             }
             _active_turn_states[client_uid] = turn_state
+            if route:
+                turn_state["voice_connection"] = id(route.client)
             metadata = dict(metadata) if metadata else {}
             metadata["_turn_state"] = turn_state
+            metadata["_voice_route"] = route
 
     session_emoji = np.random.choice(EMOJI_LIST)
 
@@ -606,6 +646,8 @@ async def handle_individual_interrupt(
         # 极其猫补丁：还在思考没出声就被续说打断 → 暂存前半句原声等待 6 秒内续句合并，并撤掉半截文本
         _recent_unspoken_turns[client_uid] = {
             "audio_buf": state["audio_buf"],
+            "voice_connection": state.get("voice_connection"),
+            "input_text": state.get("input_text"),
             "ts": time.time(),
             "merge_count": state.get("merge_count", 0),
         }

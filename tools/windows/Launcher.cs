@@ -8,8 +8,6 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("极其猫")]
 [assembly: AssemblyProduct("极其猫")]
-[assembly: AssemblyVersion("0.3.8.0")]
-[assembly: AssemblyFileVersion("0.3.8.0")]
 
 static class PetLauncher
 {

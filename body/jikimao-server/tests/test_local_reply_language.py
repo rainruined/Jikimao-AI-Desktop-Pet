@@ -102,15 +102,15 @@ class LocalReplies(unittest.TestCase):
                 self.assertIn("docs.example:8443", reply)
                 if "한글" in label:
                     self.assertIn("한글 & Co", reply)
-            self.assertIn("45", pending[0])
-            self.assertIn("확인", pending[1])
-            self.assertIn("취소", pending[1])
+            self.assertIn("Want me to open", pending[0])
+            self.assertIn("열까요", pending[1])
+            self.assertNotIn("45", "".join(pending))
             self.assertIn("couldn't save", opened[0])
             self.assertIn("저장하지 못", opened[1])
             self.assertIn("couldn't open", failed[0])
             self.assertIn("열지 못", failed[1])
         for zh in ("正在等待确认是否打开网站 test.example。", "等待你下一句话确认是否打开网站 test.example。"):
-            self.assertIn("waiting", localized(("初めてのサイトだよ。開いていい？", zh))[0])
+            self.assertIn("Want me to open test.example?", localized(("初めてのサイトだよ。開いていい？", zh))[0])
         for zh in ("已打开网站 docs.example/private。", "已打开网站 docs.example。\n后续消息", "已打开网站 docs.example?key=private。"):
             self.assertNotIn("docs.example", localized(("ブラウザーにお願いしたよ。", zh))[0])
 
@@ -139,6 +139,41 @@ class LocalReplies(unittest.TestCase):
 
 
 class ExplicitWebsiteDecision(unittest.IsolatedAsyncioTestCase):
+    def test_four_languages_ask_only_about_the_correct_host(self):
+        for raw in ("要打开 docs.example 吗？", "要打开 「使用指南」的官网 docs.example 吗？",
+                    "是否打开网站 docs.example？请在 45 秒内回复「确认」或「取消」。"):
+            for language in ("zh", "en", "ja", "ko", "en-zh", "ko-ja", "default"):
+                with self.subTest(raw=raw, language=language):
+                    question = local_reply("開いていい？", raw, language)
+                    self.assertIn("docs.example", question)
+                    self.assertNotRegex(question, "45|yes|cancel|确认|取消|취소|回答")
+                    self.assertRegex(question, r"[?？]$")
+
+    def test_natural_approval_only_for_the_previous_target(self):
+        for text in ("嗯行啊", "嗯，行啊，打开吧！", "行啊", "开吧", "好的，帮我开一下", "好，开吧", "可以啊",
+                     "赶紧开呀", "对，就是这个", "好好好，赶快打开它", "没问题，直接开吧", "可以，打开这个网站",
+                     "打开就行了", "Yeah go ahead", "Yes, please", "Yep. Go ahead and open it!", "sure, do it",
+                     "Okay, you can open it.", "Yes, you pass.", "of course, you can", "sure, go ahead",
+                     "all right", "yeah you can open it", "うん、お願い", "いいよ開いて", "いいから開いて",
+                     "はい、お願いします！", "はいはい、早く開いてよ",
+                     "좋아요", "네, 열어 줘!", "응, 그거 열어주세요"):
+            with self.subTest(text=text):
+                self.assertTrue(companion_open.is_confirmation(text))
+                self.assertFalse(companion_open.is_cancellation(text))
+        for text in ("好像是", "行吗", "嗯，别打开", "如果我说行呢", "他说开吧", "开另一个", "去开QQ", "打开 abc.org",
+                     "Yes, but hold on", "yeah, no", "Please don't", "If I said yes", "yes?", "yes and open this instead",
+                     "you pass", "Okay, you can open another one.", "Yes, you pass?", "Say 'yes, you pass.'",
+                     "「いいよ」", "うん、でも開かないで", "開いてもいい？", "네?", "응, 그거 말고", "알겠어. 열지 마"):
+            with self.subTest(text=text):
+                self.assertFalse(companion_open.is_confirmation(text))
+
+    def test_natural_refusal(self):
+        for text in ("算了", "先不用了", "别开了", "还是不要了", "No thanks", "nope", "Don't open it",
+                     "never mind", "やめて", "やっぱりやめて", "열지 마세요"):
+            with self.subTest(text=text):
+                self.assertTrue(companion_open.is_cancellation(text))
+                self.assertFalse(companion_open.is_confirmation(text))
+
     def test_recognize_only_complete_answers(self):
         for text in ("확인", "네", "예.", "열어 줘!", "열어주세요", "yes", "はい", "确认"):
             self.assertTrue(companion_open.is_confirmation(text), text)

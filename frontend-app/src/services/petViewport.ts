@@ -60,6 +60,13 @@ export function mouseInScene(event: MouseEvent) {
   if (!view) return { x: event.clientX, y: event.clientY };
   return { x: event.screenX - view.area.x, y: event.screenY - view.area.y };
 }
+// A saved default is measured from the middle of the screen, the same way the
+// console reports a position. Without one she starts near the lower right.
+export function homePosition(info: { initialXshift?: number; initialYshift?: number }) {
+  const { width, height } = workArea();
+  const { initialXshift: x = 0, initialYshift: y = 0 } = info;
+  return x || y ? keepReachable(width / 2 + x, height / 2 + y) : { x: width * .82, y: height * .68 };
+}
 export function keepReachable(x: number, y: number) {
   if (!view) return { x, y };
   return {

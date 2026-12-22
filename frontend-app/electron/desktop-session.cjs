@@ -18,7 +18,7 @@ function readDesktopSecret(profile) {
   return value;
 }
 
-function installSession(win, secret, port = 12493) {
+function installSession(win, secret, port = 12493, consoleId = () => null) {
   const wc = win.webContents;
   const file = pathToFileURL(path.join(__dirname, "..", "dist", "index.html")).href;
   wc.setWindowOpenHandler(() => ({ action: "deny" }));
@@ -28,7 +28,9 @@ function installSession(win, secret, port = 12493) {
     const headers = details.requestHeaders;
     const local = (url.protocol === "ws:" || url.protocol === "http:") &&
       (url.hostname === "127.0.0.1" || url.hostname === "localhost") && url.port === String(port);
-    if (local && !wc.isDestroyed() && details.webContentsId === wc.id && wc.getURL().split("#")[0] === file) {
+    // The console is a second window drawn by the same page. Its previews load there.
+    const ours = details.webContentsId != null && [wc.id, consoleId()].includes(details.webContentsId);
+    if (local && !wc.isDestroyed() && ours && wc.getURL().split("#")[0] === file) {
       headers["X-Jikimao-Desktop"] = secret;
     }
     callback({ requestHeaders: headers });

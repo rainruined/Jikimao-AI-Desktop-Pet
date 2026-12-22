@@ -1,22 +1,22 @@
 """The catalog, intent matcher and executor all consume the same capability rules."""
+import asyncio
 from dataclasses import dataclass
 from pathlib import Path
-from threading import Lock
+from threading import RLock
 from time import monotonic
 from typing import Literal
 from weakref import WeakSet
 import re
-import unicodedata
 
-from fastapi import APIRouter
-from pydantic import BaseModel, ConfigDict
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, ConfigDict, TypeAdapter
 
-from .desktop_controls.commands import LocalCommand, close_app_command, keyboard_command, media_command
+from .desktop_controls.commands import LocalCommand, keyboard_command, media_command
 from .desktop_controls.browser_intent import browser_command, browser_intent
 from .desktop_controls.keyboard_intent import (
     keyboard_chat_destination, keyboard_clarification, keyboard_destination, keyboard_draft,
 )
-from .memory_scope import atomic_write
+from .memory_scope import DEFAULT_ROLE, atomic_write, bound_role, write_lock
 from .meme_lookup import meme_intent, meme_request
 
 
@@ -32,47 +32,184 @@ class Permissions(BaseModel):
 
 
 _FILE = Path(__file__).resolve().parents[2] / "permissions.local.json"
+_profiles = TypeAdapter(dict[str, Permissions])
+_studio = None
 _keyboard_grant = object()
+_role_grants = {}
 _held_drafts = WeakSet()
-_draft_lock = Lock()
+_draft_lock = RLock()
 
 
-def keyboard_grant():
-    """Revocation invalidates unfinished input even if re-enabled immediately."""
-    return _keyboard_grant
+def _role_file():
+    path = _FILE.parent / "characters" / "permissions.roles.local.json"
+    if path.is_symlink() or path.parent.is_symlink() or path.parent.resolve() != _FILE.parent.resolve() / "characters":
+        raise PermissionError("Linked permission storage")
+    return path
 
 
-def permissions():
+def _read_owner():
     try:
         return Permissions.model_validate_json(_FILE.read_bytes())
     except FileNotFoundError:
         return Permissions()
+
+
+def _read_profiles(path):
+    try:
+        return _profiles.validate_json(path.read_bytes())
+    except FileNotFoundError:
+        return {}
+
+
+def initialize_permissions(studio):
+    """Run once before serving the desktop, before a new role can be created."""
+    global _studio
+    _studio = studio
+    path = _role_file()
+    with write_lock(path):
+        if path.exists():
+            return
+        # Even an empty map marks the completed migration. Later characters
+        # must never inherit the owner's grants on a subsequent launch.
+        existing = set(studio.profiles) - {studio.owner} - set(getattr(studio, "builtin_roles", ()))
+        previous = _read(studio.owner)
+        rows = {uid: previous for uid in sorted(existing)}
+        atomic_write(path, _profiles.dump_json(rows, indent=2).decode())
+
+
+def _owner():
+    return _studio.owner if _studio is not None else DEFAULT_ROLE
+
+
+def _role():
+    from .backend_api import active_role_id
+    from .background_settings import role_mismatch
+    uid = bound_role() or (_studio.active if _studio is not None else active_role_id())
+    if role_mismatch(uid) or (_studio is not None and _studio.active != uid):
+        return None  # A previous role's unfinished turn cannot use the new permissions.
+    return uid
+
+
+def _read(uid):
+    try:
+        if uid == _owner():
+            return _read_owner()
+        if uid:
+            return _read_profiles(_role_file()).get(uid, Permissions())
     except (ValueError, OSError):
-        return Permissions(research=False, media=False)
+        pass
+    return Permissions(research=False, media=False)
 
 
-def tool_routes():
+def permissions():
+    return _read(_role())
+
+
+def _grant(uid):
+    if not uid:
+        return object()
+    return _keyboard_grant if uid == _owner() else _role_grants.setdefault(uid, object())
+
+
+def keyboard_grant():
+    """Revocation invalidates unfinished input even if re-enabled immediately."""
+    with _draft_lock:
+        return _grant(_role())
+
+
+def _write(uid, options, *, merge=False):
+    global _keyboard_grant
+
+    def updated(current):
+        return current.model_copy(update=options.model_dump(exclude_unset=True))
+
+    if uid == _owner():
+        saved = updated(_read(uid)) if merge else options
+        atomic_write(_FILE, saved.model_dump_json(indent=2))
+    else:
+        path = _role_file()
+        with write_lock(path):
+            rows = _read_profiles(path)
+            saved = updated(rows.get(uid, Permissions())) if merge else options
+            rows[uid] = saved
+            atomic_write(path, _profiles.dump_json(rows, indent=2).decode())
+    if not saved.keyboard:
+        with _draft_lock:
+            revoked = _grant(uid)
+            if uid == _owner():
+                _keyboard_grant = object()
+            else:
+                _role_grants[uid] = object()
+            for draft in _held_drafts:
+                if draft.grant is revoked:
+                    draft.clear()
+    if not saved.windows:
+        # Re-enabling controls must not revive a previous tab reference
+        # or a selection still being resolved in the desktop worker.
+        from .desktop_controls.browser_windows import invalidate_recent
+        invalidate_recent()
+    return saved
+
+
+def forget(uid):
+    """Revoke in-memory grants only after role_files commits the on-disk change."""
+    if not uid or uid == _owner():
+        return
+    with _draft_lock:
+        _role_grants.pop(uid, None)
+
+
+def tool_routes(context=None):
     router = APIRouter()
+    changed = "当前角色已切换，请核对新角色的设置。"
+    if context is None:
+        # Single-character clients do not have a studio or an activation lock.
+        @router.get("/tool-permissions")
+        def read() -> Permissions:
+            return permissions()
+
+        @router.post("/tool-permissions")
+        def write(options: Permissions) -> Permissions:
+            uid = _role()
+            if not uid or _studio is not None:
+                raise HTTPException(409, changed)
+            return _write(uid, options)
+
+        return router
+
+    async def panel(role_id, options=None):
+        studio = getattr(context, "studio", None)
+        char = getattr(context, "character_config", None)
+        uid = getattr(char, "conf_uid", "") or _owner()
+        if role_id is not None and role_id != uid:
+            raise HTTPException(409, changed)
+        if studio is not None and (not char or studio.lock.locked() or studio.active != uid
+                                   or (options is not None and role_id != uid)):
+            raise HTTPException(409, changed)
+
+        try:
+            if options is None:
+                result = await asyncio.to_thread(_read, uid)
+            elif studio is not None:
+                async with studio.lock:
+                    if studio.active != uid or context.character_config.conf_uid != uid:
+                        raise HTTPException(409, changed)
+                    result = await asyncio.to_thread(_write, uid, options, merge=True)
+            else:
+                result = await asyncio.to_thread(_write, uid, options, merge=True)
+            if studio is not None and (studio.active != uid or context.character_config.conf_uid != uid):
+                raise HTTPException(409, changed)
+        except (OSError, ValueError, TimeoutError) as exc:
+            raise HTTPException(500, "无法保存工具权限。") from exc
+        return {**result.model_dump(), "role_id": uid, "role_name": getattr(char, "character_name", "") or uid}
 
     @router.get("/tool-permissions")
-    def read() -> Permissions:
-        return permissions()
+    async def read_active(role_id: str | None = None):
+        return await panel(role_id)
 
     @router.post("/tool-permissions")
-    def write(options: Permissions) -> Permissions:
-        global _keyboard_grant
-        atomic_write(_FILE, options.model_dump_json(indent=2))
-        if not options.keyboard:
-            with _draft_lock:
-                _keyboard_grant = object()
-                for draft in _held_drafts:
-                    draft.clear()
-        if not options.windows:
-            # Re-enabling controls must not revive a previous tab reference
-            # or a selection still being resolved in the desktop worker.
-            from .desktop_controls.browser_windows import invalidate_recent
-            invalidate_recent()
-        return options
+    async def write_active(options: Permissions, role_id: str | None = None):
+        return await panel(role_id, options)
 
     return router
 
@@ -96,7 +233,7 @@ BROWSER_ACTION = (Literal[
 BUTTON = {"button": (str, "left"), "clicks": (int, 1)}
 COORD = {"x": NUM, "y": NUM, "coord_mode": (str, "norm1000")}
 RULES = {
-    "web_search": Rule("research", "联网查资料", "联网检索公开资料并直接回答（不打开浏览器）。query 填简洁的公开搜索关键词，不要夹带密码、密钥或私人信息。",
+    "web_search": Rule("research", "联网查资料", "联网检索公开资料并直接回答（不打开浏览器）。每轮只调用一次，比较多个对象时把它们合在同一个 query 里。只填公开搜索关键词，不要夹带密码、密钥或私人信息。",
         r"(?:联网|上网|网上|帮我|麻烦你|替我|给我|请你?)\s*(?:查|搜|检索|找)|(?:查|搜)(?:询|一下|下|一查|一搜|搜|查|资料)"
         r"|(?:^|[，, ])(?:搜|查)(?!索引|看|阅|过|到)|搜索|网络检索|天气|天気|新闻|ニュース|調べて|検索して|検索お願い"
         r"|\b(?:look up|web search|search (?:for|the web)|weather|news)\b",

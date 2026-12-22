@@ -1,134 +1,274 @@
+/* The window is the console: a rail that belongs to her and one page beside it. */
 .glass-panel.console-shell {
-  --rail: 156px;
-  display:grid;
-  grid-template-columns: var(--rail) minmax(0,1fr);
-  grid-template-rows: 52px minmax(0,1fr);
-  width:min(1152px,100vw); height:min(752px,100vh); max-height:none;
-  left:50%; top:50%; right:auto; transform:translate(-50%,-50%);
-  background:#282537; border:1px solid #5c5674; border-radius:18px;
-  box-shadow:none; backdrop-filter:none;
-  font-size:14px; color:#f2efff; isolation:isolate;
+  --rail:204px;
+  position:fixed; inset:0; z-index:80; pointer-events:auto;
+  display:grid; grid-template-columns:var(--rail) minmax(0,1fr); grid-template-rows:60px minmax(0,1fr);
+  background:linear-gradient(color-mix(in srgb,var(--sky-b) 36%,var(--ui-canvas)),var(--ui-canvas) 270px); color:var(--ui-text); border:1px solid var(--ui-line); border-radius:20px; box-shadow:none; backdrop-filter:none;
+  font-family:var(--font-zh); font-size:14px; line-height:1.55; overflow:hidden; isolation:isolate;
 }
-.console-shell .panel-header {
-  grid-column:1/-1; border-bottom:1px solid #ffffff15; background:#282537;
-  padding:0 16px 0 21px; cursor:default; -webkit-app-region:drag; user-select:none;
+.glass-panel.console-shell[lang=en] { font-family:"Segoe UI",sans-serif }
+.glass-panel.console-shell[lang=ja] { font-family:var(--font-ja) }
+.glass-panel.console-shell[lang=ko] { font-family:"Malgun Gothic","Segoe UI",sans-serif }
+
+/* In a window of its own the system draws the frame, the corners and the shadow. */
+.console-root :is(.console-shell,.setup-shell) { border:0; border-radius:0 }
+.console-root .panel-crash { position:fixed; inset:auto; top:50%; left:50%; transform:translate(-50%,-50%) }
+
+/* Rail */
+.console-rail {
+  grid-area:1/1/-1/2; z-index:2; display:flex; flex-direction:column; min-height:0; padding:0 12px 14px;
+  background:linear-gradient(color-mix(in srgb,var(--sky-b) 46%,var(--ui-shell)),var(--ui-shell) 300px); border-right:1px solid var(--ui-stroke);
+  -webkit-app-region:drag; user-select:none;
 }
-.console-shell .panel-title {font-size:16px; gap:10px}
-.console-shell .panel-title svg {color:#cab7ff}
-.console-shell .panel-title span {font-size:13px; color:#b6abc9;font-weight:500}
-.console-shell .panel-header-actions {gap:4px;-webkit-app-region:no-drag}
-.console-shell .panel-header-actions button {height:32px; width:32px; display:grid; place-items:center}
-.console-shell .panel-tabs {
-  display:flex; flex-direction:column; align-items:stretch; gap:6px; padding:20px 10px;
-  background:linear-gradient(170deg,#302b42,#282536); border-right:1px solid #ffffff14;
-  overflow:auto; scrollbar-width:thin; user-select:none;
+.console-shell .panel-title { display:flex; align-items:center; gap:9px; height:56px; padding:0 10px; flex:none; color:var(--ui-accent) }
+.console-shell .panel-title strong { font-size:15px; font-weight:650; letter-spacing:.04em; color:var(--ui-text); white-space:nowrap }
+.brand-spark { fill:#efac62 }
+.console-shell .role-card {
+  position:relative; display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:11px; width:100%; padding:9px 8px 9px 9px; margin-bottom:16px; flex:none;
+  text-align:start; border:1px solid var(--ui-stroke); border-radius:17px; background:var(--ui-surface); box-shadow:var(--lift-1); transition:border-color .16s,background-color .16s;
 }
+.console-shell .role-card:enabled:hover { border-color:color-mix(in srgb,var(--ui-accent) 50%,transparent) }
+.console-shell .role-card:disabled { opacity:1 }
+/* The arrows share the line of the name, so a model name has the whole width. */
+.role-card bdi { display:block; padding-inline-end:20px; font-size:14.5px; font-weight:650; line-height:1.35; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.role-card small { display:flex; align-items:center; gap:6px; margin-top:2px; font-size:12px; line-height:1.4; color:var(--ui-muted); white-space:nowrap }
+.role-card small span { min-width:0; overflow:hidden; text-overflow:ellipsis }
+.role-card small::before { content:""; flex:none; width:7px; height:7px; border-radius:50%; background:var(--ui-faint) }
+.role-card[data-kind=here][data-online] small::before { background:#2fb983 }
+.role-card:is([data-kind=draft],[data-kind=away]) small::before { background:#e79b3c }
+.role-card > svg { position:absolute; right:10px; top:15px; color:var(--ui-faint) }
+.role-face {
+  position:relative; display:grid; place-items:center; flex:none; width:44px; height:44px; overflow:hidden; border-radius:14px;
+  color:var(--ui-on-accent); background:linear-gradient(155deg,var(--sky-a),var(--sky-c));
+}
+.role-face img { width:100%; height:100%; object-fit:cover; object-position:top }
+.role-face b { font:700 20px/1 var(--font-display); color:var(--ui-ink) }
+.console-shell .panel-tabs { flex:1; display:flex; flex-direction:column; gap:3px; min-height:0; padding:0; background:none; overflow:auto; scrollbar-width:none }
 .console-shell .panel-tabs button {
-  gap:11px; padding:12px 13px; font-size:14px; line-height:21px; justify-content:flex-start;
-  color:#c6c0da; white-space:nowrap; flex-shrink:0;
+  display:flex; align-items:center; justify-content:flex-start; gap:12px; min-width:0; padding:10px 13px; flex:none; border:0; border-radius:13px; background:none;
+  color:var(--ui-muted); font-size:14px; font-weight:500; line-height:1.45; text-align:start; overflow-wrap:anywhere; transition:background-color .16s,color .16s;
 }
-.console-shell .panel-tabs button:hover {background:#ffffff0c;color:white}
-.console-shell .panel-tabs button.active {color:#eee7ff;background:#514568}
-.console-shell .panel-tabs button.active svg {color:#d8c1ff}
-.console-shell .panel-tabs button:last-child {margin-top:auto}
-.console-shell .panel-body {
-  min-width:0; min-height:0; padding:22px 26px 28px;
-  background:linear-gradient(135deg,#332f46 0%,#2c293d 54%,#282537 100%);
-  overflow:auto; scrollbar-gutter:stable;
+.console-shell .panel-tabs button:hover { background:color-mix(in srgb,var(--ui-accent) 8%,transparent); color:var(--ui-text) }
+.console-shell .panel-tabs button.active { background:var(--ui-surface); color:var(--ui-ink); font-weight:650; box-shadow:var(--lift-1) }
+[data-mode=dark] .console-shell .panel-tabs button.active { background:var(--ui-tint) }
+.nav-dot { width:8px; height:8px; margin-inline-start:auto; border-radius:50%; background:var(--ui-accent) }
+.console-shell .panel-tabs button:last-child { margin-top:auto }
+.console-shell .panel-tabs [data-skins-tab] { margin-top:15px }
+.console-shell ::-webkit-scrollbar { width:10px; height:10px }
+.console-shell ::-webkit-scrollbar-thumb { border:3px solid transparent; border-radius:99px; background:color-mix(in srgb,var(--ui-text) 22%,transparent) content-box }
+.console-shell ::-webkit-scrollbar-thumb:hover { background-color:color-mix(in srgb,var(--ui-text) 38%,transparent) }
+
+/* Header */
+.console-shell .panel-header {
+  grid-area:1/2/2/3; z-index:3; display:flex; align-items:center; justify-content:flex-end; gap:16px; min-width:0; padding:0 14px 0 30px;
+  border:0; background:none; cursor:default; -webkit-app-region:drag; user-select:none;
 }
-.console-shell[data-page="studio"] .panel-body {padding:0;overflow:hidden;scrollbar-gutter:auto}
-.console-shell .console-page-title {font-size:19px;letter-spacing:.4px;line-height:28px;margin:0 0 17px}
-.console-shell .panel-card {padding:16px 17px; gap:12px; background:#ffffff08; border-radius:15px}
+.console-shell .panel-header h1 { margin:0 auto 0 0; min-width:0; font:700 23px/1.3 var(--font-display); letter-spacing:.02em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.console-actions { display:flex; align-items:center; gap:7px; flex:none; -webkit-app-region:no-drag }
+.console-shell .desk-find {
+  display:flex; align-items:center; gap:8px; height:34px; padding:0 8px 0 12px; margin-right:4px; border:1px solid var(--ui-stroke); border-radius:99px;
+  background:var(--veil); color:var(--ui-muted); font-size:12.5px; transition:color .16s,border-color .16s;
+}
+.console-shell .desk-find:hover { color:var(--ui-ink); border-color:color-mix(in srgb,var(--ui-accent) 40%,transparent) }
+.desk-find kbd { padding:1px 7px; border-radius:99px; font:11px/1.6 "Segoe UI",sans-serif; background:color-mix(in srgb,var(--ui-text) 8%,transparent) }
+.console-shell .panel-header .ui-language { position:relative; display:grid; place-items:center; width:34px; height:34px; border-radius:11px; color:var(--ui-muted) }
+.console-shell .panel-header .ui-language:hover { background:var(--ui-shine); color:var(--ui-ink) }
+.console-shell .panel-header .ui-language:focus-within { outline:2px solid var(--ui-accent) }
+.console-shell .panel-header .ui-language select[data-ui-language] { position:absolute; inset:0; width:100%; max-width:none; height:100%; padding:0; opacity:0; cursor:pointer }
+
+/* Draws faces for the switcher out of sight. It has to stay inside the window,
+   because a frame outside it would be paused by the browser. */
+.face-painter { position:absolute; left:0; bottom:0; z-index:-1; width:150px; height:150px; opacity:0; pointer-events:none }
+.face-painter .cs-pixi,.face-painter iframe { display:block; width:100%; height:100%; border:0 }
+
+/* Page */
+.page-stars { grid-area:1/2/-1/3; position:relative; z-index:0; overflow:hidden; pointer-events:none; color:color-mix(in srgb,var(--ui-accent) 30%,transparent) }
+.page-stars .star-dial { left:auto; top:auto; right:-190px; bottom:-230px; width:640px; height:640px; transform:none }
+.console-shell .panel-body { z-index:1 }
+.console-shell .panel-body { grid-area:2/2/3/3; min-width:0; min-height:0; padding:12px 30px 30px; overflow:auto; scrollbar-gutter:stable }
+.console-shell[data-page=home] .panel-body { grid-area:1/2/-1/3; padding:0; overflow:hidden; scrollbar-gutter:auto }
+.console-shell[data-page=studio] .panel-body { grid-area:1/2/-1/3; padding:0; overflow:hidden; scrollbar-gutter:auto }
+@media (prefers-reduced-motion:no-preference) {
+  .console-shell .panel-body { animation:page-in .24s ease-out }
+  @keyframes page-in { from { opacity:0; transform:translateY(5px) } }
+}
 .console-shell .panel-toast {
-  position:absolute; z-index:10; top:55px; left:50%; transform:translateX(-50%);
-  background:#284a44; pointer-events:none; max-width:76%; box-shadow:0 3px 14px #0003;
+  position:absolute; z-index:12; bottom:24px; left:calc(var(--rail) + (100% - var(--rail))/2); transform:translateX(-50%); max-width:min(480px,72%);
+  margin:0; padding:10px 18px; border:0; border-radius:14px; pointer-events:none; text-align:center; font-size:13px; line-height:1.5; overflow-wrap:anywhere;
+  color:var(--ui-canvas); background:var(--ui-text); box-shadow:var(--lift-2);
 }
-.console-shell .panel-body .panel-section-stack {gap:14px}
-.console-shell .panel-body .panel-section-stack>* {min-width:0}
-.console-shell :is(.panel-icon-btn,.panel-tabs button):focus-visible {outline:2px solid #c9afff;outline-offset:-2px}
-.console-shell .panel-body .card-label {font-size:14px}
-.console-shell .panel-body :is(input,textarea,select) {min-width:0;max-width:100%}
-.console-shell .panel-body .toggle-row {gap:12px}
-.console-shell .panel-body .toggle-row input {flex-shrink:0}
-@media(min-width:950px) {
-  .console-shell:is([data-page="skins"],[data-page="feed"]) .panel-body>.panel-section-stack {
-    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;
-  }
-  .console-shell[data-page="settings"] .panel-body>.panel-section-stack {
-    display:grid; grid-template-columns:minmax(0,1.13fr) minmax(0,1fr);align-items:start;
-  }
-  .console-shell[data-page="settings"] .panel-body>.panel-section-stack>:first-child {grid-row:1 / span 10;grid-column:1;
-    position:sticky;top:0;max-height:calc(min(752px,100vh) - 100px);overflow:auto;scrollbar-width:thin}
-  .console-shell[data-page="settings"] .panel-body>.panel-section-stack>:not(:first-child) {grid-column:2}
-  .console-shell .voice-settings :is(.voice-engines,.voice-presets) {grid-template-columns:repeat(3,minmax(0,1fr))}
+.console-shell .panel-toast:has(button) { display:flex; align-items:center; gap:14px; padding:7px 8px 7px 18px; pointer-events:auto }
+.console-shell .panel-toast button { flex:none; padding:4px 13px; border:0; border-radius:9px; font-weight:650; color:inherit; background:color-mix(in srgb,var(--ui-canvas) 18%,transparent) }
+.console-shell .panel-toast button:hover { background:color-mix(in srgb,var(--ui-canvas) 30%,transparent) }
+
+/* A change of character. The scene is the home page's own, so nothing jumps
+   when the page underneath takes over. */
+.arrival { grid-area:1/2/-1/3; z-index:6; position:relative; overflow:hidden; isolation:isolate; color:var(--ui-text); background:var(--ui-canvas) }
+.arrival .her-sky { z-index:-1 }
+.arrival .desk-initial { animation:none }
+.arrival-line { position:relative; display:block; width:min(180px,60%); height:3px; border-radius:99px; overflow:hidden; background:color-mix(in srgb,var(--ui-accent) 16%,transparent) }
+.arrival-line::after { content:""; position:absolute; inset:0 60% 0 0; border-radius:99px; background:var(--ui-accent) }
+.role-card[data-kind=arriving] .role-face::after {
+  content:""; position:absolute; inset:0; border-radius:inherit; box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--ui-accent) 60%,transparent);
 }
-@media(max-width:1020px) {
-  .glass-panel.console-shell {--rail:75px}
-  .console-shell .panel-tabs {padding:14px 6px}
-  .console-shell .panel-tabs button {font-size:11px;gap:4px;flex-direction:column;padding:9px 0}
-  .console-shell:not([data-page=studio]) .panel-body {padding:16px}
-}
-@media(max-width:670px){
-  .glass-panel.console-shell {grid-template-columns:minmax(0,1fr); grid-template-rows:44px 54px minmax(0,1fr)}
-  .console-shell .panel-tabs {grid-row:2;flex-direction:row;justify-content:space-between;gap:2px;padding:0 5px}
-  .console-shell .panel-tabs button {flex:1;line-height:16px;padding:6px 1px;gap:2px}
-  .console-shell .panel-tabs button:last-child {margin:0}
-  .console-shell .panel-tabs button span {font-size:10px}
+@media (prefers-reduced-motion:no-preference) {
+  .arrival { animation:arrive .26s ease-out }
+  .arrival[data-leaving] { opacity:0; transition:opacity .28s ease-in; pointer-events:none }
+  .arrival-line::after { animation:arrival-run 1.15s cubic-bezier(.5,.1,.4,.95) infinite }
+  .role-card[data-kind=arriving] .role-face::after { animation:arrival-pulse .8s ease-in-out infinite alternate }
+  @keyframes arrive { from { opacity:0 } }
+  @keyframes arrival-run { from { transform:translateX(-110%) } to { transform:translateX(280%) } }
+  @keyframes arrival-pulse { to { opacity:.25 } }
 }
 
-/* Keep address, key and consent together even on a small desktop. */
-.console-shell .connection-card {
-  gap:14px; color:#e7e2f7; font-size:13px; line-height:1.55;
-  overflow-wrap:anywhere; scrollbar-color:#756991 transparent;
+/* What she says, or why something failed, while the console covers her speech
+   bubble. It comes from her picture in the rail and stays clear of the page. */
+.console-caption {
+  position:absolute; z-index:11; top:12px; left:calc(var(--rail) + 14px); display:flex; align-items:center; gap:10px; min-height:44px;
+  max-width:min(520px,calc(100% - var(--rail) - 300px)); padding:8px 18px 9px; border:1px solid var(--ui-line); border-radius:17px; pointer-events:none;
+  background:var(--ui-surface); box-shadow:var(--lift-2); color:var(--ui-text);
 }
-.connection-card > * { min-width:0; flex-shrink:0 }
-.connection-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap }
-.connection-heading .ghost-btn { color:#e4d8ff; background:#bb9afe15; border-color:#b390ff48 }
-.connection-heading .ghost-btn:hover { background:#bb9afe29 }
-.connection-card .field-row { gap:5px; font-size:13px; color:#eeeaff }
-.connection-card .field-row :is(input,select) { font-size:13px; padding:8px 10px; min-height:36px }
-.connection-card .field-row input::placeholder { color:#aea5c4 }
-.connection-card .field-row small, .connection-host {
-  font-size:12px; color:#c9c1de; line-height:1.55;
+.console-caption::before {
+  content:""; position:absolute; left:-6px; top:50%; width:11px; height:11px; margin-top:-5px; rotate:45deg; border:solid var(--ui-line); border-width:0 0 1px 1px; background:inherit;
 }
-.connection-host { margin-top:-5px }
-.connection-host code {
-  margin-top:2px; display:block; user-select:text; color:#ded8f1;
-  font:12px/1.5 "Cascadia Mono",Consolas,monospace; overflow-wrap:anywhere;
+.console-caption > svg { flex:none; color:var(--ui-ink) }
+.console-caption p { margin:0; font-size:14.5px; line-height:1.5; overflow-wrap:anywhere }
+.console-caption small { display:block; font-size:12.5px; color:var(--ui-muted) }
+@media (prefers-reduced-motion:no-preference) {
+  .console-caption { transform-origin:0 50%; animation:caption-in .22s cubic-bezier(.2,.8,.2,1) }
+  @keyframes caption-in { from { opacity:0; transform:scale(.94) } }
 }
-.connection-card .primary-btn { min-height:38px; gap:7px; font-size:13px }
-.connection-card :is(button, input, select):disabled { opacity:.56; cursor:not-allowed; filter:none }
-.connection-card :is(button, summary, input, select):focus-visible {
-  outline:2px solid #d2baff; outline-offset:2px;
+
+/* Dialogs */
+.console-shell .desk-dialog {
+  -webkit-app-region:no-drag; display:none; position:fixed; inset:0; margin:auto; width:min(460px,92vw); max-height:min(82vh,600px); padding:22px 24px;
+  border:1px solid var(--ui-line); border-radius:22px; color:var(--ui-text); background:var(--ui-surface); box-shadow:var(--lift-2);
+  font:inherit; font-size:14px; overflow:auto; overflow-wrap:anywhere; user-select:text;
 }
-.connection-card [role="alert"] { color:#ffc3c3 }
-.connection-saved { color:#89f3c9 }
-.connection-current { color:#c9c1de; font-size:12px; margin-top:-6px }
-.connection-current strong { font-weight:500; color:#f4f0ff }
-.connection-presets { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px }
-.connection-presets button[aria-pressed="true"] {
-  background:#cbbaff; border-color:#cbbaff; color:#30234a; font-weight:600;
+.console-shell .desk-dialog[open] { display:flex; flex-direction:column; gap:14px }
+.console-shell .desk-dialog::backdrop { background:color-mix(in srgb,var(--ui-text) 34%,transparent) }
+[data-mode=dark] .console-shell .desk-dialog::backdrop { background:#0009 }
+.desk-dialog > :not(.desk-list) { flex-shrink:0 }
+.desk-dialog header { display:flex; align-items:center; justify-content:space-between; gap:10px }
+.desk-dialog header h2 { margin:0; font:700 20px/1.45 var(--font-display); color:var(--ui-text) }
+.desk-dialog > p,.desk-dialog blockquote { margin:0; font-size:13px; line-height:1.75; white-space:pre-wrap; color:var(--ui-muted) }
+.desk-dialog > p[role=alert] { color:var(--bad) }
+.desk-dialog blockquote { padding:12px 15px; border-radius:13px; color:var(--ui-text); background:var(--ui-field) }
+.desk-dialog .desk-confirm { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:9px; margin-top:4px }
+.desk-filter {
+  display:flex; align-items:center; gap:9px; min-width:0; padding:0 13px; border:1px solid var(--ui-stroke); border-radius:13px; background:var(--ui-field); color:var(--ui-muted);
 }
-.connection-advanced { font-size:12px; color:#dbd1f5 }
-.connection-advanced summary { cursor:pointer; padding:3px 0 }
-.connection-advanced summary:hover { color:white }
-.connection-advanced label { margin-top:12px }
-.connection-check { display:flex; align-items:flex-start; gap:8px; cursor:pointer; line-height:1.6 }
-.connection-check input { flex:none; width:15px; height:15px; margin-top:2px; accent-color:#c5abff }
-.connection-warning {
-  display:grid; gap:8px; padding:13px; border-radius:12px; border:1px solid #de94755e;
-  background:#503438; color:#ffe0d6; font-size:12px; line-height:1.65;
+.desk-filter:focus-within { outline:2px solid var(--ui-accent); border-color:transparent }
+.console-shell .desk-filter input { flex:1; width:100%; height:40px; padding:0; border:0; border-radius:0; background:none; outline:none; font-size:13.5px }
+.desk-list { display:flex; flex-direction:column; gap:4px; min-height:76px; margin:0 -6px; padding:3px 6px; overflow:auto }
+.desk-list button {
+  display:flex; align-items:center; gap:12px; padding:10px 13px; border:0; border-radius:13px; background:none; text-align:start; font-size:14px; font-weight:600;
 }
-.connection-warning strong {
-  display:flex; align-items:center; gap:7px; color:#ffbd97; font-size:14px;
+.desk-list button:is(:hover,[aria-selected=true]) { background:var(--ui-tint); color:var(--ui-ink) }
+.desk-list button > span:not(.role-face,.role-stars) { flex:1; min-width:0; overflow-wrap:anywhere }
+.desk-list small { display:block; margin-top:1px; font-size:12.5px; font-weight:400; line-height:1.55; color:var(--ui-muted) }
+.desk-list button > svg { color:var(--ui-faint) }
+
+/* The switcher slides out from under her card in the rail. */
+.console-shell .desk-dialog.role-drawer { inset:10px auto 10px 10px; margin:0; width:min(352px,calc(100vw - 20px)); height:auto; max-height:none; padding:20px 18px 18px }
+.role-drawer .role-list { flex:1; gap:11px; margin:0 -4px; padding:4px }
+.role-tile { position:relative; flex:none; transition:transform .16s }
+.role-tile:hover { transform:translateX(3px) }
+.role-tile:has([aria-pressed=true]) { transform:none }
+.role-drawer .role-tile [data-switch-role] {
+  position:relative; width:100%; min-height:92px; padding:0 46px 0 0; gap:14px; border-radius:18px; overflow:hidden; color:var(--ui-text);
+  background:linear-gradient(100deg,color-mix(in srgb,var(--sky-a) 62%,var(--ui-surface)),color-mix(in srgb,var(--sky-c) 58%,var(--ui-surface)));
+  box-shadow:inset 0 0 0 1px var(--ui-stroke); transition:box-shadow .16s;
 }
-.connection-warning .connection-check {
-  border-top:1px solid #ffffff29; padding-top:10px; color:#fff3e9; font-weight:600;
+.role-drawer .role-tile:hover [data-switch-role] { color:var(--ui-text); box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--ui-accent) 55%,transparent) }
+.role-drawer .role-tile [aria-pressed=true] { box-shadow:inset 0 0 0 2.5px var(--ui-accent) }
+.role-tile .role-face { align-self:stretch; width:96px; height:auto; min-height:92px; border-radius:0; background:none }
+.role-tile .role-face img { position:absolute; inset:4px 0 0; height:calc(100% - 4px); mask-image:linear-gradient(90deg,#000 76%,transparent) }
+.role-tile .role-face b { font-size:38px }
+.role-drawer .role-tile .role-remove {
+  position:absolute; right:9px; bottom:9px; display:grid; place-items:center; width:32px; height:32px; padding:0; border-radius:10px; color:color-mix(in srgb,var(--ui-text) 58%,transparent); background:none;
+  transition:color .16s,background-color .16s;
 }
-.connection-warning input { accent-color:#ffb08a }
-@media(max-width:430px) {
-  .console-shell[data-page="settings"] .panel-body { padding:12px 9px 18px }
-  .console-shell .connection-card { padding:14px 12px; gap:12px }
-  .console-shell .panel-title span { display:none }
-  .connection-heading .ghost-btn { padding:6px 8px }
+.role-drawer .role-tile .role-remove:is(:hover,:focus-visible) { color:var(--bad); background:var(--ui-surface) }
+.role-remove svg { color:inherit }
+.role-stars { position:absolute; inset:0; color:var(--ui-accent); opacity:.5; pointer-events:none }
+.role-stars .star-dial { left:auto; right:-132px; top:50%; width:270px; height:270px; transform:translateY(-52%) }
+.role-tile button > :is(.role-face,.role-words) { position:relative }
+.role-words bdi { display:block; font:700 18px/1.35 var(--font-display) }
+.role-drawer .role-list small { color:color-mix(in srgb,var(--ui-text) 74%,transparent) }
+.role-drawer em { position:absolute; top:9px; right:11px; padding:1px 9px; border-radius:99px; font-size:11.5px; font-style:normal; font-weight:600; line-height:1.6; color:var(--ui-on-accent); background:var(--ui-accent) }
+.console-shell .role-new {
+  display:flex; align-items:center; justify-content:center; gap:8px; min-height:50px; border:1.5px dashed var(--ui-line); border-radius:17px; background:none; font-weight:600; color:var(--ui-ink);
+}
+.console-shell .role-new:hover { background:var(--ui-tint); border-color:var(--ui-accent) }
+/* Deleted lately: quiet until someone looks for it. */
+.role-bin { margin-top:auto; flex:none; font-size:13px; color:var(--ui-muted) }
+.role-bin summary { display:flex; align-items:center; gap:7px; padding:8px 6px; border-radius:10px; cursor:pointer; list-style:none }
+.role-bin summary::-webkit-details-marker { display:none }
+.role-bin summary:hover { color:var(--ui-ink) }
+.role-bin summary > svg { transition:rotate .16s }
+.role-bin[open] summary > svg { rotate:90deg }
+.role-drawer .role-bin summary small { display:inline; margin:0; color:var(--ui-faint) }
+.role-bin > div { display:flex; align-items:center; gap:10px; padding:6px 2px 6px 6px }
+.role-bin .role-face { width:36px; height:36px; border-radius:11px; filter:saturate(.35); opacity:.75 }
+.role-bin .role-face b { font-size:16px }
+.role-bin > div > span:nth-of-type(2) { flex:1; min-width:0 }
+.role-bin bdi { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13.5px; font-weight:600; color:var(--ui-text) }
+.role-drawer .role-bin div small { margin:0; font-size:12px; color:var(--ui-muted) }
+.role-drawer .role-bin button { flex:none; gap:5px; padding:6px 10px; border-radius:10px; font-size:12.5px; color:var(--ui-ink) }
+.role-bin button svg { color:inherit }
+.role-drawer .role-bin .role-erase { padding:7px; color:var(--ui-faint) }
+.role-drawer .role-bin .role-erase:hover { color:var(--bad); background:var(--bad-bg) }
+@media (prefers-reduced-motion:no-preference) {
+  .console-shell .role-drawer[open] { animation:drawer .26s cubic-bezier(.2,.8,.2,1) }
+  .role-tile .role-face img { animation:arrive .35s ease-out }
+  @keyframes drawer { from { opacity:.3; transform:translateX(-26px) } }
+}
+
+@media (max-width:1020px) {
+  .glass-panel.console-shell { --rail:92px }
+  .console-rail { padding-inline:8px }
+  .console-shell .panel-title { justify-content:center; padding:0 }
+  .console-shell .panel-title strong,.role-card > svg { display:none }
+  .console-shell .role-card { grid-template-columns:minmax(0,1fr); justify-items:center; gap:5px; padding:8px 5px; margin-bottom:10px; text-align:center }
+  .role-card > span:last-of-type { max-width:100%; min-width:0 }
+  .role-card bdi { padding:0; font-size:12px }
+  .role-card small { display:none }
+  .console-shell .panel-tabs button { flex-direction:column; justify-content:center; gap:3px; padding:8px 3px; font-size:12px; line-height:1.3; text-align:center; text-wrap:balance }
+  .console-shell .panel-tabs [data-skins-tab] { margin-top:4px }
+  .console-shell .panel-header { padding-left:20px }
+  .console-shell .panel-body { padding:8px 20px 22px }
+}
+@media (max-width:835px) { .desk-find kbd { display:none } .console-shell .desk-find { padding-right:12px } }
+@media (max-width:760px) { .desk-find span { display:none } .console-shell .desk-find { width:34px; padding:0; justify-content:center; margin:0 } }
+@media (max-width:670px) {
+  .glass-panel.console-shell { --rail:0px; grid-template-columns:minmax(0,1fr); grid-template-rows:52px auto minmax(0,1fr) }
+  .console-rail { display:contents }
+  .console-shell .panel-title { display:none }
+  .console-shell .role-card { grid-area:1/1; z-index:4; justify-self:start; grid-template-columns:auto minmax(0,1fr) auto; width:auto; max-width:46vw; margin:0 0 0 8px; padding:4px 9px 4px 4px; align-self:center; gap:8px; border-radius:13px }
+  .role-card .role-face { width:32px; height:32px; border-radius:10px }
+  .role-card > svg { display:block; position:static }
+  .role-card bdi { font-size:13px }
+  .console-shell .panel-header { grid-area:1/1; gap:4px; padding:0 8px }
+  .console-shell .panel-header h1 { display:none }
+  .console-actions { gap:3px }
+  .console-shell .panel-tabs { grid-area:2/1; z-index:3; display:grid; grid-template-columns:repeat(9,minmax(0,1fr)); gap:2px; padding:2px 8px 7px; border-bottom:1px solid var(--ui-stroke) }
+  .console-shell .panel-tabs button { margin:0 !important; padding:6px 1px; font-size:11px }
+  .console-shell .panel-body,.console-shell[data-page=home] .panel-body,.console-shell[data-page=studio] .panel-body { grid-area:3/1 }
+  .console-shell .panel-body { padding:14px 14px 20px }
+  .console-shell[data-page=home] .panel-body { overflow:hidden auto }
+  .arrival { grid-area:3/1/4/2 }
+  .console-caption { top:auto; bottom:14px; left:14px; right:14px; max-width:none }
+  .console-caption::before { display:none }
+  .nav-dot { position:absolute; margin:0; top:5px; right:calc(50% - 16px) }
+  .console-shell .panel-tabs button { position:relative }
+}
+@media (max-width:573px) {
+  .console-shell .panel-tabs { grid-template-columns:repeat(5,minmax(0,1fr)) }
+  .console-shell .panel-tabs button { flex-direction:row; gap:5px; padding:6px 3px }
+  .console-shell .panel-tabs button svg { width:15px; height:15px }
+}
+@media (max-width:405px) {
+  .console-shell .panel-tabs button { flex-direction:column; gap:2px }
+  .console-shell .desk-dialog { padding:16px }
 }

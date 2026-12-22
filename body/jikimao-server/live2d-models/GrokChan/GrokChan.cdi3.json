@@ -1,0 +1,372 @@
+{
+	"Version": 3,
+	"Parameters": [
+		{
+			"Id": "ParamAngleX",
+			"GroupId": "",
+			"Name": "角度 X"
+		},
+		{
+			"Id": "ParamAngleY",
+			"GroupId": "",
+			"Name": "角度 Y"
+		},
+		{
+			"Id": "ParamAngleZ",
+			"GroupId": "",
+			"Name": "角度 Z"
+		},
+		{
+			"Id": "ParamEyeLOpen",
+			"GroupId": "",
+			"Name": "左眼 开闭"
+		},
+		{
+			"Id": "ParamEyeLSmile",
+			"GroupId": "",
+			"Name": "左眼 微笑"
+		},
+		{
+			"Id": "ParamEyeROpen",
+			"GroupId": "",
+			"Name": "右眼 开闭"
+		},
+		{
+			"Id": "ParamEyeRSmile",
+			"GroupId": "",
+			"Name": "右眼 微笑"
+		},
+		{
+			"Id": "ParamEyeBallX",
+			"GroupId": "",
+			"Name": "眼珠 X"
+		},
+		{
+			"Id": "ParamEyeBallY",
+			"GroupId": "",
+			"Name": "眼珠 Y"
+		},
+		{
+			"Id": "ParamBrowLY",
+			"GroupId": "",
+			"Name": "左眉 上下"
+		},
+		{
+			"Id": "ParamBrowRY",
+			"GroupId": "",
+			"Name": "右眉 上下"
+		},
+		{
+			"Id": "ParamBrowLX",
+			"GroupId": "",
+			"Name": "左眉 左右"
+		},
+		{
+			"Id": "ParamBrowRX",
+			"GroupId": "",
+			"Name": "右眉 左右"
+		},
+		{
+			"Id": "ParamBrowLAngle",
+			"GroupId": "",
+			"Name": "左眉 角度"
+		},
+		{
+			"Id": "ParamBrowRAngle",
+			"GroupId": "",
+			"Name": "右眉 角度"
+		},
+		{
+			"Id": "ParamBrowLForm",
+			"GroupId": "",
+			"Name": "左眉 変形"
+		},
+		{
+			"Id": "ParamBrowRForm",
+			"GroupId": "",
+			"Name": "右眉 変形"
+		},
+		{
+			"Id": "ParamMouthForm",
+			"GroupId": "",
+			"Name": "嘴 变形"
+		},
+		{
+			"Id": "ParamMouthOpenY",
+			"GroupId": "",
+			"Name": "嘴 开闭"
+		},
+		{
+			"Id": "ParamCheek",
+			"GroupId": "",
+			"Name": "脸颊泛红"
+		},
+		{
+			"Id": "ParamBodyAngleX",
+			"GroupId": "",
+			"Name": "身体旋转 X"
+		},
+		{
+			"Id": "ParamBodyAngleY",
+			"GroupId": "",
+			"Name": "身体旋转 Y"
+		},
+		{
+			"Id": "ParamBodyAngleZ",
+			"GroupId": "",
+			"Name": "身体旋转 Z"
+		},
+		{
+			"Id": "ParamBreath",
+			"GroupId": "",
+			"Name": "呼吸"
+		},
+		{
+			"Id": "ParamHairFront",
+			"GroupId": "",
+			"Name": "摇动 前发"
+		},
+		{
+			"Id": "ParamHairSide",
+			"GroupId": "",
+			"Name": "摇动 侧发"
+		},
+		{
+			"Id": "ParamHairBack",
+			"GroupId": "",
+			"Name": "摇动 后发"
+		},
+		{
+			"Id": "ParamArmPose",
+			"GroupId": "",
+			"Name": "右手姿势 · 垂手 抬臂 张掌 握斧 看手机 比耶"
+		},
+		{
+			"Id": "ParamReach",
+			"GroupId": "",
+			"Name": "屈肘抬手"
+		},
+		{
+			"Id": "ParamWrist",
+			"GroupId": "",
+			"Name": "手腕转动"
+		},
+		{
+			"Id": "ParamPing",
+			"GroupId": "",
+			"Name": "手机通知"
+		},
+		{
+			"Id": "ParamSparkle",
+			"GroupId": "",
+			"Name": "指尖星光"
+		},
+		{
+			"Id": "ParamScreen",
+			"GroupId": "",
+			"Name": "屏幕反光"
+		},
+		{
+			"Id": "ParamUpperR",
+			"GroupId": "",
+			"Name": "右上臂 · 前抬外展"
+		},
+		{
+			"Id": "ParamArmR",
+			"GroupId": "",
+			"Name": "右臂摆动"
+		},
+		{
+			"Id": "ParamArmL",
+			"GroupId": "",
+			"Name": "左臂摆动"
+		},
+		{
+			"Id": "ParamSweep",
+			"GroupId": "",
+			"Name": "抬腕回转"
+		},
+		{
+			"Id": "ParamWeight",
+			"GroupId": "",
+			"Name": "斧头受力"
+		},
+		{
+			"Id": "ParamX",
+			"GroupId": "",
+			"Name": "斧刃金光"
+		},
+		{
+			"Id": "ParamBuckle",
+			"GroupId": "",
+			"Name": "腰扣金光"
+		},
+		{
+			"Id": "ParamRuby",
+			"GroupId": "",
+			"Name": "红瞳"
+		},
+		{
+			"Id": "ParamDusk",
+			"GroupId": "",
+			"Name": "面部阴影"
+		},
+		{
+			"Id": "ParamShock",
+			"GroupId": "",
+			"Name": "愣眼"
+		},
+		{
+			"Id": "ParamLip",
+			"GroupId": "",
+			"Name": "嘴型 · 说话 微笑 圆口 单牙"
+		},
+		{
+			"Id": "ParamTuft",
+			"GroupId": "",
+			"Name": "呆毛"
+		},
+		{
+			"Id": "ParamWing",
+			"GroupId": "",
+			"Name": "翼饰"
+		},
+		{
+			"Id": "ParamChain",
+			"GroupId": "",
+			"Name": "腰链"
+		},
+		{
+			"Id": "ParamSkirt",
+			"GroupId": "",
+			"Name": "裙摆"
+		},
+		{
+			"Id": "ParamFeeling",
+			"GroupId": "",
+			"Name": "倔强 / 哭脸 / 嘟嘴"
+		},
+		{
+			"Id": "ParamTear",
+			"GroupId": "",
+			"Name": "泪珠滑落"
+		},
+		{
+			"Id": "ParamPuff",
+			"GroupId": "",
+			"Name": "鼓腮"
+		},
+		{
+			"Id": "ParamForge",
+			"GroupId": "",
+			"Name": "斧身凝聚"
+		},
+		{
+			"Id": "ParamRune",
+			"GroupId": "",
+			"Name": "红金魔法阵"
+		},
+		{
+			"Id": "ParamSpin",
+			"GroupId": "",
+			"Name": "符文旋转"
+		},
+		{
+			"Id": "ParamRay",
+			"GroupId": "",
+			"Name": "光柱"
+		},
+		{
+			"Id": "ParamFlash",
+			"GroupId": "",
+			"Name": "掌心星芒"
+		},
+		{
+			"Id": "ParamEmbers",
+			"GroupId": "",
+			"Name": "碎光亮度"
+		},
+		{
+			"Id": "ParamScatter",
+			"GroupId": "",
+			"Name": "碎光扩散"
+		},
+		{
+			"Id": "ParamArmArc",
+			"GroupId": "",
+			"Name": "屈肘抬手 · 连续弧线"
+		},
+		{
+			"Id": "ParamGlee",
+			"GroupId": "",
+			"Name": "笑嘻了 · 大笑"
+		}
+	],
+	"ParameterGroups": [],
+	"Parts": [
+		{
+			"Id": "Weapon_Axe_Toggle",
+			"Name": "Weapon_Axe_Toggle"
+		},
+		{
+			"Id": "Part",
+			"Name": "10_Head_Accessories_OverHair"
+		},
+		{
+			"Id": "Part2",
+			"Name": "09_FrontHair"
+		},
+		{
+			"Id": "Part3",
+			"Name": "08_Mouth_Expressions"
+		},
+		{
+			"Id": "Part4",
+			"Name": "07_Eyes_Detail"
+		},
+		{
+			"Id": "Part5",
+			"Name": "06_Face_Skin"
+		},
+		{
+			"Id": "Part6",
+			"Name": "05_Ribbons_And_Choker"
+		},
+		{
+			"Id": "Part7",
+			"Name": "04_Waist_And_Arms"
+		},
+		{
+			"Id": "Part9",
+			"Name": "02_Torso_And_Neck"
+		},
+		{
+			"Id": "Part10",
+			"Name": "01_Legs_And_Shoes"
+		},
+		{
+			"Id": "Part11",
+			"Name": "00_Back_Layers"
+		},
+		{
+			"Id": "Eye_R",
+			"Name": "Eye_R"
+		},
+		{
+			"Id": "Eye_L",
+			"Name": "Eye_L"
+		},
+		{
+			"Id": "Part8",
+			"Name": "03_Skirt_Front"
+		},
+		{
+			"Id": "Arm_R",
+			"Name": "Arm_R"
+		},
+		{
+			"Id": "Arm_L",
+			"Name": "Arm_L"
+		}
+	]
+}

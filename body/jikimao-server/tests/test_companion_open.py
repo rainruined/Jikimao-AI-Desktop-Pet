@@ -68,12 +68,62 @@ class DesktopActionsTests(unittest.TestCase):
             self.assertEqual(sum(type(c.result()) is str for c in calls), 1)
         self.web.assert_called_once()
 
+    def test_natural_next_reply_after_speech_delay(self):
+        with patch.object(tools.time, "monotonic", return_value=10):
+            question = self.owner.open_url("https://unfamiliar.example/hidden?q=private", turn=2)
+        self.assertEqual(question, "要打开 unfamiliar.example 吗？")
+        with patch.object(tools.time, "monotonic", return_value=135):
+            result = self.owner.confirm_pending_action(turn=3, user_text="嗯，行啊，打开吧！")
+        self.assertIs(type(result), str)
+        self.web.assert_called_once_with("https://unfamiliar.example/hidden?q=private")
+
+    def test_direct_public_request_only_for_exact_requested_address(self):
+        for address, text in (
+            ("news.example.org", "打开 news.example.org"),
+            ("https://news.example.org/", "帮我打开https://NEWS.example.org"),
+            ("https://news.example.org/Article?a=5#top", "Please open news.example.org/Article?a=5#top"),
+            ("https://news.example.org", "news.example.orgを開いてください"),
+            ("https://news.example.org", "news.example.org 열어 줘"),
+        ):
+            with self.subTest(text=text):
+                result = self.owner.open_url(address, user_text=text, turn=1)
+                self.assertIs(type(result), str)
+                self.assertNotIn("Article", result)
+        self.assertEqual(self.web.call_count, 5)
+        self.assertFalse(self.owner._sites.exists())
+        self.assertIsInstance(self.owner.open_url("https://news.example.org", turn=2), tools.ActionPending)
+
+    def test_generated_or_ambiguous_destinations_do_not_use_explicit_address_shortcut(self):
+        for address, text in (
+            ("https://news.example.org", "不要打开 news.example.org"),
+            ("https://news.example.org", "他说「打开 news.example.org」"),
+            ("https://news.example.org", "能打开 news.example.org？"),
+            ("https://news.example.org", "上次打开的 news.example.org"),
+            ("https://news.example.org", "打开 news.example.org 和其他的"),
+            ("https://news.example.org", "打开 news.example.org?"),
+            ("https://news.example.org/Article", "open news.example.org/article"),
+            ("https://news.example.org/?redirect=foreign", "open news.example.org"),
+            ("https://news.example.org/hidden", "打开 news.example.org"),
+            ("https://news.example.org", "open https://news.example.org.evil.com"),
+            ("https://news.example.org", "open https://news.example.org@other.org"),
+            ("https://other.org", "open https://news.example.org@other.org"),
+            ("https://127.0.0.1", "open 127.0.0.1"),
+            ("https://router.lan", "open router.lan"),
+            ("https://localhost", "open localhost"),
+            ("https://news.example.org:8443", "open news.example.org:8443"),
+            ("http://news.example.org", "open http://news.example.org"),
+        ):
+            with self.subTest(text=text):
+                result = tools.DesktopActions().open_url(address, turn=1, user_text=text)
+                self.assertIsInstance(result, tools.ActionPending)
+        self.web.assert_not_called()
+
     def test_deny_timeout_cancel_other_reply(self):
         for answer in ("算了", "好像是", "对方说「确认」", "", "不要打开", "好，但是不行", "OK; no", None):
             self.owner.open_url("https://unknown.example", turn=10)
             self.assertIsInstance(self.owner.confirm_pending_action(turn=11, user_text=answer), tools.ActionFailure)
             self.assertIsInstance(self.owner.confirm_pending_action(turn=11, user_text="好"), tools.ActionFailure)
-        with patch.object(tools.time, "monotonic", side_effect=[10, 55]):
+        with patch.object(tools.time, "monotonic", side_effect=[10, 3610]):
             self.owner.open_url("https://unknown.example", turn=10)
             self.assertIsInstance(self.owner.confirm_pending_action(turn=11, user_text="好"), tools.ActionFailure)
         self.owner.open_url("https://unknown.example", turn=10)

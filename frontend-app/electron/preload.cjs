@@ -3,6 +3,9 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
 const agy = process.argv.includes("--jikimao-brain=agy");
+// Absent when a newer page is loaded into an app that is still running from before
+// an update. The page then keeps the console inside the pet's window.
+const consoleWindow = !agy && process.isMainFrame && process.argv.includes("--jikimao-console-window");
 function subscribe(channel, callback) {
   const listener = (_event, value) => callback(value);
   ipcRenderer.on(channel, listener);
@@ -38,8 +41,8 @@ contextBridge.exposeInMainWorld("petApi", {
   updateModelRect: (rect, mesh = false) => {
     ipcRenderer.send("jkm-model-rect", rect || null, Boolean(mesh));
   },
-  setOverlayOpen: (open, mode) => {
-    ipcRenderer.send("jkm-set-overlay", Boolean(open), mode);
+  setOverlayOpen: (open, mode, panelReady = true) => {
+    ipcRenderer.send("jkm-set-overlay", Boolean(open), mode, Boolean(panelReady));
   },
   clearHover: () => {
     ipcRenderer.send("jkm-clear-hover");
@@ -51,6 +54,21 @@ contextBridge.exposeInMainWorld("petApi", {
     ipcRenderer.send("jkm-pet-context-menu", state || {});
   },
   selectLive2D: (folder) => ipcRenderer.invoke("jkm-select-live2d", folder),
+  ...(!agy && process.isMainFrame ? {
+    // A click in the console's own window is confirmed by the main process.
+    openKeyPage: provider => consoleWindow || navigator.userActivation?.isActive
+      ? ipcRenderer.invoke("jkm-open-key-page", provider)
+      : Promise.resolve(false),
+  } : {}),
+  ...(consoleWindow ? {
+    consoleWindow: {
+      show: color => ipcRenderer.send("jkm-console", "show", color),
+      minimize: () => ipcRenderer.send("jkm-console", "minimize"),
+      close: () => ipcRenderer.send("jkm-console", "close"),
+      onFront: cb => subscribe("jkm-console-front", cb),
+    },
+    setPetAway: away => ipcRenderer.send("jkm-pet-away", Boolean(away)),
+  } : {}),
   onPetAction: (cb) => {
     const handler = (_ev, action) => cb(action);
     ipcRenderer.on("jkm-pet-action", handler);

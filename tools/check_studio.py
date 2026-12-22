@@ -6,13 +6,24 @@ from check_starcat import smoke, skins
 
 FIXTURE = rig.FIXTURE + r"""
 window.byText=(sel,text)=>Array.from(document.querySelectorAll(sel)).find(b=>b.textContent===text);
+window.activeRole="gemini";
 petApi.previewMode=true;
 petApi.selectLive2D=async folder=>folder?null:'fixture.model3.json';
 const petFetch=window.fetch;
 window.fetch=async(url,opts)=>{
   if(typeof url==="string" && url.includes("/api/jkm/studio")){
-    const db={owner:"gemini",active:"gemini",default_address:"ご主人様",default_persona:"极其猫（Gemini Chan）和你一起看视频。",models:catalog,roles:[
-        {id:"gemini",name:"极其猫",persona:"",address_as:"",models:catalog.slice(0,2).map(x=>x.name),selected:catalog[0].name}
+    const other=catalog[2]??{...catalog[1],name:"other",label:"双马尾",imported:true,outfit:undefined};
+    const spare={...catalog[1],name:"spare",label:"围巾",imported:true,outfit:undefined};
+    if(url.endsWith("/switch")){
+      const {role_id,active_role_id}=JSON.parse(opts.body);
+      if(active_role_id!==activeRole)return Response.json({},{status:409});
+      window.activeRole=role_id;
+      return Response.json({active:role_id});
+    }
+    const db={owner:"gemini",active:activeRole,default_address:"ご主人様",default_persona:"极其猫（Gemini Chan）和你一起看视频。",
+      models:[...catalog.slice(0,2),other,spare],roles:[
+        {id:"gemini",name:"极其猫",persona:"",address_as:"",models:catalog.slice(0,2).map(x=>x.name),selected:catalog[0].name},
+        {id:"other",name:"另一位伙伴",persona:"喜欢夜空",models:[other.name],selected:other.name}
     ]};
     if(url.endsWith("/import"))return Response.json({item:{...catalog[1],name:"fixture",label:"试衣服",imported:true,
       emotionMap:{joy:4},touch:{head:"TapHead",body:"TapBody"},outfit:undefined}});
@@ -27,6 +38,9 @@ window.fetch=async(url,opts)=>{
     }
     return Response.json(db);
   }
+  if(typeof url==="string" && url.includes("/api/jkm/llm-config"))
+    return Response.json({role_id:activeRole,role_name:activeRole,active_role_id:activeRole,connection_revision:"1",base_url:"",model:"",
+      needs_key:true,connection_roles:[{id:"gemini",name:"极其猫",needs_setup:true},{id:"other",name:"另一位伙伴",needs_setup:true}]});
   return petFetch(url,opts);
 };
 window.input=(sel,val)=>{
@@ -46,11 +60,36 @@ PROGRAM = rig.PROGRAM.split("  await delay(550);")[0] + r"""
     result.frames[name]=await js("Array.from(document.querySelectorAll('.cs-scroll,.cs-window')).map(el=>[el.clientWidth,el.scrollWidth,el.clientHeight,el.scrollHeight])");
   };
   win.setContentSize(1120,760);
+  const meet=async(id,model)=>{
+    await js("window.rig=null;window.pixi=null;ws.emit({type:'set-model-and-conf',conf_uid:'"+id+"',conf_name:'"+id+"',model_info:catalog["+model+"]});true");
+    await wait("modelRefs() && !!window.pixi");
+  };
+  const switchTo=async(id,model)=>{
+    const count=await js("stats.connections");
+    await js("document.querySelector('[data-role-picker]').click();true");
+    await wait("!!document.querySelector('[data-switch-role="+id+"]')");
+    await js("document.querySelector('[data-switch-role="+id+"]').click();true");
+    await wait("stats.connections>"+count+" && activeRole==='"+id+"'");
+    await meet(id,model);
+    await wait("!document.querySelector('.arrival') && document.querySelector('.cs-window')?.dataset.studioRole==='"+id+"'");
+  };
+  await meet("gemini",0);
   await js("rig.autoUpdate=true;pixi.start();action('open-panel');true");
   await wait("!!document.querySelector('.studio-entry')");
   await js("document.querySelector('.studio-entry').click();true");
-  await wait("document.querySelectorAll('.cs-card img').length===catalog.length");
+  await wait("document.querySelectorAll('.cs-card img').length===2");
   await shot("closet");
+  await js("window.previousPreview=document.querySelector('.cs-pixi iframe');true");
+  if(await js("!!document.querySelector('.cs-window select, .cs-picker')"))result.errors.push("second character picker");
+  await switchTo("other",1);
+  await wait("!previousPreview.isConnected && document.querySelectorAll('.cs-card img').length===1 && document.querySelector('.cs-row small').textContent==='1' && !document.querySelector('.cs-caption button')");
+  await shot("other-role");
+  if(await js("!!byText('footer button','仅保存') || !!window.saved"))result.errors.push("saving for later offered to the character on the desktop");
+  await js("byText('nav button','表情动作').click();true");
+  await wait("!!document.querySelector('.cs-bind-grid') && document.querySelector('.cs-chips').childElementCount===(catalog[2]??catalog[1]).expressions.length");
+  await switchTo("gemini",0);
+  await js("byText('nav button','表情动作').click();true");
+  await wait("!!byText('.cs-chips button','挥手') && !document.querySelector('.cs-bind-grid')");
   await js("byText('nav button','角色设定').click();true");
   await wait("document.querySelector('.cs-label textarea')?.value.includes('Gemini Chan') && document.querySelector('.cs-label input')?.placeholder.includes('ご主人様')");
   await js("input('.cs-label input','队长');input('.cs-label textarea','对风铃的声音很敏锐。');true");
@@ -67,14 +106,20 @@ PROGRAM = rig.PROGRAM.split("  await delay(550);")[0] + r"""
   await js("byText('.cs-chips button','挥手').click();true");
   await shot("reactions");
   await js("document.querySelector('.cs-create').click();true");
-  await wait("!!document.querySelector('.cs-label input')");
+  await wait("!!document.querySelector('.cs-label input') && !!document.querySelector('.cs-no-outfit') && !document.querySelector('.cs-pixi iframe')");
+  if(!await js("document.querySelector('.cs-window').dataset.kind==='draft' && document.querySelector('.role-card').dataset.kind==='draft'"))result.errors.push("console does not follow the draft");
   await js("input('.cs-label input','小夜');input('.cs-label textarea','喜欢在夜晚看星星的天文社学姐。话不多，但总能发现镜头里藏着的小细节。一起看视频时从不剧透。');true");
   await shot("new-role");
   await wait("!document.querySelector('.cs-preview-state')");
   await js("byText('nav button','立绘衣橱').click();true");
-  await wait("!!document.querySelector('.cs-import button')");
+  await wait("!!document.querySelector('.cs-import button') && !document.querySelector('.cs-card') && document.querySelector('.cs-row small').textContent==='0'");
+  await wait("document.querySelectorAll('.cs-unassigned button').length===1 && document.querySelector('.cs-unassigned span').textContent==='围巾'");
   await js("document.querySelector('.cs-import button').click();true");
-  await wait("document.querySelectorAll('.cs-card img').length===catalog.length+1");
+  await wait("document.querySelectorAll('.cs-card img').length===1 && document.querySelector('.cs-caption b').textContent==='试衣服'");
+  await js("document.querySelector('.cs-unassigned').open=true;byText('.cs-unassigned button','只绑定').click();true");
+  await wait("document.querySelectorAll('.cs-card img').length===2 && !!byText('.cs-model-line button','解绑')");
+  await js("byText('.cs-model-line button','解绑').click();true");
+  await wait("document.querySelectorAll('.cs-card').length===1 && document.querySelector('.cs-caption b').textContent==='试衣服'");
   await js("byText('nav button','表情动作').click();true");
   await wait("!!document.querySelector('.cs-bind-grid')");
   await js("input('.cs-label input','制服');document.querySelector('.cs-scroll').scrollTop=2000;true");
@@ -82,14 +127,16 @@ PROGRAM = rig.PROGRAM.split("  await delay(550);")[0] + r"""
   await js("byText('.cs-scroll button','保存立绘绑定').click();true");
   await wait("window.bindings?.label==='制服' && !document.querySelector('.cs-primary').disabled");
   await js("document.querySelector('footer .cs-primary').click();true");
-  await wait("window.saved?.activate && saved.profile.name==='小夜' && saved.profile.models.length===1 && saved.profile.selected==='fixture' && stats.connections===2");
-  await js("ws.emit({type:'set-model-and-conf',model_info:catalog[1]});true");
-  await wait("modelRefs()");
+  await wait("window.saved?.activate && saved.profile.name==='小夜' && saved.profile.models.length===1 && saved.profile.selected==='fixture' && stats.connections===4 && !!document.querySelector('[data-arrival=role_1]')");
+  // The newcomer arrives with the studio still open, so her model can be connected next.
+  await js("window.activeRole='gemini';true");
+  await meet("gemini",1);
+  await js("action('open-panel');true");
   win.setContentSize(840,610);
   await js("action('open-panel');true");
   await wait("!!document.querySelector('.studio-entry')");
   await js("document.querySelector('.studio-entry').click();true");
-  await wait("document.querySelectorAll('.cs-card img').length===catalog.length");
+  await wait("document.querySelectorAll('.cs-card img').length===2");
   await shot("small");
   await js("window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',cancelable:true}));true");
   await delay(400);
@@ -98,16 +145,18 @@ PROGRAM = rig.PROGRAM.split("  await delay(550);")[0] + r"""
   await js("action('open-panel');true");
   await wait("!!document.querySelector('.glass-panel') && !!document.querySelector('.studio-entry')");
   await js("document.querySelector('.studio-entry').click();true");
-  await wait("document.querySelectorAll('.cs-card img').length===catalog.length");
-  await js("document.querySelectorAll('.cs-card')[1].click();true");
-  await wait("!!byText('.cs-model-line button','穿上这套') && !byText('.cs-model-line button','穿上这套').disabled");
-  await js("byText('.cs-model-line button','穿上这套').click();true");
-  await wait("!!document.querySelector('.cs-wearing')");
+  await wait("document.querySelectorAll('.cs-card img').length===2");
+  await js("document.querySelector('.cs-card[data-outfit=jikimao]').click();true");
+  await wait("!!document.querySelector('.cs-card[data-outfit=jikimao][aria-pressed=true]') && !!document.querySelector('.cs-wearing[data-pending=true]') && !!document.querySelector('footer .cs-primary:enabled')");
+  await js("byText('nav button','角色设定').click();true");
+  await wait("!!document.querySelector('.cs-label textarea')");
+  await js("byText('nav button','立绘衣橱').click();true");
+  await wait("!!document.querySelector('.cs-card[data-outfit=jikimao][aria-pressed=true]')");
   await js("document.querySelector('footer .cs-primary').click();true");
   await wait("!document.querySelector('.cs-window') && window.saved?.profile.selected==='jikimao'");
   await delay(500);
   result.stats=await js("({...stats})");
-  if(result.stats.connections!==2)result.errors.push("hot swap reset session");
+  if(result.stats.connections!==4)result.errors.push("hot swap reset session");
   if(result.stats.screen||result.stats.audio)result.errors.push("unexpected capture");
   done(result.errors.length?3:0);
 }).catch(e=>{result.failure=String(e).slice(0,290);done(4)});

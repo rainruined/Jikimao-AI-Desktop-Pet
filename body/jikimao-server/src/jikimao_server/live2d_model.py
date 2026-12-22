@@ -2,7 +2,7 @@ import json
 import chardet
 from loguru import logger
 
-from .skin_library import with_outfit
+from .skin_library import ORBIT_NAME, orbit_model, with_outfit
 
 # This class will only prepare the payload for the live2d model
 # the process of sending the payload should be done by the caller
@@ -134,6 +134,9 @@ class Live2dModel:
         )
 
         if matched_model is None:
+            if model_name == ORBIT_NAME:
+                # The client bundles this fallback even in a Live2D-only wardrobe.
+                return orbit_model()
             logger.critical(f"Unable to find {model_name} in {self.model_dict_path}.")
             raise KeyError(
                 f"{model_name} not found in model dictionary {self.model_dict_path}."

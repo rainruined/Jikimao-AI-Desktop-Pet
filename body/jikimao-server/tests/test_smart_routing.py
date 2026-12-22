@@ -76,6 +76,55 @@ class RoutingTests(unittest.IsolatedAsyncioTestCase):
         ll = brain or self.brain
         return [p async for p in ll.chat_completion(messages or [{"role": "user", "content": "hello"}])]
 
+    async def test_selected_helium_uses_minimal_chat_even_for_greetings_and_honors_override(self):
+        for model in ("gemini-helium", "gemini-4-helium"):
+            self.brain.model = model
+            api.configure_backend(GEMINI_API, "fake-token", model, background=True)
+            for effort, expected in (("auto", "minimal"), ("high", "high")):
+                self.save(efforts={"chat": effort})
+                panel = prefs.panel_state()
+                self.assertEqual(panel["foreground"]["chat"]["effort"], expected)
+                self.assertEqual(panel["foreground"]["chat"]["effort_choices"],
+                                 ["minimal", "low", "medium", "high"])
+                self.assertFalse(panel["quick_active"])
+                with tools.owner_turn(self.ctx, "早安", True):
+                    self.create.return_value = answer("ok")
+                    self.assertEqual(await self.collect(), ["ok"])
+                self.assertEqual(self.create.await_args.kwargs["model"], model)
+                self.assertEqual(self.create.await_args.kwargs["reasoning_effort"], expected)
+
+    async def test_commentary_upgrades_only_speech_and_retries_flash_before_text(self):
+        for profile, expected in (("low", "minimal"), ("balanced", "low"), ("quality", "low")):
+            self.save(profile=profile)
+            self.assertEqual(api.backend_api("watch").model,
+                             GEMINI_FLASH if profile == "quality" else GEMINI_LITE)
+            self.create.reset_mock()
+            self.create.side_effect = [asyncio.TimeoutError(), answer("ok")]
+            with task_budget.automatic_turn("watch"):
+                self.assertEqual(await self.collect(), ["ok"])
+            self.assertEqual([(call.kwargs["model"], call.kwargs["reasoning_effort"])
+                              for call in self.create.await_args_list],
+                             [("gemini-helium", expected), (GEMINI_FLASH, "low")])
+
+    def test_auto_direct_deep_tasks_keep_profile_efforts_and_manual_hydrogen(self):
+        self.save(profile="quality")
+        self.assertEqual(prefs.panel_state()["watch_reply_model"], "gemini-helium")
+        for task, effort in (("summary", "medium"), ("anime_summary", "high")):
+            route = api.backend_api(task)
+            self.assertEqual((route.model, route.effort), ("gemini-helium", effort))
+        self.save(profile="balanced")
+        self.assertEqual(api.backend_api("summary").model, GEMINI_FLASH)
+        self.save(model="gemini-4-hydrogen", profile="quality")
+        self.assertEqual(prefs.panel_state()["watch_reply_model"], "gemini-4-hydrogen")
+        manual = api.backend_api("summary", environ={"JIKIMAO_SUMMARY_MODEL": "gemini-4-hydrogen",
+                                                     "JIKIMAO_MODEL_PROFILE": "quality"})
+        self.assertEqual((manual.model, manual.effort), ("gemini-4-hydrogen", "medium"))
+        for endpoint in (policy.DEFAULT_PROXY, XAI_API, "https://example.invalid/v1",
+                         "http://127.0.0.1:11434/v1"):
+            self.assertFalse(policy.gemini_options(endpoint, "gemini-helium"))
+            self.assertEqual(policy.watch_reply_models(
+                "demo", endpoint, "demo", "", environ={"JIKIMAO_WATCH_REPLY": "deep"}), ("demo", "demo"))
+
     def test_conservative_local_classifier(self):
         for line in ("早安", "我回来啦！", "你好呀", "おはよう", "thanks", "请帮我打开计算器",
                      "在B站搜小猫", "十分钟后提醒我喝水", "取消提醒"):

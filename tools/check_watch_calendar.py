@@ -59,7 +59,7 @@ PROGRAM = smoke.STARTUP.split("  result.micOn =")[0].replace(
   check(await js("Array.from(document.querySelectorAll('.wc-grid button:disabled')).length===17"),"futureDisabled");
   check(await js("document.querySelector('.panel-body').scrollWidth<=document.querySelector('.panel-body').clientWidth"),"fits");
   check(await until("document.querySelector('.diary-note textarea')?.value.includes('球赛')"),"diary");
-  check(await js("!document.querySelector('.studio-shade') && document.querySelector('.wc-bar h3').innerText==='日记'"),"unifiedConsole");
+  check(await js("!document.querySelector('.studio-shade') && document.querySelector('.panel-header h1').innerText==='日记'"),"unifiedConsole");
   if(__SNAP__){
     await wc.capturePage();wc.invalidate();await delay(450);
     const rect=await js("(()=>{const r=document.querySelector('.glass-panel').getBoundingClientRect();return {x:Math.floor(r.x),y:Math.floor(r.y),width:Math.ceil(r.width),height:Math.ceil(r.height)}})()");

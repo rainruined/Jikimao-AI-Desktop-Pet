@@ -52,7 +52,8 @@ function petBounds(area, model, bubble, mode) {
   // between lines. Only oversized content (e.g. an image) needs more space.
   const caption = 310 + 12;
   const leftSide = panelSide(area, model) === "left";
-  const topPad = Math.max(mode === "input" ? 108 : 60,
+  // Leave a second line for the offline examples or a retained draft notice.
+  const topPad = Math.max(mode === "input" ? 158 : 60,
     Math.ceil(122 - (model.bottom - model.top) * .16));
   let l = model.left - (leftSide ? caption : pad);
   let r = model.right + (leftSide ? pad : caption);
@@ -199,6 +200,8 @@ function createViewport(win, screen, display = screen.getPrimaryDisplay(), onDis
   });
   return {
     snapshot, move, cancelDrag,
+    // Where a console window leaves the pet uncovered.
+    beside: () => petBounds(area, model, bubble, "panel"),
     model(box) {
       if (drag) return;
       // Keep the last crop during an outfit swap so the window never flashes at screen center.

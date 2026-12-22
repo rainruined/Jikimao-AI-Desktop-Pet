@@ -1,4 +1,4 @@
-"""Short-lived measurements. No user, role, prompt, URL, tool arguments or credentials."""
+"""Short-lived per-role measurements. No prompts, URLs, tool arguments or credentials."""
 from collections import defaultdict, deque
 from dataclasses import dataclass
 from contextlib import contextmanager
@@ -7,6 +7,8 @@ import re
 from statistics import median
 from threading import Lock
 import time
+
+from .memory_scope import bound_role
 
 WINDOW = 32
 _valid_tasks = frozenset(("chat", "quick", "vision", "watch", "anime_summary", "summary",
@@ -17,45 +19,57 @@ _audio = defaultdict(lambda: deque(maxlen=WINDOW))
 _turn = ContextVar("jikimao_timing", default=None)
 
 
+def measurement_role():
+    """Honor the task's character first. Unbound UI reads follow the active one."""
+    from .backend_api import active_role_id
+    return bound_role() or active_role_id()
+
+
 @dataclass
 class _Turn:
     started: float
     kind: str
+    role: str
     active: bool = True
 
 
 @contextmanager
 def conversation(*, audio_input=False, enabled=True):
-    value = _Turn(time.perf_counter(), "voice" if audio_input else "chat") if enabled else None
+    value = None
+    if enabled:
+        value = _Turn(time.perf_counter(), "voice" if audio_input else "chat", measurement_role())
     token = _turn.set(value)
     try:
         yield
     finally:
         if value:
-            value.active = False
+            with _guard:
+                value.active = False
         _turn.reset(token)
 
 
 def note_route(task):
     value = _turn.get()
-    if value and value.active and value.kind != "voice" and task in ("chat", "vision", "quick"):
-        value.kind = task
+    if value and task in ("chat", "vision", "quick"):
+        with _guard:
+            if value.active and value.kind != "voice":
+                value.kind = task
 
 
 def audio_sent():
     """First non-empty audio payload sent for this turn, including tool filler speech."""
     value = _turn.get()
-    if value and value.active:
-        value.active = False
-        elapsed = round((time.perf_counter() - value.started) * 1000)
+    if value:
         with _guard:
-            _audio[value.kind].append(max(0, elapsed))
+            if value.active:
+                value.active = False
+                elapsed = round((time.perf_counter() - value.started) * 1000)
+                _audio[value.role, value.kind].append(max(0, elapsed))
 
 
 def _count(source, key):
     n = source.get(key) if isinstance(source, dict) else getattr(source, key, None)
     return n if type(n) is int and 0 <= n < 1_000_000_000 else None
-
 
 
 @dataclass(frozen=True)
@@ -75,6 +89,7 @@ class Measurement:
 
     def __init__(self, task):
         self.task = task
+        self._role = measurement_role()
         self._started = None
         self._first = None
         self._attempts = 0
@@ -85,9 +100,12 @@ class Measurement:
         if self._started is None:
             self._started = time.perf_counter()
         self._attempts += 1
-        self._model = (model if isinstance(model, str) and re.fullmatch(
-            r"(?:gemini-|grok-)[0-9]+(?:\.[0-9]+)?(?:-[a-z0-9]{1,14}){0,5}(?:\((?:low|medium|high)\))?", model, re.I) else "自定义模型")
-        self._effort = effort if effort in ("minimal", "low", "medium", "high") else ""
+        public_name = isinstance(model, str) and re.fullmatch(
+            r"gemini-helium|(?:gemini-|grok-)[0-9]+(?:\.[0-9]+)?(?:-[a-z0-9]{1,14}){0,5}(?:\((?:low|medium|high)\))?",
+            model, re.I)
+        self._model = model if public_name else "自定义模型"
+        # An explicit non-reasoning request is distinct from provider defaults.
+        self._effort = effort if effort in ("none", "minimal", "low", "medium", "high") else ""
 
     def usage(self, source):
         # Streaming updates are cumulative. Never sum repeated deltas, store
@@ -108,18 +126,20 @@ class Measurement:
     def finish(self, success):
         if self._done or self._started is None or self.task not in _valid_tasks:
             return
-        self._done = True
         item = Sample(self._model, self._effort, self._first, self._elapsed(),
                       bool(success), max(0, self._attempts - 1), self._prompt, self._total)
         with _guard:
-            _samples[self.task].append(item)
+            if not self._done:
+                self._done = True
+                _samples[self._role, self.task].append(item)
 
 
 def snapshot():
+    role = measurement_role()
     with _guard:
-        copied = [(task, list(items)) for task, items in _samples.items() if items]
+        copied = [(task, list(items)) for (uid, task), items in _samples.items() if uid == role and items]
         audio = [dict(task=name, calls=len(items), first_audio_ms=round(median(items)))
-                 for name, items in _audio.items() if items]
+                 for (uid, name), items in _audio.items() if uid == role and items]
     rows = []
     for name, items in copied:
         # A recent API/model switch must not relabel older samples as new-model latency.

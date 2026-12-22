@@ -1,20 +1,30 @@
 # 极其猫模型分配
 
+## Grok 直连
+
+角色直接连接 `https://api.x.ai/v1` 且选用 `grok-4.7` 或 `grok-4.7-latest` 时，聊天、识图及已授权的陪看、偷看和触摸回复使用 `reasoning_effort=low`。[Grok 4.7 的推理档位](https://docs.grok.com/developers/model-capabilities/text/reasoning)默认是 high，最低可选 low。自定义接口、反代和其他模型保留各自的设置。
+
+Grok 4.7 前台请求默认最多等 60 秒获取第一段正文或工具调用，首段一到就继续。可设置 `JIKIMAO_GROK_FIRST_CHUNK_TIMEOUT` 单独调整。已有的 `JIKIMAO_FIRST_CHUNK_TIMEOUT` 仍有效。超时会提示，不自动重发同一请求。工具执行和后续轮次另计。单独问候或请角色自我介绍时会保留人设，精简近期对话和工具列表。
+
+## 每个角色的陪伴设置
+
+在角色工坊切换角色后，打开「设置 & API」查看她的主模型、陪伴偏好、每日限额及响应耗时。未授权后台任务时，保存偏好不会自动授予权限。只有 Gemini 直连的后台才显示 Helium 陪看选项。默认角色沿用原有偏好和旧用量记录。其他角色从各自的设置与用量开始计数。同一角色换立绘不影响这些偏好。
+
 ## Gemini 直连与推理强度
 
 [普通入口](../../preview-api.cmd)使用环境变量或设置里的密钥。[原配置直连入口](../../preview-api-local.cmd)仅在选择它时读本机原安装的官方 Gemini 配置，密钥只保留在后端内存。两者都使用[兼容接口](https://ai.google.dev/gemini-api/docs/openai)。应用连接开发版后端 12493，Google 直连无需本机代理。默认情况下关闭后台授权会暂停后台模型请求。独立配置了 JIKIMAO_PROXY 时，后台以该显式配置为准。
 
-下表以默认主模型为前提。每格先写模型，再写推理强度。Lite 对应 [gemini-3.5-flash-lite](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite)，Flash 对应 [gemini-3.8-flash](https://ai.google.dev/gemini-api/docs/models/gemini-3.8-flash)，Hydrogen 对应 gemini-4-hydrogen。模型可用性取决于账号权限。
+下表以默认主模型为前提。每格先写模型，再写推理强度。Lite 对应 [gemini-3.5-flash-lite](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite)，Flash 对应 [gemini-3.8-flash](https://ai.google.dev/gemini-api/docs/models/gemini-3.8-flash)，Helium 对应 `gemini-helium`。模型可用性取决于账号权限。
 
 | 任务 | 低消耗 | 均衡 | 高质量 |
 |---|---|---|---|
 | 短问候、简单单步请求 | Lite / minimal | Lite / minimal | 按日常对话 |
-| 理解打开请求（默认直连） | Hydrogen / medium | Hydrogen / medium | Hydrogen / medium |
+| 独立打开请求解析（兼容入口） | Helium / minimal | Helium / minimal | Helium / minimal |
 | 日常对话、带图问答 | Flash / low | Flash / low | Flash / medium |
 | 看番画面观察 | Lite / minimal | Lite / low | Flash / low |
-| 自动吐槽（默认直连方案） | Hydrogen / low | Hydrogen / low | Hydrogen / low |
-| 日常整理 | Lite / low | Flash / medium | Hydrogen / medium |
-| 追番整理 | Lite / low | Flash / medium | Hydrogen / high |
+| 自动吐槽（默认直连方案） | Helium / minimal | Helium / low | Helium / low |
+| 日常整理 | Lite / low | Flash / medium | Helium / medium |
+| 追番整理 | Lite / low | Flash / medium | Helium / high |
 | 触摸和语音转写 | Lite / minimal | Lite / minimal | Lite / minimal |
 | 获准的主动看屏 | Lite / minimal | Lite / minimal | Lite / low |
 | 已开启的联网识别 | Flash / low | Flash / low | Flash / medium |
@@ -23,21 +33,23 @@
 
 [Google 的强度说明](https://ai.google.dev/gemini-api/docs/thinking#thinking-levels)对不同模型有不同限制。3.8 Flash 不发送 minimal。未知模型、Grok、自定义地址和原代理不注入 Google 专用推理强度。明确设置主模型、手选聊天推理强度、高质量档或单模型档会保留对应选择。将 JIKIMAO_QUICK_REPLY 设为 0 可关闭快速回应。
 
+想把日常文字聊天也换成 Helium，可以在 Gemini 直连设置里将主模型改成 `gemini-helium`。界面同时接受别名 `gemini-4-helium`。两者的文字聊天自动强度都为 `minimal`，可手选 low、medium 或 high。minimal 表示最低推理强度，服务端仍可能产生推理用量。以前手选的 `gemini-4-hydrogen` 仍可继续使用，支持 low、medium、high。
+
 ### 打开应用、目录、文件或网站
 
-默认 Gemini 直连下，本人当前的打开请求优先交给 `gemini-4-hydrogen`。有原声时提交本轮 WAV，没有原声时使用本轮文字。推理强度默认为 medium，可以通过 `JIKIMAO_LAUNCH_EFFORT` 覆盖。单模型档和自定义模型沿用所选模型。其他提供方保留自己的处理方式。完整路径仍在本机解析。
+当前桌宠直接由本轮聊天模型调用打开工具，完整路径在本机解析。普通对话不会为了判断是否启动软件额外请求一次模型。
 
-这一步单独计入“响应耗时”中的 `launch`，会产生接口用量。默认模型在 9 秒内没有返回，或接口报告模型不可用、限流等错误时，用同一服务的 `gemini-3.8-flash` 补试一次，最多等 6 秒。服务不可用时保留本机指令处理。模型判断无需操作、要求澄清或返回不合规的动作时，本轮停止执行。启动程序失败或未观察到文件夹窗口也不会触发第二次启动。
+兼容入口单独调用打开意图解析时，默认 Gemini 直连优先用 `gemini-helium`，推理强度为 minimal，可用 `JIKIMAO_LAUNCH_EFFORT` 调整。单模型档和自定义模型沿用所选模型。这一步计入“响应耗时”中的 `launch`。默认模型在 9 秒内没有返回，或接口报告模型不可用、限流等错误时，用同一服务的 `gemini-3.8-flash` 补试一次，最多等 6 秒。模型判断无需操作、要求澄清或返回不合规的动作时，本轮停止执行。
 
 ### 看番时的分工
 
-只有前后台共用 Gemini 直连服务且使用默认 Flash 主模型时，自动档才把发言切到 Hydrogen。画面观察按表格走，插话单独选择模型。手填观察模型后自动档跟随该选择。JIKIMAO_WATCH_REPLY 可设 auto、observe 或 deep，分别表示自动、跟随观察、直连优先 Hydrogen。代理、自定义服务和单模型方案仍保留自身选择。直连 Hydrogen 在收到有效内容前遇到模型不可用、超时等可回退错误时，可以用同一服务的 Flash 补试。观察、发言和重试都计入 watch 的本机次数。
+当前后台共用 Gemini 直连服务且使用默认 Flash 主模型时，自动档把发言切到 Helium。画面观察按表格走，插话单独选择模型。手填观察模型后自动档跟随该选择。JIKIMAO_WATCH_REPLY 可设 auto、observe 或 deep，分别表示自动、跟随观察、直连优先 Helium。用户明确指定的 Hydrogen、代理、自定义服务和单模型方案仍保留自身选择。直连 Helium 在收到有效内容前遇到模型不可用、超时等可回退错误时，可以用同一服务的 Flash 补试。观察、发言和重试都计入 watch 的本机次数。
 
 JIKIMAO_WATCH_FACTS=1 允许陪看时按已确认的片名查询公开制作资料，默认关闭。该选项与联网辨认角色 JIKIMAO_WATCH_AUTO_CAST 分开。参见[资料范围与发言时机](WATCH_MEMORY.md)。
 
 ### 如何决定走哪条路径
 
-- 普通聊天按本轮输入选模型。典型问候、简单搜索和提醒可以使用 Lite。混合指令、记忆问题、图像、录音、看番期间和需要情绪理解的输入继续用主模型。打开请求优先走上面的独立流程。
+- 普通聊天按本轮输入选模型。典型问候、简单搜索和提醒可以使用 Lite。混合指令、记忆问题、图像、录音、看番期间和需要情绪理解的输入继续用主模型。
 - 快速请求等到首段最长 6 秒。首段前出现传输故障、超时、异常空流或服务端错误，至多用同一接口的主模型补试一次。已收到有效内容后不重放。HTTP 4xx 不自动重试。工具必须带结束标志、完整参数及不重复的调用 ID。
 - 开始对话时固定模型客户端，工具执行后的下一次请求沿用同一服务。后台操作单独解析模型与授权。未把前后台指向同一服务时，画面观察结果可以触发前台发言，整段聊天不会跟随观察任务转移。
 - 原生搜索使用 Google generateContent，单独设置 x-goog-api-key。联网认人默认关闭。JIKIMAO_NATIVE_SEARCH=0 可禁用搜索。AGY 入口单独运行，不进入上述路由。

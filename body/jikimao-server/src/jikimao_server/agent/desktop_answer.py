@@ -3,8 +3,8 @@ from loguru import logger
 
 from ..conversation_language import current_language
 from ..desktop_controls.commands import LocalCommand
-from ..desktop_controls.feedback import feedback
-from ..local_reply_language import local_reply, _website
+from ..desktop_controls.feedback import desktop_lines, feedback
+from ..local_reply_language import site_question
 
 
 _OPEN = {"open_app", "open_local_path", "open_url", "search_web"}
@@ -13,6 +13,17 @@ ACTIONS = _OPEN | {
     "close_app", "type_text", "press_hotkey",
 }
 _UNKNOWN = ("結果が確認できないよ。画面を見てみてね。", "我没能确认操作结果，请看一下窗口。")
+_CONTROL_RECEIPTS = {
+    "close_app": {
+        "已请求关闭该窗口，请留意保存提示。": "ウィンドウを閉じるように頼んだよ。保存の確認に気をつけてね。",
+        "已向核对过的进程发出终止请求。": "確認したプロセスに終了を要求したよ。",
+        "「管理窗口、浏览器标签页和应用」未开启，未关闭应用。": "ウィンドウ操作がオフなので、閉じてないよ。",
+    },
+    "press_hotkey": {
+        "已按下指定快捷键。": "指定されたキーを押したよ。",
+        "键盘控制已在设置中关闭，这次没有操作。": "キーボード操作がオフなので、キーを押してないよ。",
+    },
+}
 
 
 def first_action(calls):
@@ -31,11 +42,19 @@ def receipt(status):
     text = str(status.get("content", "")).removeprefix("Error: ")
     failed = status["status"] == "error"
     if status.get("pending"):
-        if text.startswith("是否打开") and _website(text):
-            return "初めてのサイトだよ。開いていい？", text
-        return "まだ開いてないよ。開いてもいい？", "还没打开这个网站，要我打开吗？"
+        if question := site_question(text):
+            return question["ja"], question["zh"]
+        return "このサイトを開く？", "要打开这个网站吗？"
     if name == "cancel_pending_action":
         return ("取り消せなかったよ。", "这次没能取消。") if failed else ("取り消したよ。", "已取消操作。")
+    if name in _CONTROL_RECEIPTS:
+        # These controls can return diagnostics containing window titles or
+        # process names. Only known, public result strings belong in a reply.
+        if lines := desktop_lines(text):
+            return lines[0], text
+        if ja := _CONTROL_RECEIPTS[name].get(text):
+            return ja, text
+        return _UNKNOWN
     if name in {"open_app", "open_local_path", "browser_control", "type_text"}:
         return feedback(LocalCommand(name), {"type": "error" if failed else "text", "text": text})
     if failed:
@@ -101,5 +120,5 @@ async def run(agent, llm, messages, mode, action):
         except Exception as exc:
             logger.warning("打开后的回复暂时不可用 ({})", type(exc).__name__)
     if not emitted:
-        language = current_language()
-        yield f"【日】{pair[0]}\n【中】{pair[1]}" if language == "default" else local_reply(*pair, language)
+        from .bilingual import tagged_receipt
+        yield tagged_receipt(pair, current_language())

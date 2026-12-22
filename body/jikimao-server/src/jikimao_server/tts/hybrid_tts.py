@@ -4,6 +4,7 @@ import re
 
 import numpy as np
 
+from ..conversation_language import current_language
 from .edge_tts import CHINESE, TTSEngine as Edge, pcm, write_wav
 from .tts_interface import TTSInterface
 from .voicevox_tts import TTSEngine as Voicevox
@@ -24,7 +25,7 @@ class TTSEngine(TTSInterface):
         self.speaker = self.japanese.speaker
         self.voice_id = f"{self.japanese.base_url}:{self.speaker}:{self.chinese.voice_id}:{language}"
 
-    def bilingual(self, ja, zh):
+    def bilingual(self, ja, zh, *, chinese_first=False):
         # Validate both engines on preview and save, even in single-line auto mode.
         with ThreadPoolExecutor(max_workers=1) as pool:
             remote = pool.submit(self.chinese.render, zh)
@@ -33,7 +34,7 @@ class TTSEngine(TTSInterface):
                 raise ValueError("Missing Japanese speech")
             try:
                 parts = (pcm(path), np.zeros(3600, dtype="float32"), remote.result())
-                return write_wav(self, np.concatenate(parts))
+                return write_wav(self, np.concatenate(parts[::-1] if chinese_first else parts))
             finally:
                 self.japanese.remove_file(path)
 
@@ -45,7 +46,8 @@ class TTSEngine(TTSInterface):
         if not marked and _HAN.search(ja) and not _KANA.search(ja):
             ja, zh = "", ja  # legacy plain, unmarked Chinese
         if ja and zh and self.language == "both" and ja != zh:
-            return self.bilingual(ja, zh)
+            # Speech routing stays fixed. Only the PCM segments change order.
+            return self.bilingual(ja, zh, chinese_first=current_language() == "zh-ja")
         if ja:
             return self.japanese.generate_audio(ja, file_name_no_ext)
         if zh:

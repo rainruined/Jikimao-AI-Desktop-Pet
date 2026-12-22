@@ -1,0 +1,124 @@
+/* One palette belongs to one character, never to a service or an outfit. Every
+   surface that is about her carries data-theme, so a card in the switcher, the
+   studio and the whole console can only ever wear their owner's colours.
+   Brightness (data-mode) is a preference of this computer.
+   Generated from OKLCH and checked for contrast. Keep the pairs together. */
+@property --ui-shell { syntax:"<color>"; inherits:true; initial-value:#f1effa }
+@property --ui-canvas { syntax:"<color>"; inherits:true; initial-value:#f8f8fd }
+@property --ui-surface { syntax:"<color>"; inherits:true; initial-value:#ffffff }
+@property --ui-raised { syntax:"<color>"; inherits:true; initial-value:#f3f2fc }
+@property --ui-field { syntax:"<color>"; inherits:true; initial-value:#f3f2f9 }
+@property --ui-text { syntax:"<color>"; inherits:true; initial-value:#28233c }
+@property --ui-muted { syntax:"<color>"; inherits:true; initial-value:#605d73 }
+@property --ui-faint { syntax:"<color>"; inherits:true; initial-value:#807d91 }
+@property --ui-accent { syntax:"<color>"; inherits:true; initial-value:#684cc1 }
+@property --ui-ink { syntax:"<color>"; inherits:true; initial-value:#5d41b0 }
+@property --ui-on-accent { syntax:"<color>"; inherits:true; initial-value:#ffffff }
+@property --sky-a { syntax:"<color>"; inherits:true; initial-value:#b9b0f7 }
+@property --sky-b { syntax:"<color>"; inherits:true; initial-value:#e4cff9 }
+@property --sky-c { syntax:"<color>"; inherits:true; initial-value:#feeaf5 }
+@property --sky-glow { syntax:"<color>"; inherits:true; initial-value:#fff8fb }
+@property --ui-star { syntax:"<color>"; inherits:true; initial-value:#fffbf5 }
+[data-theme=iris] {
+  --ui-shell:#f1effa; --ui-canvas:#f8f8fd; --ui-surface:#ffffff; --ui-raised:#f3f2fc; --ui-field:#f3f2f9;
+  --ui-text:#28233c; --ui-muted:#605d73; --ui-faint:#807d91; --ui-accent:#684cc1; --ui-ink:#5d41b0;
+  --ui-on-accent:#ffffff; --sky-a:#b9b0f7; --sky-b:#e4cff9; --sky-c:#feeaf5; --sky-glow:#fff8fb;
+  --ui-star:#fffbf5;
+}
+[data-theme=garnet] {
+  --ui-shell:#faedef; --ui-canvas:#fdf7f7; --ui-surface:#ffffff; --ui-raised:#fcf0f1; --ui-field:#f9f0f1;
+  --ui-text:#3a1e23; --ui-muted:#72595c; --ui-faint:#91797c; --ui-accent:#b42847; --ui-ink:#a31d3d;
+  --ui-on-accent:#ffffff; --sky-a:#f4a0a7; --sky-b:#ffcbc3; --sky-c:#ffeddf; --sky-glow:#fff9f4;
+  --ui-star:#fffbf5;
+}
+[data-theme=lagoon] {
+  --ui-shell:#e7f4f3; --ui-canvas:#f3faf9; --ui-surface:#ffffff; --ui-raised:#eaf6f5; --ui-field:#ecf5f4;
+  --ui-text:#032f2c; --ui-muted:#4a6765; --ui-faint:#6c8684; --ui-accent:#007463; --ui-ink:#026758;
+  --ui-on-accent:#ffffff; --sky-a:#6bd0ba; --sky-b:#b0e7d4; --sky-c:#f4f3d8; --sky-glow:#fbfbef;
+  --ui-star:#fefcf1;
+}
+[data-theme=azure] {
+  --ui-shell:#ebf1fa; --ui-canvas:#f5f9fd; --ui-surface:#ffffff; --ui-raised:#eef4fc; --ui-field:#eef3fa;
+  --ui-text:#18283d; --ui-muted:#546274; --ui-faint:#748192; --ui-accent:#0368b4; --ui-ink:#005da1;
+  --ui-on-accent:#ffffff; --sky-a:#88c0f9; --sky-b:#b4e0fe; --sky-c:#feeed9; --sky-glow:#fff9f2;
+  --ui-star:#fffcf4;
+}
+[data-theme=amber] {
+  --ui-shell:#f8efe8; --ui-canvas:#fcf7f4; --ui-surface:#ffffff; --ui-raised:#fbf2eb; --ui-field:#f8f1ec;
+  --ui-text:#382210; --ui-muted:#705c4e; --ui-faint:#8f7c6f; --ui-accent:#9c5903; --ui-ink:#854a00;
+  --ui-on-accent:#ffffff; --sky-a:#e9ac76; --sky-b:#f6d2ae; --sky-c:#ffece9; --sky-glow:#fff8f7;
+  --ui-star:#fffbf5;
+}
+[data-mode=dark] [data-theme=iris],[data-mode=dark][data-theme=iris] {
+  --ui-shell:#13121c; --ui-canvas:#1a1823; --ui-surface:#25222f; --ui-raised:#302e3e; --ui-field:#100e18;
+  --ui-text:#f3f3f9; --ui-muted:#b1afc0; --ui-faint:#868494; --ui-accent:#c3bafe; --ui-ink:#ccc6fe;
+  --ui-on-accent:#1e1838; --sky-a:#1c1635; --sky-b:#45326e; --sky-c:#9f5d91; --sky-glow:#9e91e4;
+  --ui-star:#fae6bb;
+}
+[data-mode=dark] [data-theme=garnet],[data-mode=dark][data-theme=garnet] {
+  --ui-shell:#1c0f11; --ui-canvas:#231618; --ui-surface:#2f2022; --ui-raised:#3d2b2d; --ui-field:#170c0e;
+  --ui-text:#f9f1f2; --ui-muted:#c0abad; --ui-faint:#948183; --ui-accent:#fea9b0; --ui-ink:#ffb8be;
+  --ui-on-accent:#351015; --sky-a:#320d13; --sky-b:#6a2431; --sky-c:#ab6139; --sky-glow:#de7e88;
+  --ui-star:#fde4bb;
+}
+[data-mode=dark] [data-theme=lagoon],[data-mode=dark][data-theme=lagoon] {
+  --ui-shell:#071615; --ui-canvas:#0e1d1c; --ui-surface:#162827; --ui-raised:#1f3533; --ui-field:#061312;
+  --ui-text:#eef5f4; --ui-muted:#a1b6b4; --ui-faint:#768b89; --ui-accent:#70dbc4; --ui-ink:#83e3ce;
+  --ui-on-accent:#01241e; --sky-a:#01221c; --sky-b:#014a46; --sky-c:#038c70; --sky-glow:#29b69e;
+  --ui-star:#f1eabc;
+}
+[data-mode=dark] [data-theme=azure],[data-mode=dark][data-theme=azure] {
+  --ui-shell:#0d141d; --ui-canvas:#141b24; --ui-surface:#1d2530; --ui-raised:#27313e; --ui-field:#0a1018;
+  --ui-text:#f0f4f9; --ui-muted:#a7b2c1; --ui-faint:#7d8795; --ui-accent:#96c9ff; --ui-ink:#a8d2ff;
+  --ui-on-accent:#031f39; --sky-a:#021d36; --sky-b:#124073; --sky-c:#0084a7; --sky-glow:#61a3e6;
+  --ui-star:#f7e7bb;
+}
+[data-mode=dark] [data-theme=amber],[data-mode=dark][data-theme=amber] {
+  --ui-shell:#1b110a; --ui-canvas:#221810; --ui-surface:#2e2219; --ui-raised:#3b2d22; --ui-field:#160e08;
+  --ui-text:#f8f2ee; --ui-muted:#bdaea3; --ui-faint:#928378; --ui-accent:#fab373; --ui-ink:#febf88;
+  --ui-on-accent:#301700; --sky-a:#2c1500; --sky-b:#672c00; --sky-c:#ac603d; --sky-glow:#d38c49;
+  --ui-star:#fde4bb;
+}
+[data-theme] {
+  --ui-tint:color-mix(in srgb,var(--ui-accent) 10%,var(--ui-surface));
+  --ui-shine:color-mix(in srgb,var(--ui-accent) 6%,transparent);
+  --ui-stroke:color-mix(in srgb,var(--ui-text) 9%,transparent);
+  --ui-line:color-mix(in srgb,var(--ui-text) 17%,transparent);
+  --sky-line:color-mix(in srgb,var(--ui-accent) 46%,var(--sky-a));
+  --veil:color-mix(in srgb,var(--ui-surface) 74%,transparent);
+  --good:#17704d; --good-bg:#e3f4ec; --warn:#7d4c00; --warn-bg:#fdf0d8; --bad:#a82a22; --bad-bg:#fcebe9;
+  --lift-1:0 1px 2px color-mix(in srgb,var(--ui-text) 5%,transparent),0 5px 18px color-mix(in srgb,var(--ui-text) 5%,transparent);
+  --lift-2:0 2px 6px color-mix(in srgb,var(--ui-text) 8%,transparent),0 18px 48px color-mix(in srgb,var(--ui-text) 16%,transparent);
+  --accent:var(--ui-accent); --accent-soft:var(--ui-tint);
+  --glass-bg:var(--ui-shell); --glass-border:var(--ui-stroke);
+  /* The speech bubble is paper in either mode, outlined in her colour. */
+  --ink:color-mix(in srgb,var(--ui-accent) 34%,#1b1430);
+  color-scheme:light;
+}
+[data-mode=dark] [data-theme],[data-mode=dark][data-theme] {
+  --ui-tint:color-mix(in srgb,var(--ui-accent) 15%,var(--ui-surface));
+  --ui-shine:color-mix(in srgb,var(--ui-accent) 7%,transparent);
+  --ui-line:color-mix(in srgb,var(--ui-text) 20%,transparent);
+  --sky-line:var(--ui-star);
+  --veil:color-mix(in srgb,var(--ui-canvas) 66%,transparent);
+  --good:#86e3b9; --good-bg:#86e3b91c; --warn:#ffcf92; --warn-bg:#ffcf921a; --bad:#ffb6ad; --bad-bg:#ffb6ad1a;
+  --lift-1:none; --lift-2:0 24px 64px #0009;
+  --ink:color-mix(in srgb,var(--sky-c) 34%,#1b1430);
+  color-scheme:dark;
+}
+
+.pet-root {
+  --font-display:"Noto Serif SC","Source Han Serif SC","Microsoft YaHei UI",serif;
+}
+:lang(ja) .pet-root,.pet-root :lang(ja) { --font-display:"Noto Serif JP","Yu Mincho","Noto Serif SC",serif }
+:lang(ko) .pet-root,.pet-root :lang(ko) { --font-display:"Noto Serif KR","Malgun Gothic",serif }
+
+/* Changing characters changes the light in the room, not just a few buttons. */
+@media (prefers-reduced-motion:no-preference) {
+  .pet-root[data-theme] { transition:--ui-shell .55s ease,--ui-canvas .55s ease,--ui-surface .55s ease,--ui-raised .55s ease,--ui-field .55s ease,--ui-text .55s ease,--ui-muted .55s ease,--ui-faint .55s ease,--ui-accent .55s ease,--ui-ink .55s ease,--ui-on-accent .55s ease,--sky-a .55s ease,--sky-b .55s ease,--sky-c .55s ease,--sky-glow .55s ease,--ui-star .55s ease,opacity .3s ease }
+}
+/* She has moved into the console for the moment. Her place on the desktop is kept. */
+.pet-root[data-away] { opacity:0 }
+@media (prefers-reduced-motion:reduce) {
+  .pet-root :is(.console-shell,.setup-shell) :is(*,::before,::after) { transition:none !important; animation-duration:.01ms !important; animation-iteration-count:1 !important }
+}

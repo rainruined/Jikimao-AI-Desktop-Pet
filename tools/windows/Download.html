@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';img-src data:;style-src 'unsafe-inline';base-uri 'none';form-action 'none'">
-<title>极其猫 · Windows 版下载</title>
+<title>极其猫 v@@VERSION@@ · Windows 版下载</title>
 <style>
 :root{color-scheme:light;--ink:#292143;--sub:#655c7d;--violet:#6045ce;--deep:#3e289a;--edge:#e2dff1}
 *{box-sizing:border-box}
@@ -29,7 +29,7 @@ nav a:hover,.byline a:hover{text-decoration:underline}
 h1,h2,p,h3{margin:0}
 h1{font-size:clamp(48px,5.45vw,73px);line-height:1.19;font-weight:900;margin:22px 0 20px;letter-spacing:-2px}
 h1 b{color:var(--violet)}
-.lead p{color:#574e70;font-size:17px;max-width:398px}
+.lead p{color:#574e70;font-size:17px;max-width:420px;text-wrap:pretty}
 .links{gap:15px;flex-wrap:wrap;margin-top:32px}
 .btn{justify-content:center;gap:10px;min-height:55px;padding:12px 24px;background:var(--violet);border-radius:17px;box-shadow:0 4px 0 var(--deep);color:white;font-size:17px;font-weight:700}
 .btn:hover{color:white;background:#5337c4;transform:translateY(-1px)}
@@ -37,6 +37,7 @@ h1 b{color:var(--violet)}
 .zip{background:#fffc;border:1px solid #d3cbe9;box-shadow:none;color:var(--ink);font-size:16px}
 .zip:hover{color:var(--deep);background:white}
 .byline{margin-top:21px;gap:9px;font-size:13px;line-height:1.7;color:var(--sub);flex-wrap:wrap}
+.byline+.byline{margin-top:7px}
 .byline a{font-weight:600;color:var(--deep)}
 .art{display:flex;align-items:flex-end;justify-content:center;position:relative;min-height:100%}
 .pet{width:118%;max-width:none;flex:none;align-self:end;mask-image:linear-gradient(to right,transparent,#000 21%),linear-gradient(to bottom,transparent,#000 11%);mask-composite:intersect}
@@ -48,7 +49,7 @@ h1 b{color:var(--violet)}
 .step{padding-left:18px;border-left:2px solid var(--edge)}
 .step b{font-size:12px;color:var(--violet);font-weight:800;letter-spacing:.8px}
 .step h3{font-size:19px;margin:3px 0 7px}
-.step p,.terms p{font-size:15px;color:var(--sub)}
+.step p,.terms p{font-size:15px;color:var(--sub);overflow-wrap:anywhere;text-wrap:pretty}
 kbd{font:600 .88em "Segoe UI",sans-serif;color:#463774;border-radius:6px;border:1px solid #ccc3e8;border-bottom-width:2px;padding:1px 5px;background:#fff}
 .memory{border-radius:32px;overflow:hidden;background:radial-gradient(ellipse at 86% 100%,#483269 0,transparent 58%),linear-gradient(125deg,#251f37,#342b4f);color:#fff;display:grid;grid-template-columns:1fr 1.27fr;align-items:center;padding:46px clamp(30px,6vw,84px);gap:6%}
 .kicker{gap:9px;font-size:14px;font-weight:650;color:#b6f2d6;margin-bottom:12px}
@@ -65,6 +66,7 @@ h2{font-size:clamp(25px,3vw,39px);line-height:1.32;letter-spacing:-.5px}
 .terms p{margin:11px 0}
 .terms strong{color:var(--ink)}
 .terms pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;line-height:1.8;color:var(--sub)}
+.terms pre:target{scroll-margin-top:76px}
 details{margin-top:24px;border-block:1px solid var(--edge);padding:20px 0}
 summary{cursor:pointer;font-weight:700;font-size:16px;color:#473398}
 code{overflow-wrap:anywhere;font:14px/1.7 Consolas,monospace}
@@ -79,7 +81,7 @@ code{overflow-wrap:anywhere;font:14px/1.7 Consolas,monospace}
   .intro,.memory,.start{grid-template-columns:1fr}.intro{border-radius:25px;text-align:center}.version,.byline,.links{justify-content:center}
   .lead{padding:30px 18px 5px}.lead p{font-size:15px;margin:auto}.links{margin-top:24px}
   h1{font-size:clamp(36px,9.6vw,54px);margin:18px 0 15px}
-  .art{width:80%;margin:auto;max-width:350px}.pet{width:93%}.byline{gap:6px;font-size:12px;margin-top:17px}
+  .art{width:100%;margin:auto;max-width:380px}.pet{width:100%;mask-image:linear-gradient(to right,transparent,#000 12%,#000 90%,transparent),linear-gradient(to bottom,transparent,#000 11%)}.byline{gap:6px;font-size:12px;margin-top:17px}
   .start{padding:33px 12px;gap:19px}.step h3{margin:0 0 3px}.memory{padding:32px 24px;gap:28px}
   .memory p,.step p,.terms p{font-size:14px}.memory .calendar{max-width:570px}
   .terms{margin:36px 10px 0}.foot{margin:26px 10px 30px}
@@ -97,9 +99,13 @@ code{overflow-wrap:anywhere;font:14px/1.7 Consolas,monospace}
 <main>
  <section class="intro" aria-labelledby="title">
   <div class="lead">
-   <div class="version"><span>v@@VERSION@@</span> Windows 64 位 · 桌面陪伴</div>
+   <div class="version"><span>v@@VERSION@@</span> Windows x64 · 桌面陪伴</div>
    <h1 id="title">「我回来了」<br><b>她会怎么答？</b></h1>
+   @@CURRENT@@
+   <p>「欢迎回来，今晚想听点什么？」用 Gemini 让极其猫扮演深夜电台主播。换成 Grok 酱，或许就是「再晚一分钟，我就打给爸爸了。」两位伙伴各有自己的长期记忆。</p>
+   @@LEGACY@@
    <p>爱拌嘴的青梅竹马，还是温柔的深夜电台主播？用 Gemini 的角色扮演能力，养一只属于你的桌宠。开麦跟她聊聊今天的事。隔上几天，她还能回想起你们的约定。</p>
+   @@END@@
    <div class="links">
     <a class="btn" download href="@@EXE@@"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>下载 Windows 版</a>
     <a class="btn zip" href="@@SOURCE@@" download>源码 ZIP</a>
@@ -111,20 +117,26 @@ code{overflow-wrap:anywhere;font:14px/1.7 Consolas,monospace}
  </section>
 
  <section class="start" id="start" aria-label="开始使用">
+  @@CURRENT@@
+  <div class="step"><b>01</b><h3>双击安装，选一位伙伴</h3><p>在欢迎页选极其猫或 Grok 酱。想用自己的 Live2D，点第三项「新建角色」。选好后点「先体验桌宠」，不用密钥也不用开麦，就能听她打招呼。</p></div>
+  <div class="step"><b>02</b><h3>为她接入聊天模型</h3><p>点「连接聊天模型」，选 Google Gemini、xAI Grok 或 DeepSeek，填入自己的密钥。也能连接已在电脑上运行的本地模型。每位角色可单独设置。</p></div>
+  <div class="step"><b>03</b><h3>写下你们的关系</h3><p>从托盘打开控制台，在「角色工坊」写下她的性格。极其猫默认叫你「ご主人様」。想给她换装，到「立绘衣橱」选好立绘，点「保存并应用」。</p></div>
+  @@LEGACY@@
   <div class="step"><b>01</b><h3>双击安装，选好语言</h3><p>支持简体中文、英文、日文和韩文。想让她认出你的声音，就按提示读 6 句。也可以跳过录制，以后在设置里补录。</p></div>
   <div class="step"><b>02</b><h3>选一个聊天模型</h3><p>有密钥就选云端 API。可以用 Gemini，也可以通过兼容接口接入 DeepSeek。电脑上已经运行推理服务，就选本地模型。</p></div>
-  <div class="step"><b>03</b><h3>写下她的性格</h3><p>留空就用默认设定，她会叫你「ご主人様」。按住 <kbd>Ctrl</kbd> + <kbd>Alt</kbd> 右键点她，开启麦克风。想听她说话，再到「声线」选择并应用音色。</p></div>
+  <div class="step"><b>03</b><h3>写下她的性格</h3><p>留空就用默认设定，她会叫你「ご主人様」。右键点她，选「开启麦克风」。想听她说话，再到「声线」选择并应用音色。</p></div>
+  @@END@@
  </section>
 
  <section class="demos" aria-label="桌面互动演示">
-  <figure><img src="@@DESKTOP@@" alt="让她打开 B 站和记事本的对话演示"><figcaption>跟她说「帮我打开 B 站」。换了衣服，还是同一个 jikimao。安装包内置「轻量版」，沿用 Q 版造型。演示用的 Live2D 模型文件由作者自备。</figcaption></figure>
+  <figure><img src="@@DESKTOP@@" alt="让她打开 B 站和记事本的对话演示"><figcaption>跟她说「帮我打开 B 站」。极其猫有常态和 Q 版两套 Live2D 立绘，换装后仍然记得你们一起聊过的事。</figcaption></figure>
   <figure><img src="@@WATCH@@" alt="PotPlayer 陪看吐槽示例"><figcaption>看番时，听听她怎么吐槽千岁同学。播放器、原创球场画面和对话均为演示。</figcaption></figure>
  </section>
  <section class="memory" id="together" aria-labelledby="topic">
   <div>
    <div class="kicker">共同观看记忆</div>
    <h2 id="topic">还记得那一幕吗？</h2>
-   <p>点开日记里的日期，就能重温一起看过的片段，看看当时谁猜中了结局。没看视频的日子，也可以写一段只留在本机的随记。</p>
+   <p>点开日记里的日期，回想那天一起看了什么，谁猜中了结局。也可以写一段只保存在本机的随记。</p>
    <div class="chat"><span>昨天一起看视频，哪一幕最让你难忘？</span><span>《晴空之约》。澪终于站上投手丘了。</span><span>那天我怎么说的？</span><span>你说「我就知道她会回来！」</span></div>
    <small>示例采用虚构剧情。实际回忆取决于保存下来的记录。</small>
   </div>
@@ -133,17 +145,32 @@ code{overflow-wrap:anywhere;font:14px/1.7 Consolas,monospace}
 
  <section class="terms" id="before">
   <h2>下载前请了解</h2>
-  <p><strong>角色原画</strong>　感谢 B 站 UP 主 ZipZipPipe（UID 4168597）分享的 Gemini 猫娘原画。原图收录于《AI娘化》，原作者要求注明作者、不可商用。原作链接见安装包里的 notices/README.txt。</p>
-  <p><strong>CLIProxy 风险提示与免责声明</strong>　第三方代理可能记录或转发对话、记忆、语音和画面。请先核实授权、上游条款与费用。账号可能受限或停用。极其猫不提供代理、账号或授权，不保证第三方服务的安全性和可用性。仅在了解并愿意承担风险时主动确认。此连接仅用于前台。</p>
-  <p><strong>模型和费用</strong>　报时和查看日记可以离线使用。自然对话和自动陪看需要自己的模型接口，可能产生费用。后台任务需要另行开启，退出后不会保存接口密钥。</p>
-  <p><strong>隐私和权限</strong>　声纹登记时，点「开始录制」才会临时开麦。登记录音只在本机处理，不保留原声。确认后保存的声纹没有额外加密。自动开麦默认关闭。跳过录制也能开麦聊天，此时无法区分说话人。</p>
-  <p><strong>界面、回复和声线</strong>　向导、控制台和托盘都可以切换语言。在「设置 & API」单独设置她的回复语言，再到「声线」挑选音色。默认回复保留日中双语。</p>
-  <p><strong>聊天和朗读</strong>　启用相关功能后，对话、记忆摘录、画面或语音可能发给你选择的服务。在线声线需要发送朗读文本。</p>
+  @@CURRENT@@
+  <p><strong>模型和密钥</strong>　安装包不含聊天模型或密钥。密钥默认退出即清除，也可为单个角色勾选记住密钥，由当前 Windows 账户加密保存。自动陪看和模型整理记忆需要另行允许后台任务。</p>
+  <p><strong>切换角色</strong>　点控制台左上角的名字切换角色。每位角色有独立的设定、记忆、权限和模型连接。极其猫默认说日语，Grok 酱预选 xAI Grok，默认说英语。字幕跟随安装时所选语言，和原声相同时只显示一行。在「设置 &amp; API → 回复语言」里可自由搭配中、英、日、韩。</p>
+  <p><strong>离线朗读</strong>　Windows 版预置 12 种声音，支持日语、美式英语和普通话。极其猫用 VOICEVOX:猫使ビィ。Grok 酱默认用「娇蛮傲气」，合成新台词需要几秒。想听她更快开口，可以换成 Bella。韩语可另选 Windows 已安装的韩语音色或「Edge 在线」韩语声线。</p>
+  <p><strong>更换声线</strong>　在「声线 → 内置声线」点名字试听，点「应用声线」为当前角色固定这个声音。想关闭朗读，点「只看字幕」。想再按回复语言自动匹配，点「恢复自动选声」。</p>
+  <p><strong>记忆卡片</strong>　在「记忆」里点「记一件事」就能记下偏好。相关片段可能随聊天发给模型。归档只会收起卡片，原文和聊天记录仍在本机。</p>
+  <p><strong>语音聊天</strong>　声纹登记可跳过，以后到「设置 &amp; API → 麦克风与界面」补录。不登记也能语音聊天，她可能会回应旁人。Grok Voice 默认关闭，开启后通过本机检查的语音片段会发给 xAI 转写，单独计费。</p>
+  <details><summary>怎么导入自己的 Live2D？</summary>
+   <p><strong>新建角色</strong>　在欢迎页点带 Live2D 标记的「新建角色」。点「选文件」选 .model3.json 文件或只含一套立绘的 ZIP，也可以点「文件夹」选整个模型目录。请保留贴图等配套文件。确认预览和名字，点「创建并切换」。角色设定留空就用框内的默认设定。</p>
+   <p><strong>给她换装</strong>　打开「角色工坊 → 立绘衣橱」，用「导入 Live2D」添加立绘。如果之前取消了新建，已导入的立绘可在「从未绑定的立绘中选择」里找到，点「绑定并穿上」。确认预览后点「保存并应用」，她会保留原来的对话和记忆。</p>
+  </details>
+  @@LEGACY@@
+  <p><strong>模型和密钥</strong>　可以离线问时间、写日记。自由聊天和自动陪看需要接入模型。后台任务需要另行开启，退出后需重新配置连接和密钥。</p>
+  <p><strong>界面、回复和声线</strong>　向导、控制台和托盘都可以切换界面语言。在「设置 &amp; API → 她用什么语言回复」可选默认日中双语或单语。声纹可跳过，以后到「设置 &amp; API → 本人声纹」补录。</p>
+  @@END@@
+  <p><strong>麦克风和声纹</strong>　自动开麦默认关闭。@@CURRENT@@登记时点「开始录制」才会开麦，按提示读 6 句，录满或取消后自动关麦。@@LEGACY@@点「开始录制」后按提示读 6 句。@@END@@登记原声只在本机处理，不留录音。保存的声纹特征没有额外加密。</p>
+  <p><strong>隐私和费用</strong>　启用相关功能后，对话、记忆摘录、画面或语音可能发给你选择的服务。在线声线会发送朗读文本。请确认服务商的隐私条款和费用。</p>
+  <p><strong>CLIProxy 风险提示与免责声明</strong>　第三方代理可能记录或转发对话、记忆、语音和画面。请先核实授权、上游条款与费用。账号可能受限或停用。极其猫不提供代理、账号或授权，不保证第三方服务的安全性和可用性。仅在了解并愿意承担风险时主动确认。此连接仅用于前台，每次启动都需重新确认。</p>
+  <p><strong>本机文件</strong>　新版不会自动搬入旧记录。请保留旧目录，备份前先从托盘退出。只分享原始下载包，勿上传运行过的程序目录。</p>
+  <p><strong>角色素材</strong>　极其猫的 Gemini 猫娘原画来自 B 站 UP 主 ZipZipPipe（UID 4168597）的《AI娘化》，原作者要求注明作者、不可商用。@@CURRENT@@Grok 酱 V6 Live2D 模型由 rainruined 提供。@@LEGACY@@@@END@@再利用角色素材前请确认授权。原作链接见安装包里的 notices/README.txt。</p>
+  <details><summary>怎么让她听歌跳舞、操作浏览器或帮我打字？</summary>
   <p><strong>一起听歌</strong>　只有 Windows 确认受支持的音乐播放器正在放歌，且该播放器在默认音频设备上持续出声时，她才会在空闲时跳舞。播放器或设备静音、状态不明时都不会跳。只在本机检查播放状态和音量，无需开麦或调用模型。可在「桌面外观」关闭「播放音乐时跳舞」。</p>
-  <p><strong>浏览器和视频</strong>　在「设置 &amp; API → 联网与桌面工具」按需开启权限。可以按序号或标题切换、关闭常用浏览器已打开的窗口和标签页。打开 B 站、YouTube 或 niconico 后，试试「打开当前网页第二个视频」。只计入当前画面里 Windows 辅助功能能识别和打开的视频链接。</p>
-  <p><strong>回消息</strong>　先打开对方的聊天窗口。「输入『我到了』」只填文字。明确说「给小王发消息说我到了」，她才会在核对收件人和正文后按发送键。</p>
-  <p><strong>一起学梗</strong>　开启「联网查询和网页阅读」并接入支持搜索的 Gemini，试试「帮我学一下『电子榨菜』这个梗」。查询词会发给搜索服务。</p>
-  <p><strong>本机文件</strong>　程序目录会保存你的记录，请先退出再备份。只分享下载时的原始安装包。使用其他模型或声音前请先确认授权。</p>
+  <p><strong>浏览器和视频</strong>　在「设置 &amp; API → @@CURRENT@@工具权限@@LEGACY@@联网与桌面工具@@END@@」按需开启权限。可以按序号或标题切换、关闭常用浏览器已打开的窗口和标签页。打开 B 站、YouTube 或 niconico 后，试试「打开当前网页第二个视频」。只计入当前画面里 Windows 辅助功能能识别和打开的视频链接。</p>
+  <p><strong>回消息</strong>　先开启「文字输入和快捷键」，打开对方的聊天窗口，点进空白输入框。「输入『我到了』」只填文字。明确说「给小王发消息说我到了」，她才会在核对收件人和正文后按发送键。请在聊天软件里确认是否送达。</p>
+  <p><strong>一起学梗</strong>　开启「联网查询和网页阅读」，@@CURRENT@@用 xAI 直连 Grok 4.7，或@@LEGACY@@@@END@@接入支持搜索的 Gemini。试试「帮我学一下『电子榨菜』这个梗」。查询词会发给搜索服务，可能另行计费。</p>
+  </details>
   <details><summary>怎么检查安装包是否完整？</summary>
    <p>打开保存安装包的目录，在 PowerShell 中运行下面的命令，把结果与可信来源提供的 SHA-256 摘要逐位核对。</p>
    <code class="hash">Get-FileHash -LiteralPath '.\@@EXE@@' -Algorithm SHA256</code>

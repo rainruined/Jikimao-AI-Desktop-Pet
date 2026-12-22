@@ -16,6 +16,20 @@ from .mcp_client import MCPClient
 from .tool_manager import ToolManager
 
 
+_BATCH_SKIPS = {
+    "duplicate": "同批重复请求，未再次执行。以上一次相同操作的结果为准，不要重试。",
+    "answer_only": "本轮联网搜索已结束，此项未执行。请根据已有结果直接回复，不再调用工具。",
+    "withdrawn": "前面的操作已限制本轮可用工具，此项未执行。请根据已有结果回复，不要重试。",
+}
+
+
+def _memory_succeeded(name, text):
+    # The memory adapter also returns refusals as ordinary text.
+    if name == "remember":
+        return text in ("已经记住了。", "这件事已经记过了。")
+    return name == "forget_memory" and isinstance(text, str) and text.startswith("已归档 ")
+
+
 class ToolExecutor:
     def __init__(
         self,
@@ -153,6 +167,19 @@ class ToolExecutor:
                 logger.warning("Skipping invalid tool structure in prompt mode JSON")
         return parsed_tools
 
+    def _batch_skip(self, name, arguments, completed_memory):
+        spec = self._tool_manager.get_tool(name) if self._tool_manager else None
+        if not spec or spec.related_server != "jikimao":
+            return None
+        from ..companion_tools import batch_guard, memory_allowed
+
+        reason = batch_guard(self._mcp_client, name, arguments)
+        # Memory bypasses companion_tools.invoke and its per-turn deduplication.
+        if (not reason and (name, arguments) in completed_memory
+                and memory_allowed(self._mcp_client, name)):
+            reason = "duplicate"
+        return _BATCH_SKIPS.get(reason)
+
     async def execute_tools(
         self,
         tool_calls: Union[List[Dict[str, Any]], List[ToolCallObject]],
@@ -160,9 +187,10 @@ class ToolExecutor:
     ) -> AsyncIterator[Dict[str, Any]]:
         """Execute tools and yield status updates."""
         tool_results_for_llm = []
+        completed_memory = []
 
         logger.info(f"Executing {len(tool_calls)} tool(s) for {caller_mode} caller.")
-        for call in tool_calls:
+        for index, call in enumerate(tool_calls):
             (
                 tool_name,
                 tool_id,
@@ -171,8 +199,6 @@ class ToolExecutor:
                 result_content,
                 parse_error,
             ) = self.parse_tool_call(call)
-
-            logger.debug("Dispatching tool {}", tool_name)
 
             if parse_error:
                 logger.warning(
@@ -204,7 +230,16 @@ class ToolExecutor:
                     tool_results_for_llm.append(formatted_result)
                 continue  # Skip execution logic for this call
 
+            # A provider can return a batch even when parallel calls were disabled.
+            # Keep every result ID, without showing a second operation that never ran.
+            if index and (skip := self._batch_skip(tool_name, tool_input, completed_memory)):
+                result = self.format_tool_result(caller_mode, tool_id, skip, True)
+                if result:
+                    tool_results_for_llm.append(result)
+                continue
+
             # Yield 'running' status before execution
+            logger.debug("Dispatching tool {}", tool_name)
             yield {
                 "type": "tool_call_status",
                 "tool_id": tool_id,
@@ -231,6 +266,9 @@ class ToolExecutor:
                 text_content = "我没能确认操作结果，请看一下窗口。"
                 metadata = {"unhandled_error": True}
                 content_items = [{"type": "error", "text": text_content}]
+
+            if len(tool_calls) > 1 and not is_error and _memory_succeeded(tool_name, text_content):
+                completed_memory.append((tool_name, tool_input))
 
             # Determine content for status update and LLM result format
             status_content = text_content  # Default to text content

@@ -1,0 +1,172 @@
+{
+  "msvc_runtime-14.44.35112-cp311-cp311-win_amd64.whl": {
+    "sha256": "aba7fbe71897d25ed53fbb7f391e9f50289378a8a9ae218ba18530c663448391",
+    "url": "https://files.pythonhosted.org/packages/ce/92/5a10262c2a489d5854f96d69e287923d6f720c4935dd26634deb7a5426e9/msvc_runtime-14.44.35112-cp311-cp311-win_amd64.whl",
+    "files": {
+      "msvc_runtime-14.44.35112.data/data/msvcp140.dll": "0f885b509a685d2bbfa652fed26b5fb31d88fbdab0a978c641d1c7b8aa460aa9",
+      "msvc_runtime-14.44.35112.data/data/msvcp140_1.dll": "bfad5aef4c63a669e3c140655cdfdf395b6c979b400a447bd5dcb65ed8826c3d",
+      "msvc_runtime-14.44.35112.dist-info/licenses/LICENSE": "1df9136ed423271633e0a49436f10672f81d0d98758efdd80463cb312ebb5bc7"
+    }
+  },
+  "onnx/model_quantized.onnx": {
+    "sha256": "fbae9257e1e05ffc727e951ef9b9c98418e6d79f1c9b6b13bd59f5c9028a1478",
+    "url": "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/onnx/model_quantized.onnx"
+  },
+  "tokenizer.json": {
+    "sha256": "77a02c8e164413299b4b4c403b14f8e0e1c1b727db4d46a09d6327b861060a34",
+    "url": "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/tokenizer.json"
+  },
+  "voices/af_bella.bin": {
+    "sha256": "f69d836209b78eb8c66e75e3cda491e26ea838a3674257e9d4e5703cbaf55c8b",
+    "url": "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/voices/af_bella.bin"
+  },
+  "voices/af_heart.bin": {
+    "sha256": "d583ccff3cdca2f7fae535cb998ac07e9fcb90f09737b9a41fa2734ec44a8f0b",
+    "url": "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/voices/af_heart.bin"
+  },
+  "voices/af_nova.bin": {
+    "sha256": "18778272caa0d0eebaea251c35fd635f038434f9eee5e691d02a174bd328414f",
+    "url": "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/voices/af_nova.bin"
+  },
+  "voices/af_sky.bin": {
+    "sha256": "4435255c9744f3f31659e0d714ab7689bf65d9e77ec1cce060f083912614f0b9",
+    "url": "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/voices/af_sky.bin"
+  },
+  "voices/jf_alpha.bin": {
+    "sha256": "56b479360aad9f367aeb8cef908f9201cf48b4555e488c5f4590c9dfcd978bb6",
+    "url": "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/voices/jf_alpha.bin"
+  },
+  "voices/jf_gongitsune.bin": {
+    "sha256": "0f1181f3772d27b7c12aaf4bcd71e31b186c4146e330d074a3dc64ee392af396",
+    "url": "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/voices/jf_gongitsune.bin"
+  },
+  "voices/jf_tebukuro.bin": {
+    "sha256": "29c6c0561b4288d59639677bebe7533c919743d5ea68d0d2ae992644beea6696",
+    "url": "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/voices/jf_tebukuro.bin"
+  },
+  "voices/zf_xiaobei.bin": {
+    "sha256": "5dde6e1c9c4f12c8b327bc29c0cee361a23b52b952c04636858ba637ec66e640",
+    "url": "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/voices/zf_xiaobei.bin"
+  },
+  "voices/zf_xiaoxiao.bin": {
+    "sha256": "03adb5d5e3ddd88b047954e974e651cb0a4b524c985057e5d872e962c7be1169",
+    "url": "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/voices/zf_xiaoxiao.bin"
+  },
+  "voices/zf_xiaoyi.bin": {
+    "sha256": "bc1555c5c486099196ac254bae5e0bb543c121952a3092f50b7d8724f1bc36b3",
+    "url": "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/voices/zf_xiaoyi.bin"
+  },
+  "pyopenjtalk_plus-0.4.1.post11-cp310-cp310-win_amd64.whl": {
+    "sha256": "c2a9b10425f880f7976f559266d48c8170a073ab7b38115f03b4f92eb1fb0317",
+    "url": "https://files.pythonhosted.org/packages/3b/2f/2fae086c2ffb0ec719f78ed321e9c1fc5f370b6d96e3b464d00bceb798eb/pyopenjtalk_plus-0.4.1.post11-cp310-cp310-win_amd64.whl",
+    "files": {
+      "pyopenjtalk/openjtalk.cp310-win_amd64.pyd": "c4e2440738bfcd51255040b8f75da8cb3e15e969b02761ec8dc7778384ba273c",
+      "pyopenjtalk/types.py": "036e2d44771b31c27b666b97437ba369a2f7e3250e15d0c29a78b162277a09a5",
+      "pyopenjtalk/_kana_utils.py": "ec8f3cd0ee3076b2c8bf661ce8825229556e6501c275457a7ae8fae1f430b71b",
+      "pyopenjtalk/_known_symbols.py": "51d4aabb3cfb6eceebecb9ad69d7832f30e71dd77741d5b88146c6ef6b91e082",
+      "pyopenjtalk/dictionary/char.bin": "1a3ade6a84c0e6b1cfbd04f3803f32aefe37139724359f2a6cc72abf68099b06",
+      "pyopenjtalk/dictionary/COPYING": "59099a8c7c2acb68ef9945e9e80f352b1583c62b2023ac47d8f33bd371f5b1b6",
+      "pyopenjtalk/dictionary/matrix.bin": "62fd16b4f64c851d5dc352ef0d5740c5fc83ddc7c203b2b0b1fc5271969a14ce",
+      "pyopenjtalk/dictionary/sys.dic": "672fb2ebf08f11aaa0644c792303260ccc29ca0acdea708c3f2fdb1580c8207d",
+      "pyopenjtalk/dictionary/unk.dic": "f8ce58a6b49795680d68c4f2c5801296d4d3b047b4b7708baa1610f7e2d91f1f",
+      "pyopenjtalk/tsqyomi/types.py": "2bd350975e8548fac5c15d35d18798db3cda83ee81ebf5782d83f89aa29ac49e",
+      "pyopenjtalk_plus.libs/msvcp140-a4c2229bdc2a2a630acdc095b4d86008.dll": "a4c2229bdc2a2a630acdc095b4d86008e5c3e3bc7773174354f3da4f5beb9cde",
+      "pyopenjtalk_plus-0.4.1.post11.dist-info/licenses/LICENSE.md": "4a54754f4d103278133acb1086457257345e18706b1efef47d13e450ba77871c",
+      "pyopenjtalk_plus-0.4.1.post11.dist-info/licenses/lib/hts_engine_API/src/COPYING": "f22ae97878ddc6f345177040f7a854ff871a9f86e3f16b3275e9d75163e0fb6a",
+      "pyopenjtalk_plus-0.4.1.post11.dist-info/licenses/lib/open_jtalk/src/COPYING": "f39b9ca7cb3bfab54a52025425deae9537880d14a77c516c75061c050ad57f00",
+      "pyopenjtalk_plus-0.4.1.post11.dist-info/licenses/lib/open_jtalk/src/mecab/COPYING": "db54a23200c525c7f8f43118e265a4f18414c2ed600a16d5c2079c9d79a6cce0"
+    },
+    "rename": {
+      "pyopenjtalk_plus.libs/msvcp140-a4c2229bdc2a2a630acdc095b4d86008.dll": "pyopenjtalk/msvcp140-a4c2229bdc2a2a630acdc095b4d86008.dll",
+      "pyopenjtalk_plus-0.4.1.post11.dist-info/licenses/LICENSE.md": "pyopenjtalk/notices/LICENSE.md",
+      "pyopenjtalk_plus-0.4.1.post11.dist-info/licenses/lib/hts_engine_API/src/COPYING": "pyopenjtalk/notices/hts_engine_API-COPYING",
+      "pyopenjtalk_plus-0.4.1.post11.dist-info/licenses/lib/open_jtalk/src/COPYING": "pyopenjtalk/notices/open_jtalk-COPYING",
+      "pyopenjtalk_plus-0.4.1.post11.dist-info/licenses/lib/open_jtalk/src/mecab/COPYING": "pyopenjtalk/notices/open_jtalk-mecab-COPYING"
+    }
+  },
+  "onnxruntime-1.20.1-cp310-cp310-win_amd64.whl": {
+    "sha256": "d3b616bb53a77a9463707bb313637223380fc327f5064c9a782e8ec69c22e6a2",
+    "url": "https://files.pythonhosted.org/packages/a9/e6/33ab10066c9875a29d55e66ae97c3bf91b9b9b987179455d67c32261a49c/onnxruntime-1.20.1-cp310-cp310-win_amd64.whl",
+    "files": {
+      "onnxruntime/LICENSE": "c250d6278f0b47a6439fb7592b08b58a55eb9f535aa49a1db63211c3f982b674",
+      "onnxruntime/Privacy.md": "bfb7712b075f3f07e3ebee5dc2a296d1de32dbf71ad28663f73d1538cb6c3b08",
+      "onnxruntime/ThirdPartyNotices.txt": "fac5bb85f568b38fd8f3a6aea32737985841f23a1a43e9ce952f79474f883aa9",
+      "onnxruntime/__init__.py": "c2f409a257e485d113643862779e9f69831d0b6638213193d59164e307419991",
+      "onnxruntime/capi/__init__.py": "b91a78a4cb5fa1ac81859804b2216a1420f5dd8e8b528f3615d66c417f17f0b2",
+      "onnxruntime/capi/_ld_preload.py": "962e9c6d9eb88437d49dd6ade26a6b516ce8c0b6b7450770d2ad84e7ab171701",
+      "onnxruntime/capi/_pybind_state.py": "9db5299d49dcc01bf9a60240f32ba00d82510384d37c2d206983840f98c3f920",
+      "onnxruntime/capi/onnxruntime.dll": "1779b897ae7e804620c03137a4a40213bb3244a5b0c484ad69f2676ccd8b0518",
+      "onnxruntime/capi/onnxruntime_collect_build_info.py": "b03f19d92d794074afb8ed63eed82a24a78e44351ab70cd49b3bc2f148fd7003",
+      "onnxruntime/capi/onnxruntime_inference_collection.py": "95e32f0eea416670fbf8d514075a8559296388c5656e7ed4ab8d18c383ac2234",
+      "onnxruntime/capi/onnxruntime_providers_shared.dll": "9facbe80f8a08c7b7095b406af04d8e3706b0c0702ecbc8484dd3bab433f5e5f",
+      "onnxruntime/capi/onnxruntime_pybind11_state.pyd": "ae19f24ee241f8fcd870791d5b2b70687c0dbab144b5edb99a89da54b4fc9358",
+      "onnxruntime/capi/onnxruntime_validation.py": "07d8c4d0be23907e545902cc28d1da100f5e8f8f88bfa9740ca863502c624ed7",
+      "onnxruntime/capi/version_info.py": "f269b55535c5f31831e8df2f14d7b44e28a4f6a760f55be2f5fdf66cf13d92dc"
+    }
+  },
+  "misaki-0.9.4-py3-none-any.whl": {
+    "sha256": "90e2eeb169786c014c429e5058d2ea6bcd02d651f2a24450ba6c9ffc0f8da15a",
+    "url": "https://files.pythonhosted.org/packages/82/ec/0ee4110ddb54278b8f21c40a140370ae8f687036c4edf578316602697c56/misaki-0.9.4-py3-none-any.whl",
+    "files": {
+      "misaki/data/us_gold.json": "dc414872a49a28ae6c141463d502fd945f3b2fde040484fdc47d00cc4612686f",
+      "misaki/data/us_silver.json": "de8f67be911bb6c659187b4a65fd966b6a30e56350e0f790d763210b053ac475",
+      "misaki-0.9.4.dist-info/licenses/LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    },
+    "rename": {
+      "misaki-0.9.4.dist-info/licenses/LICENSE": "misaki/LICENSE"
+    }
+  },
+  "pypinyin-0.56.0-py2.py3-none-any.whl": {
+    "sha256": "6b7d286e06e362ad8a099112e0b53ab0159fb9e6239940f50b27b2873eba24fa",
+    "url": "https://files.pythonhosted.org/packages/56/b3/22faa9366922669d356cb01edf1daae4d7bc8cdbe9738c4e3c8d6eb6bc03/pypinyin-0.56.0-py2.py3-none-any.whl",
+    "files": {
+      "pypinyin/__init__.py": "9cde6606e52c5147ea8583daa7e704c7d1cd1a109d777499e061afe53619fb70",
+      "pypinyin/__main__.py": "1c0708354996d4606d94c6e2073986d22ac803518b888fc76ddf2d4c4337b402",
+      "pypinyin/compat.py": "a3365385089e50f7fc2116fbd9151e0414eead666be50f5364d44602f50daa06",
+      "pypinyin/constants.py": "00131968d81b35e0b5f573492c40e030e75605fda84460e7f2d7c2d6c10191fc",
+      "pypinyin/converter.py": "1bbd6c9b63d033a1c05f929b94ac7002a0e4c6d226e48bdbe074250fa4a15e44",
+      "pypinyin/core.py": "1575e91eaabf14421447916c0a892acaa64fb86949d4e6494ea9cd3b4661a0e4",
+      "pypinyin/exceptions.py": "baa77b9396728d76ae4975edd8ef524a4a9e02adf228ce0d7ab371e19b6aa75c",
+      "pypinyin/phonetic_symbol.py": "4072121012dabf2d35442d8ee4e75044624545aedb6e4adc4bada592b97f1b9a",
+      "pypinyin/phrases_dict.json": "1c512eec7173fb686e6410b907af0c428a902facc653ab510cf71d1a4cabdc3b",
+      "pypinyin/phrases_dict.py": "3f6f39bbca68d8d1676ea463cd4620b934b03160cc5042fb9d9007b8f3a80b9e",
+      "pypinyin/pinyin_dict.json": "5decca654b6d84621f5b511a9f487a58aac390c901a67e1739e76c9314805b30",
+      "pypinyin/pinyin_dict.py": "245c1f70509432b289cde1f938157cd5ff1372d1d083b577d5fab72b4dfcda08",
+      "pypinyin/runner.py": "99f1fc9a82e2f0c2e7bc89f53ed434c6be17cb3eb9d4d5ed8c74c8e3c5985f61",
+      "pypinyin/standard.py": "ab115f304d0c54a086fa4dc42460cec6c9dbe1ae2ec81f6db2fd15988f424213",
+      "pypinyin/utils.py": "b40f891f2c0a24194b55dac75c324181facfd241771255e401c4e4dc12a676f5",
+      "pypinyin/__pyinstaller/__init__.py": "4339bfcc5b805f0714bb40c0a6c63ca1b1ae637e841fb3889b2ed19ddff482a2",
+      "pypinyin/__pyinstaller/hook-pypinyin.py": "94717e478968c3eafd153851004874f6eea056d9428f5b248b4a15c91d68712b",
+      "pypinyin/contrib/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pypinyin/contrib/_tone_rule.py": "e0ffda1e6b5421ce4056d6c420122b88234a2c5e0263b4da5af469f9b8aecb23",
+      "pypinyin/contrib/mmseg.py": "38ab4c8035a145daf306cd440661f7d06c9c4e7da4e7b8ff1159540342085da2",
+      "pypinyin/contrib/neutral_tone.py": "1244b5e3b9c06588429c543e0589934a69ec15b42aec6b67f6edbb33d6c3f411",
+      "pypinyin/contrib/tone_convert.py": "3688a246d8698c3953c97778cbeaefea66399c7850a06003a96594c95e91ccec",
+      "pypinyin/contrib/tone_sandhi.py": "33bd5350484ff00b9c3f4e6d73942b53de8e99ab307ab9ebe678e839d6c717c2",
+      "pypinyin/contrib/uv.py": "db18fe994d67f19ccb2a627aa53adcf8d36881a4a777e2b561a199157009f083",
+      "pypinyin/seg/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pypinyin/seg/mmseg.py": "9d72b87dbd978df36ab48cf65e777c57ec18f327d2d825aa32721fd50d0047d6",
+      "pypinyin/seg/simpleseg.py": "875419d7ca6d8654cd185a3ef6ade1723ed667be3d98c30776fbed5789acedca",
+      "pypinyin/style/__init__.py": "188ff8bd75d2208eefd879a784796499cc4e5a4e63021568b69347f93691c990",
+      "pypinyin/style/_constants.py": "0e925a829e8884f61ea06a5d53c9a12984ed84ecb2a12d26fccb749eb11b9d03",
+      "pypinyin/style/_tone_convert.py": "b9f5fa8e3f74ec2596d7340f1d70af02e0d08ca8899ad2a6b5da36918fdf031f",
+      "pypinyin/style/_tone_rule.py": "41ee1148cfbbc76c7de057e33f4856c13f1be3e651c98c3099b2e782f59f7faa",
+      "pypinyin/style/_utils.py": "21ab9b6b61587b2e7604b523fa44f072ea46e74ddb6a0c9778388d0e2ef53d1d",
+      "pypinyin/style/bopomofo.py": "92f96377cacf8a2d8503803eedeee7ef3db4fe73817998434fd53a1bdb97bcaa",
+      "pypinyin/style/braille_mainland.py": "fb8ec3b3e8c2f8a82c4e5c6962a3827664543a909b8f5f9d43dbdd11d923e876",
+      "pypinyin/style/cyrillic.py": "fcb979838e6ce99bbcadb3dc7a5d1a5a55ddb39419efe6c8a3668f79d8ca495b",
+      "pypinyin/style/finals.py": "b7823d46e6a00eb9c361c84f8d92ac405b32b60a63caa03ea00551f10da29679",
+      "pypinyin/style/gwoyeu.py": "37db64b421c0953c9768bdc1deefa5d9908301a83cb7081eef0372c7c831a27f",
+      "pypinyin/style/initials.py": "cdecc3cd259af6407151b232c9e4c6317fc3902e1d457c365d1e036ec6adc2b9",
+      "pypinyin/style/others.py": "f413219c53e07c37b6da816b36a24c0a2ac811045571a110fd3e2d43bea1114f",
+      "pypinyin/style/tone.py": "ef352422c8497465ff7c84c1099f444c7aeada7178def00e3191819f4c13a154",
+      "pypinyin/style/wadegiles.py": "fb416bff3557598f7cc2d24337b2dafe144d3e1560edb1eb57e990bdcb63cd5d",
+      "pypinyin/tools/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pypinyin/tools/toneconvert.py": "18379b99c67a62f39b79342aa44e1d6330efe89706b237007d1e525f4821d330",
+      "pypinyin-0.56.0.dist-info/licenses/LICENSE.txt": "1e6c90014b4912815c296ee64bb6f6280af47e6d4c5d80e86232dfc5defe764c"
+    },
+    "rename": {
+      "pypinyin-0.56.0.dist-info/licenses/LICENSE.txt": "pypinyin/LICENSE.txt"
+    }
+  }
+}

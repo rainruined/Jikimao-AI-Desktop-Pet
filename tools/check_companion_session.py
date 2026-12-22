@@ -16,21 +16,35 @@ window.Audio=class extends originalAudio {
   constructor(src){super(src);window.playing=this}
 };
 const baseFetch=window.fetch;
+const fixtureRole="角色 1";
+const roleHeaders={"X-Jikimao-Role-Id":encodeURIComponent(fixtureRole)};
+const catalogResponse=items=>Response.json(items,{headers:roleHeaders});
 const vv={provider:"voicevox",voice:"58",language:"ja",speed:1,model:"",port:8880};
 window.fetch=async(url,opts)=>{
-  if(typeof url==="string" && url.includes("/api/jkm/voice")){
-    if(url.endsWith("/preview")){
+  if(typeof url==="string" && url.includes("/api/jkm/")){
+    const {pathname,searchParams}=new URL(url,location.href);
+    if(pathname.endsWith("/llm-config") && !opts?.method)
+      return Response.json({role_id:fixtureRole,role_name:"Fixture",active_role_id:fixtureRole,connection_revision:"fixture",
+        connection_roles:[{id:fixtureRole,name:"Fixture",model:"fixture"}],provider:"openai_compatible",
+        base_url:"http://127.0.0.1:11434/v1",model:"fixture",temperature:0.8,api_key_masked:"",key_storage:"none"});
+    if(pathname.endsWith("/performance") && !opts?.method)
+      return Response.json({role_id:fixtureRole,window:20,rows:[]});
+    if(pathname.endsWith("/conversation-language") && !opts?.method)
+      return Response.json({role_id:fixtureRole,language:"en-zh"});
+    if(!["/api/jkm/voice","/api/jkm/voice/catalog","/api/jkm/voice/preview"].includes(pathname))return baseFetch(url,opts);
+    if(searchParams.get("role_id")!==fixtureRole) return Response.json({detail:"Wrong role"},{status:409});
+    if(pathname.endsWith("/preview")){
       stats.follow=!!JSON.parse(opts.body).expressive;
       stats.natural=!!JSON.parse(opts.body).conversational;
       stats.cat=!!JSON.parse(opts.body).cat;
       stats.preview=JSON.parse(opts.body).voice;
-      return new Response(Uint8Array.from(atob(clip),c=>c.charCodeAt(0)),{headers:{"Content-Type":"audio/wav"}});
+      return new Response(Uint8Array.from(atob(clip),c=>c.charCodeAt(0)),{headers:{...roleHeaders,"Content-Type":"audio/wav"}});
     }
-    if(url.endsWith("/voice") && !opts?.method) return Response.json({current:vv,default:vv,online_providers:["edge","hybrid"],
+    if(pathname.endsWith("/voice") && !opts?.method) return Response.json({role_id:fixtureRole,current:vv,default:vv,online_providers:["edge","hybrid"],
       personal_voices:[{name:"SAMPLE",default:"80",detail:"六种语气 · 本机声库",expressive:true,
         labels:{"80":"日常","81":"闹别扭","82":"开心","83":"难过","84":"耳语","85":"惊讶"}}]});
-    if(url.includes("/catalog?provider=edge"))return Response.json(window.voices);
-    if(url.includes("/catalog?provider=aivis"))return Response.json([
+    if(searchParams.get("provider")==="edge")return catalogResponse(window.voices);
+    if(searchParams.get("provider")==="aivis")return catalogResponse([
       {id:"10",label:"コハク · ノーマル",language:"ja"},
       {id:"11",label:"コハク · ねむたい",language:"ja"},
       ...["ノーマル","ふつー","あまあま","おちつき","からかい","せつなめ"].map((tone,i)=>
@@ -43,7 +57,7 @@ window.fetch=async(url,opts)=>{
       {id:"50",label:"凛音エル · ノーマル",language:"ja"},
       {id:"51",label:"凛音エル · Happy",language:"ja"}
     ]);
-    if(url.includes("/catalog?provider=voicevox"))return Response.json([
+    if(searchParams.get("provider")==="voicevox")return catalogResponse([
       {id:"58",label:"猫使ビィ · ノーマル",language:"ja"},
       {id:"2",label:"青山龍星 · ノーマル",language:"ja"}
     ]);
@@ -88,6 +102,8 @@ window.setup=()=>{
 
 PROGRAM = rig.PROGRAM.split("  await delay(550);")[0].replace(
     'const wc=win.webContents;', 'const wc=win.webContents; wc.setAudioMuted(true);'
+).replace(
+    'type:"set-model-and-conf",model_info:model', 'type:"set-model-and-conf",conf_uid:"角色 1",conf_name:"Fixture",model_info:model'
 ).replace('i<100;i++', 'i<190;i++').replace(
     'throw Error("Timeout "+code);',
     """throw Error("Timeout "+code+" "+JSON.stringify(await js("({p:stats.preview,n:document.querySelectorAll('[data-tone]').length,off:!!document.querySelector('.voice-settings fieldset:disabled'),paused:playing.paused,probes:stats.probes,ends:stats.ends})")));"""

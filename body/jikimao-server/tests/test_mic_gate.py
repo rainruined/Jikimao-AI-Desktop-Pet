@@ -1,4 +1,5 @@
 """Synthetic microphone turns only. No devices, voiceprints, model or desktop access."""
+import asyncio
 from contextlib import ExitStack
 import json
 import time
@@ -69,6 +70,19 @@ class MicGate(unittest.IsolatedAsyncioTestCase):
         await self.gate(watching=False, music=True)
         self.asr.assert_not_awaited()
         self.assert_silent()
+
+    async def test_music_during_screen_sharing_never_opens_grok_voice(self):
+        with (patch.object(handler.grok_voice, "capture") as capture,
+              patch.object(handler, "_gate_watching_mic_input", AsyncMock()) as gate):
+            await handler.handle_conversation_trigger(
+                "mic-audio-end", {"musicPlaying": True, "images": [{"source": "screen"}]},
+                self.uid, self.ctx, self.socket, {}, {}, NS(get_client_group=lambda _: None),
+                {self.uid: self.line}, self.tasks, AsyncMock())
+            await asyncio.sleep(0)
+        capture.assert_not_called()
+        gate.assert_awaited_once()
+        self.assertTrue(gate.await_args.kwargs["watching_screen"])
+        self.assertIsNone(gate.await_args.kwargs["voice_route"])
 
     async def test_music_owner_still_talks_without_wav_or_merge_buffer(self):
         self.speaker.return_value = voice.VoiceCheck("owner", .75, .44)

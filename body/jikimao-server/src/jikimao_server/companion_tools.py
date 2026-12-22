@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from contextvars import Context, ContextVar
 from dataclasses import dataclass, field, replace
 import os
+import json
 import re
 
 from mcp.types import Tool
@@ -11,20 +12,16 @@ from pydantic import ConfigDict, ValidationError, create_model
 
 from .memory_scope import current_role
 from .desktop_controls.commands import (
-    LocalCommand, app_command, close_app_command, keyboard_command, local_command, location_command,
-    media_command, mentions_location, voice_command_text, website_command,
+    LocalCommand, app_command, keyboard_command, location_command,
+    media_command, voice_command_text, website_command,
 )
-from .desktop_controls.launch_intent import WEB_TARGET, requested_site
+from .desktop_controls.launch_intent import requested_site
 from .desktop_controls import explorer, gemini_launch, open_request
 from .desktop_controls.location_search import SearchSession, search_session
 from .desktop_controls.selection import Selection
-from .desktop_controls.feedback import LaunchReceipt, feedback, launch_explanation, launch_receipt, launch_status
+from .desktop_controls.feedback import LaunchReceipt, feedback, launch_receipt
 from .watch_intent import semantic_watch_option, watch_request
-from .meme_lookup import meme_intent
-from .desktop_controls.browser_intent import (
-    browser_command, browser_intent, needs_browser_clarification, needs_browser_target,
-)
-from .desktop_controls.keyboard_intent import keyboard_clarification, keyboard_destination
+from .desktop_controls.browser_intent import browser_command, browser_intent
 from .desktop_controls.keyboard_target import ChatDraftTarget
 from . import tool_policy as policy
 
@@ -111,6 +108,25 @@ _NEGATIVE = re.compile(
     r"|\b(?:don't|do not|never)\b|開かないで|しないで|描かないで", re.I
 )
 _DISCUSSION = re.compile(r"功能.{0,6}(?:还在|在吗|有吗|保留|支持)|(?:怎么|如何|为什么).{0,10}(?:打开|生图|启动)|能不能生图[吗呢？?]*$")
+_GROK_TASK = re.compile(
+    r"https?://|www\.|[\r\n]|查|联网|新闻|天气|最新|关闭|关掉|关了|退出|切换|浏览器|屏幕|键盘|输入|发送|帮我回|点击|播放"
+    r"|记住|记得|回忆|忘掉|忘记|分析|比较|对比|计算|证明|推理|总结|代码|规划|详细|一步步"
+    r"|閉じ|消して|調べ|ニュース|天気|画面|入力|送信|覚え|思い出|忘れ|分析|計算|比較|説明して"
+    r"|열어|실행|닫아|꺼 줘|검색|찾아|날씨|뉴스|화면|입력|보내|기억|알림|분석|비교|계산"
+    r"|\b(?:look up|web|online|latest|news|weather|close|quit|exit|shut|switch|browser|tab|screen|click|send|type|play"
+    r"|remember|recall|forget|analy[sz]e|compare|calculate|prove|solve|explain|summari[sz]e|code|debug|step by step)\b", re.I,
+)
+
+
+def _grok_chat_candidate(text):
+    # This is a latency hint only. Keep the same permissions and tools available
+    # for ambiguous conversation, and never use history as an action request.
+    line = text.strip()
+    if not 1 <= len(line) <= 200:
+        return False
+    if any(pattern.search(line) for pattern in (_APP, _BROWSE, _DRAW, _SHOW, _REMIND, _GROK_TASK)):
+        return False
+    return not policy.candidates(line)
 
 
 def wants_last_image(text):
@@ -197,6 +213,8 @@ class Turn:
     pending: bool = False
     tainted_by_external: bool = False
     direct_player_close: bool = False
+    offered_names: frozenset[str] = field(default_factory=frozenset)
+    grok_quick_client: object = field(default=None, repr=False)
 
 
 _current: ContextVar[Turn | None] = ContextVar("companion_turn", default=None)
@@ -278,7 +296,7 @@ def owner_turn(context, text, enabled, *, watching=False, audio=False, attached=
         sdk = getattr(llm, "client", None)
         endpoint = str(getattr(sdk, "base_url", "") or "")
         key = str(getattr(sdk, "api_key", "") or "")
-        from .model_policy import quick_candidate
+        from .model_policy import direct_grok, quick_candidate, simple_role_chat
         pending = session.requested_at == session.number - 1
         resume = not attached and (watching or bool(getattr(watch_control, "sharing", False))
                                    or session.paused_at == session.number - 1)
@@ -290,6 +308,9 @@ def owner_turn(context, text, enabled, *, watching=False, audio=False, attached=
             if unfinished and unfinished.resume(text, session.number):
                 continuation, audio, wav = unfinished.command, unfinished.spoken, ""
         names = set() if continuation else offered(text, pending, resume=resume)
+        if (not pending and not watching and not attached and not choice
+                and direct_grok(endpoint, getattr(llm, "model", "")) and simple_role_chat(text)):
+            names.clear()
         if (watch_control is not None and watch_control.uid == client_uid and not pending
                 and not _DISCUSSION.search(text) and names):
             option = semantic_watch_option(text, sharing=watch_control.sharing, opening=bool(_APP.search(text)))
@@ -298,8 +319,14 @@ def owner_turn(context, text, enabled, *, watching=False, audio=False, attached=
         if not allow_remember:
             names.discard("remember")
         quick = quick_candidate(text, watch=watching, audio=audio, pending=pending)
+        grok_quick = (getattr(llm, "grok_dual", False) and direct_grok(endpoint, getattr(llm, "model", ""))
+                      and not (pending or resume or watching or attached or choice or continuation or draft
+                               or direct_player_close or names & WATCH)
+                      and _grok_chat_candidate(text))
         turn = Turn(session, session.number, text, names, endpoint, key,
+                    offered_names=frozenset(names),
                     quick=quick and not names,
+                    grok_quick_client=sdk if grok_quick else None,
                     model=str(getattr(llm, "model", "") or ""),
                     client_uid=client_uid, watch_control=watch_control, resume=resume, spoken=audio, choice=choice,
                     assistant=llm, direct=not attached and not pending,
@@ -403,6 +430,15 @@ def take_watch_frame():
 def quick_turn():
     turn = _current.get()
     return bool(turn and turn.active and turn.quick)
+
+
+def grok_quick_turn(client):
+    # BasicMemoryAgent pins a shallow copy of the LLM before loading memory.
+    # Its SDK transport stays the same for the entire turn, even on a hot swap.
+    turn = _current.get()
+    return bool(turn and turn.active and client is not None and turn.grok_quick_client is client
+                and not (turn.used or turn.answer_only or turn.tainted_by_external)
+                and turn.session.number == turn.number and turn.session.role == current_role())
 
 
 def for_turn(tools):
@@ -534,7 +570,7 @@ async def _planned_launch(client, turn):
     if command.name == "open_home":
         return await open_home(command.args["name"], turn, current, lambda: policy.permissions().research)
     if command.name == "open_url":
-        result = await asyncio.to_thread(turn.session.actions.open_url, **command.args, turn=turn.number)
+        result = await asyncio.to_thread(turn.session.actions.open_url, **command.args, turn=turn.number, user_text=turn.text)
         if isinstance(result, ActionPending):
             if current():
                 turn.session.requested_at = turn.number
@@ -630,18 +666,48 @@ def _build_location_command(args, turn):
                         file_only=file_only, fuzzy=True, spoken=turn.spoken)
 
 
+def _identity(name, args):
+    return name, json.dumps(args, ensure_ascii=False, sort_keys=True)
+
+
+def batch_guard(client, name, arguments) -> str:
+    """Identify redundant siblings only. Expired and unauthorized calls need their real error."""
+    turn = _owner_memory_turn(client)
+    if not turn or name not in turn.offered_names or name not in _SCHEMAS:
+        return ""
+    if name in policy.RULES and not policy.allowed(name):
+        return ""
+    if turn.answer_only:
+        return "answer_only"
+    if name not in turn.names:
+        return "withdrawn"
+    try:
+        args = _SCHEMAS[name][0].model_validate(arguments).model_dump()
+    except ValidationError:
+        return ""
+    return "duplicate" if _identity(name, args) in turn.used else ""
+
+
 async def invoke(client, name, arguments):
-    import json
     from . import companion_images as images
     from .companion_open import ActionFailure, ActionPending, AppNotFound
     from .desktop_controls.launch_intent import homepage_for_name
     from .jikimao_reminders import manage_reminders
 
-    turn = _current.get()
-    if (not turn or not turn.active or name not in LOCAL_ACTIONS or name not in turn.names
-            or turn.session is not getattr(client, "_companion", None)
-            or turn.session.role != current_role() or turn.session.number != turn.number):
-        return _result("当前无法调用该工具（可能未开启权限或已受本轮安全隔离限制）。", error=True)
+    turn = _owner_memory_turn(client)
+    if not turn:
+        return _result("会话或授权已变化，本次操作取消。", error=True)
+    if name not in LOCAL_ACTIONS:
+        return _result("这轮没有对应的操作请求。", error=True)
+    if name in policy.RULES and not policy.allowed(name):
+        return _result(_KEYBOARD_OFF if name in {"type_text", "press_hotkey"}
+                       else "该功能已在设置中关闭。", error=True)
+    if name not in turn.names:
+        if name == "web_search" and any(tool == name for tool, _ in turn.used):
+            return _result("本轮已经搜索过。", error=True)
+        if turn.tainted_by_external:
+            return _result("已读取外部资料。要操作电脑，请再说一次具体操作。", error=True)
+        return _result("这轮没有对应的操作请求。", error=True)
     try:
         args = _SCHEMAS[name][0].model_validate(arguments).model_dump()
         if name != "generate_image" and any(isinstance(v, str) and len(v) > 4096 for v in args.values()):
@@ -649,9 +715,11 @@ async def invoke(client, name, arguments):
     except ValidationError:
         return _result("工具参数不符合要求。", error=True)
     # Deduplicate exact identical calls and cap per-turn steps while allowing multi-step flows.
-    identity = (name, json.dumps(args, ensure_ascii=False, sort_keys=True))
-    if identity in turn.used or len(turn.used) >= 6:
-        return _result("这轮已经执行过相同操作或达到调用上限，停止重复调用。", error=True)
+    identity = _identity(name, args)
+    if identity in turn.used:
+        return _result("这轮已经处理过该操作，停止重复调用。", error=True)
+    if len(turn.used) >= 6:
+        return _result("这轮的操作次数已达上限，请再说一次剩下的操作。", error=True)
     if turn.watch_control:
         if name in WATCH:
             turn.names.clear()
@@ -683,35 +751,39 @@ async def invoke(client, name, arguments):
             # If no local app matches a famous web service (e.g. ChatGPT / Bilibili), smoothly open its webpage.
             if isinstance(result, AppNotFound) and not open_request.explicit_app(turn.text):
                 if web_url := homepage_for_name(app_name):
-                    web_res = await asyncio.to_thread(turn.session.actions.open_url, web_url, turn=turn.number)
+                    web_res = await asyncio.to_thread(turn.session.actions.open_url, web_url, turn=turn.number, user_text=turn.text)
                     pending = isinstance(web_res, ActionPending)
                     if pending:
                         turn.session.requested_at = turn.number
+                        turn.names.clear()
                     return _result(web_res, error=isinstance(web_res, ActionFailure), pending=pending)
             return _result(result, error=isinstance(result, ActionFailure))
         if name in policy.RULES:
-            if not policy.allowed(name):
-                is_key = name in {"type_text", "press_hotkey"}
-                return _result(_KEYBOARD_OFF if is_key else "该功能已在设置中关闭，可在「设置 → 联网与桌面工具」中开启。", error=True)
             route = dict(base_url="", api_key="", model="")
             if name in policy.RESEARCH or name == "click_on_screen":
-                from .model_policy import endpoint_model, normalize_endpoint
+                from .model_policy import XAI_API, endpoint_model, normalize_endpoint
                 from .background_settings import effective_env
                 task = "review_search" if name in policy.RESEARCH else "vision"
-                model = endpoint_model(task, turn.model, normalize_endpoint(turn.base_url), effective_env())
+                endpoint = normalize_endpoint(turn.base_url)
+                # Grok's web tool belongs to this conversation, independent of watch/review presets.
+                model = (turn.model if task == "review_search" and endpoint == XAI_API
+                         else endpoint_model(task, turn.model, endpoint, effective_env()))
                 route = dict(base_url=turn.base_url, api_key=turn.api_key, model=model)
             if name in policy.RESEARCH:
                 from . import companion_research, jikimao_watch_memory
                 title, episode = jikimao_watch_memory.current_work(turn.client_uid)
                 args = policy.prepare_query(name, args, turn.text, current_title=title, current_episode=episode)
+                if name == "web_search":
+                    # One paid lookup per turn, even if it times out. Next pass is for the answer only.
+                    turn.names.clear()
+                    turn.answer_only = True
                 try:
                     text = await companion_research.invoke(name, args, **route)
                 except companion_research.ResearchError as exc:
                     return _result(str(exc), error=True)
-                if name == "read_webpage":
-                    # Reading arbitrary external webpage content locks out desktop/write actions for the rest of this turn.
-                    turn.tainted_by_external = True
-                    turn.names.intersection_update(policy.RESEARCH)
+                # All providers can return untrusted web text, including cast/review enrichment.
+                turn.tainted_by_external = True
+                turn.names.intersection_update(policy.RESEARCH)
                 return _result(text, notice=policy.RULES[name].title + " · 已返回资料")
             from . import companion_desktop
 
@@ -782,7 +854,9 @@ async def invoke(client, name, arguments):
             text = await asyncio.to_thread(manage_reminders, name, **args)
             return _result(text, notice="已查看提醒" if name == "list_reminders" else text)
         actions = turn.session.actions
-        if name in OPEN:
+        if name == "open_url":
+            outcome = await asyncio.to_thread(actions.open_url, **args, turn=turn.number, user_text=turn.text)
+        elif name in OPEN:
             outcome = await asyncio.to_thread(getattr(actions, name), **args, turn=turn.number)
         elif name == "confirm_pending_action":
             outcome = await asyncio.to_thread(actions.confirm_pending_action, turn=turn.number, user_text=turn.text)
@@ -791,6 +865,7 @@ async def invoke(client, name, arguments):
         pending = isinstance(outcome, ActionPending)
         if pending:
             turn.session.requested_at = turn.number
+            turn.names.clear()
         return _result(outcome, error=isinstance(outcome, ActionFailure), pending=pending)
     except images.ImageError as exc:
         return _result(str(exc), error=True)

@@ -13,9 +13,26 @@ FIXTURE = rig.FIXTURE[:rig.FIXTURE.index("window.petApi =")] + rig.FIXTURE[rig.F
 FIXTURE = FIXTURE.replace("showFloatingPill:false", "showFloatingPill:true")
 FIXTURE += r"""
 const realFetch=window.fetch;
+let batRevision=1;
 window.fetch=async(url,options={})=>{
   if(typeof url==="string" && url.includes("/api/jkm/")){
-    const path=new URL(url,location.href).pathname;
+    const target=new URL(url,location.href), path=target.pathname;
+    const role_id=window.testPanel?.role_id;
+    if(role_id)window.homeRole??=role_id;
+    if(path.endsWith("/studio/switch")){
+      const wanted=JSON.parse(options.body);
+      if(wanted.active_role_id!==role_id)return Response.json({}, {status:409});
+      window.testPanel.role_id=wanted.role_id;
+      return Response.json({active:wanted.role_id});
+    }
+    if(["/models","/background","/performance","/tool-permissions"].some(route=>path.endsWith(route)) &&
+       target.searchParams.get("role_id")!==role_id) return Response.json({}, {status:409});
+    if(path.endsWith("/models")||path.endsWith("/switch-model")){
+      if(path.endsWith("/switch-model") && JSON.parse(options.body).role_id!==role_id)
+        return Response.json({}, {status:409});
+      const result=await realFetch(path,options);
+      return Response.json({...await result.json(),role_id});
+    }
     if(path.endsWith("/background")){
       if(options.body){
         window.testSavedOptions=JSON.parse(options.body);
@@ -24,10 +41,43 @@ window.fetch=async(url,options={})=>{
       }
       return Response.json(window.testPanel);
     }
-    if(path.endsWith("/llm-config")) return Response.json({
-        base_url:"https://example.invalid",model:"test",temperature:0.4,use_for_background:true});
-    if(!path.endsWith("/models")&&!path.endsWith("/switch-model"))
-      return Response.json({items:[],images:[],messages:[],rows:[],window:4});
+    if(path.endsWith("/studio")){
+      const profile=(id,name)=>({id,name,models:[],selected:"",persona:"Fixture",address_as:""});
+      return Response.json({owner:role_id,active:role_id,models:[],default_persona:"Fixture",default_address:"",
+        roles:[profile(window.homeRole,"Fixture"),profile("bat","Grok 酱"),profile("fresh","新角色")]});
+    }
+    if(path.endsWith("/llm-config")) {
+      const payload=options.body && JSON.parse(options.body);
+      const id=payload?.role_id || target.searchParams.get("role_id") || role_id;
+      if(window.connectionReads && !payload) window.connectionReads.push(id);
+      const remote=id==="bat";
+      const fresh=id==="fresh";
+      if(payload){
+        if(!remote || payload.active_role_id!==role_id || payload.connection_revision!=="bat-"+batRevision || payload.api_key)
+          return Response.json({}, {status:409});
+        window.savedBat=payload;
+        batRevision++;
+      }
+      const model=window.savedBat?.model || "grok-4.7";
+      const dual=window.savedBat?.grok_dual ?? true;
+      return Response.json({
+        role_id:id,active_role_id:role_id,role_name:remote?"Grok 酱":fresh?"新角色":"Fixture",
+        connection_revision:remote?"bat-"+batRevision:"fixture-1",
+        connection_roles:[{id:window.homeRole,name:"Fixture",model:window.testPanel.foreground_model},
+          {id:"bat",name:"Grok 酱",model,grok_dual:dual},{id:"fresh",name:"新角色",model:""}],
+        base_url:remote?"https://api.x.ai/v1":window.testPanel.foreground_endpoint,
+        model:remote?model:fresh?"":window.testPanel.foreground_model, grok_dual:remote&&dual,
+        grok_voice:remote&&(window.savedBat?.grok_voice ?? true),
+        local_model:false, can_remember_key:true,needs_key:fresh,
+        temperature:0.4,use_for_background:!remote&&!fresh,api_key_masked:fresh?"":"configured",remember_key:!fresh});
+    }
+    if(path.endsWith("/conversation-language")) return Response.json({role_id,language:"default"});
+    if(path.endsWith("/tool-permissions")) {
+      if(options.body) window.toolWrite=true;
+      return Response.json({role_id,role_name:"Fixture",research:false,media:false,windows:false,
+        clipboard:false,keyboard:false,mouse:false,vision:false});
+    }
+    return Response.json({role_id,items:[],images:[],messages:[],rows:[],window:4});
   }
   return realFetch(url,options);
 };
@@ -47,23 +97,53 @@ PROGRAM = rig.PROGRAM.split("  const win=new BrowserWindow(")[0] + r"""
   wc.on("console-message",(_e,level,msg)=>{
     if (level===3 && result.errors.length<4) result.errors.push(String(msg).slice(0,180));
   });
-  const js=code=>wc.executeJavaScript(code);
+  // The console has a native window of its own. Whatever is looked up there is
+  // looked up in that window, while the page and its state stay the pet's.
+  let room=null, roomFocus=0, roomShown=0;
+  wc.on("did-create-window",created=>{
+    room=created;
+    created.show=()=>{roomShown++};
+    created.focus=()=>{roomFocus++;created.emit("focus")};
+    created.on("closed",()=>{if(room===created)room=null});
+  });
+  const js=code=>wc.executeJavaScript("(()=>{const view=window.consoleView&&!consoleView.closed&&consoleView.document.querySelector('.console-shell')?consoleView:window;"+
+    "const {document,innerWidth,innerHeight}=view;return eval("+JSON.stringify(code)+")})()");
   const wait=async code=>{
     for(let i=0;i<150;i++){if(await js(code))return; await delay(100)}
     throw Error("Timeout "+code);
   };
   const check=(valid,label)=>{if(!valid)result.errors.push(label)};
+  const click=async selector=>{
+    const control="document.querySelector("+JSON.stringify(selector+":enabled")+")";
+    await wait("!!"+control);
+    await js(control+".click();true");
+  };
+  const sections={
+    model:"[data-role-connection]",language:"[data-reply-language]",companion:"[data-background-role]",
+    tools:"[data-tool-role]",audio:"[data-voice-optional]"
+  };
+  const section=async id=>{
+    const tab="[data-settings-section="+id+"]";
+    await click(tab);
+    await wait("!!document.querySelector('.settings-content[data-section="+id+"] "+sections[id]+"')");
+    const others=Object.entries(sections).filter(([key])=>key!==id).map(([,control])=>control).join(",");
+    check(await js("document.querySelector('"+tab+"').ariaPressed==='true' && "+
+      "document.querySelectorAll('[data-settings-section][aria-pressed=true]').length===1 && "+
+      "document.querySelectorAll('.settings-content').length===1 && !document.querySelector('"+others+"')"),
+      "settings sections mixed in "+id);
+  };
   await new Promise(resolve=>wc.once("did-finish-load",resolve));
   await wait("!!window.ws && !!window.petApi?.initialViewport");
-  await js("window.catalog="+JSON.stringify(models)+";true");
+  await js("window.catalog="+JSON.stringify(models)+";const open=window.open.bind(window);window.open=(...a)=>window.consoleView=open(...a);window.overlayless=()=>!window.document.querySelector('.pet-root:not(.console-root) > .console-shell');true");
   await js("window.testPanel="+JSON.stringify(__PANEL__)+";true");
   const area=require("electron").screen.getPrimaryDisplay().workArea;
+  check(app.getPath("userData")===path.join(process.cwd(),"isolated-profile") && fs.existsSync(path.join(app.getPath("userData"),"desktop-session")),"not isolated, or no local session");
   const footprint=()=>{
     const b=win.getBounds();
     return {width:b.width,height:b.height,portion:Math.round(100*b.width*b.height/(area.width*area.height))};
   };
-  const nativeStyle=()=> {
-    const handle=win.getNativeWindowHandle();
+  const nativeStyle=(target=win)=> {
+    const handle=target.getNativeWindowHandle();
     // Read only this disposable BrowserWindow, never the user's foreground window.
     const hwnd=handle.length>=8?handle.readBigUInt64LE(0).toString():String(handle.readUInt32LE(0));
     const code="import ctypes as c,sys; u=c.windll.user32; h=c.c_void_p(int(sys.argv[1])); assert u.IsWindow(h); print(u.GetWindowLongW(h,-20) & 0xffffffff)";
@@ -71,7 +151,7 @@ PROGRAM = rig.PROGRAM.split("  const win=new BrowserWindow(")[0] + r"""
         {windowsHide:true,encoding:"utf8",timeout:5000}));
   };
   const noActivate=0x08000000;
-  const world=async()=>js("({x:rig.x,y:rig.y,scale:rig.scale.x,b:rig.getBounds().x,w:rig.getBounds().width,h:rig.getBounds().height,top:rig.getBounds().y,stageX:pixi.stage.x,stageY:pixi.stage.y})");
+  const world=async()=>js("({x:rig.x,y:rig.y,scale:rig.scale.x,anchor:rig.anchor.y,b:rig.getBounds().x,w:rig.getBounds().width,h:rig.getBounds().height,top:rig.getBounds().y,stageX:pixi.stage.x,stageY:pixi.stage.y})");
   async function stable(label) {
     await delay(250);
     // Chromium publishes the final CSS viewport asynchronously on hidden windows.
@@ -79,7 +159,7 @@ PROGRAM = rig.PROGRAM.split("  const win=new BrowserWindow(")[0] + r"""
     const b=win.getBounds(), w=await world();
     check(Math.abs(b.x-area.x+w.stageX)<=1 && Math.abs(b.y-area.y+w.stageY)<=1,label+" offset");
     check(Math.abs(b.x-area.x+w.b+w.w/2-w.x)<=2,label+" model x");
-    check(Math.abs(b.y-area.y+w.top+w.h/2-w.y)<=2,label+" model y");
+    check(Math.abs(b.y-area.y+w.top+w.h*w.anchor-w.y)<=2,label+" model y");
     check(b.width<area.width && b.height<area.height,label+" native size");
     check(!win.isFocusable()&&!win.isFocused(),label+" passive");
     const size=await js("[pixi.renderer.screen.width,pixi.renderer.screen.height,innerWidth,innerHeight,devicePixelRatio,pixi.view.width,pixi.view.height]");
@@ -89,7 +169,8 @@ PROGRAM = rig.PROGRAM.split("  const win=new BrowserWindow(")[0] + r"""
     return w;
   }
   async function swap(i){
-    await js("window.rig=null;ws.emit("+JSON.stringify({type:"set-model-and-conf",model_info:models[i]})+");true");
+    await js("window.rig=null;ws.emit({conf_uid:window.testPanel.role_id,conf_name:'Fixture',..."+
+        JSON.stringify({type:"set-model-and-conf",model_info:models[i]})+"});true");
     await wait("modelRefs() && !!window.pixi");
     await wait("!!document.querySelector('.floating-pill')");
   }
@@ -140,7 +221,8 @@ PROGRAM = rig.PROGRAM.split("  const win=new BrowserWindow(")[0] + r"""
   const place=win.setBounds.bind(win),pin=win.setAlwaysOnTop.bind(win);
   win.setBounds=(...args)=>{counts.bounds++;return place(...args)};
   win.setAlwaysOnTop=(...args)=>{counts.pin++;return pin(...args)};
-  await js("(()=>{const r=pixi.renderer,resize=r.resize.bind(r);window.resizes=0;r.resize=(...a)=>{window.resizes++;return resize(...a)};return true})()");
+  const countResizes=()=>js("(()=>{const r=pixi.renderer,resize=r.resize.bind(r);window.resizes=0;r.resize=(...a)=>{window.resizes++;return resize(...a)};return true})()");
+  await countResizes();
   for(const line of ["嗯。","あ、待って。\n啊，等等。","これ、前にもあったよね？\n这场景咱们以前也见过吧？","喵","少し休もうか。\n一起歇一会儿吧，刚才好紧张。"]){
     await js("ws.emit("+JSON.stringify({type:"audio",audio:"",display_text:{text:line}})+");true");
     await delay(180);
@@ -193,31 +275,158 @@ PROGRAM = rig.PROGRAM.split("  const win=new BrowserWindow(")[0] + r"""
   await wait("!document.querySelector('.bar-input')");
   await stable("afterInput");
   wc.send("jkm-pet-action","open-panel");
-  await wait("!!document.querySelector('.glass-panel')");
-  await delay(230);
-  result.panel=footprint();
-  const pet=await world();
-  const panel=await js("(()=>{const p=document.querySelector('.glass-panel').getBoundingClientRect(); return [p.left,p.right]})()");
-  check(panel[1] <= pet.b + 1 || panel[0] >= pet.b + pet.w - 1,"panel obscures expression preview");
-  check(win.isFocusable() && focusRequests===2,"panel focus");
+  await wait("!!document.querySelector('.glass-panel[data-page=home] [data-companion-home] [data-home-chat]:enabled')");
+  for(let i=0;i<40 && !roomShown;i++)await delay(50);
+  const pet=await world(), at=room.getBounds(), petLeft=win.getBounds().x+pet.b;
+  result.console={bounds:at,shown:roomShown,style:nativeStyle(room)};
+  check(at.x+at.width<=petLeft+1 || at.x>=petLeft+pet.w-1,"the console covers the pet");
+  // An ordinary window: a taskbar button, no place above other programs, and
+  // the pet's own window stays as small and passive as before.
+  check(!(result.console.style&0x8) && !room.isAlwaysOnTop(),"the console stays on top of other programs");
+  check(!(result.console.style&(noActivate|0x80)) && room.isFocusable() && room.isMinimizable() && room.isResizable(),"the console is not an ordinary window");
+  check(roomShown>0 && roomFocus>0 && !win.isFocusable() && focusRequests===1,"opening the console moved the focus to the pet");
+  check(win.isAlwaysOnTop() && !!(nativeStyle()&0x8),"the pet lost her place above other programs");
+  const gone=()=>js("window.document.querySelector('.pet-root').dataset.away==='true'");
+  const untouchable=()=>!!(nativeStyle()&0x20);
+  await wait("window.document.querySelector('.pet-root').dataset.away==='true'");
+  check(untouchable(),"an invisible pet catches the mouse");
+  room.emit("blur");
+  await wait("!window.document.querySelector('.pet-root').dataset.away");
+  room.emit("focus");
+  await wait("window.document.querySelector('.pet-root').dataset.away==='true'");
+  // The taskbar and Alt+F4 ask first. With nothing unsaved the window just goes.
+  room.close();
+  await wait("consoleView.closed");
+  check(!room && !await gone(),"closing from the taskbar");
+  wc.send("jkm-pet-action","open-panel");
+  await wait("!!document.querySelector('.glass-panel[data-page=home] [data-companion-home] [data-home-chat]:enabled')");
+  // Closing and opening in one breath must end with one usable window.
+  const previous=room;
+  room.close();
+  wc.send("jkm-pet-action","open-panel");
+  await wait("!!document.querySelector('.glass-panel[data-page=home] [data-companion-home] [data-home-chat]:enabled')");
+  for(let i=0;i<40 && (!room || room===previous);i++)await delay(50);
+  await delay(400);
+  check(room && !room.isDestroyed() && await js("!consoleView.closed && !!consoleView.document.querySelector('.console-shell') && overlayless()"),"reopened at once");
   check(await js("!!document.querySelector('.panel-tabs .studio-entry')"),"studio accessible from console");
-  await js("document.querySelector('.panel-tabs button:last-child').click();true");
-  await wait("!!document.querySelector('.bg-settings [name=watch_reply]')");
-  await js("document.querySelector('[name=watch_reply]').closest('.bg-settings').open=true;document.querySelector('[name=watch_reply]').closest('.bg-settings').scrollIntoView();true");
-  await delay(1350);
-  result.options=await js("(()=>{const box=document.querySelector('.glass-panel'),bg=document.querySelector('[name=watch_reply]').closest('.bg-settings'),p=box.getBoundingClientRect(); return {noOverflow:bg.scrollWidth<=bg.clientWidth+1,visible:p.left>=0&&p.top>=0&&p.right<=innerWidth+1&&p.bottom<=innerHeight+1,model:bg.innerText.includes('gemini-4-hydrogen'),hasBudget:bg.innerText.includes('视频陪看用量'), parallels:bg.innerText.includes('跨作品联想')};})()");
-  check(Object.values(result.options).every(Boolean),"watch settings layout");
-  const clear=await js("(()=>{const rect=sel=>document.querySelector(sel)?.getBoundingClientRect(),p=rect('.glass-panel'),b=rect('.comic-bubble.show');return !b || p.right<=b.left+1 || p.left>=b.right-1})()");
-  check(clear,"panel obscures speech");
+  check(await js("!!document.querySelector('[data-home-tab].active') && !!document.querySelector('[data-home-mic]:enabled') && !document.querySelector('.settings-content')"),"companion home controls missing");
+  await click("[data-settings-tab]");
+  await wait("!window.document.querySelector('.pet-root').dataset.away");
+  await section("model");
+  const home=await js("testPanel.role_id");
+  check(await js("document.querySelectorAll('[data-role-picker]').length===1 && !document.querySelector('[data-edit-role],.cs-picker')"),"more than one place to choose a character");
+  check(await js("document.querySelector('[data-role-connection]').dataset.roleConnection===testPanel.role_id && !document.querySelector('[data-grok-dual],[data-grok-voice]')"),"xAI controls on desktop Gemini role");
+  // Choosing someone brings her to the desktop. The page stays open and becomes hers.
+  const tile=id=>"Array.from(document.querySelectorAll('[data-switch-role]')).find(b=>b.dataset.switchRole==="+JSON.stringify(id)+")";
+  const pick=async id=>{
+    await click("[data-role-picker]");
+    await wait("!!"+tile(id));
+    await js(tile(id)+".click();true");
+  };
+  const arrive=async(id,name,discard=false)=>{
+    const count=await js("stats.connections");
+    await pick(id);
+    if(discard)await click("dialog[role=alertdialog] [data-discard]");
+    await wait("stats.connections>"+count+" && testPanel.role_id==="+JSON.stringify(id));
+    await js("window.rig=null;window.pixi=null;ws.emit("+JSON.stringify({type:"set-model-and-conf",model_info:models[0],conf_uid:id,conf_name:name})+");true");
+    await wait("modelRefs() && !!window.pixi && !document.querySelector('.arrival')");
+    await wait("document.querySelector('.settings-content[data-section=model] [data-role-connection]')?.dataset.roleConnection==="+JSON.stringify(id));
+  };
+  await click("[data-role-picker]");
+  await wait("!!document.querySelector('.role-drawer:modal [data-switch-role=fresh]')");
+  check(await js("document.querySelector('[data-switch-role=fresh]').innerText.includes('未设置模型') && document.querySelector('[data-switch-role=bat]').innerText.includes('4.3 + 4.7')"),"new role shown as connected");
+  await click(".role-drawer .panel-icon-btn");
+  await js("window.connectionReads=[];true");
+  await arrive("fresh","新角色");
+  check(await js("connectionReads.length>0 && connectionReads.every(x=>x==='fresh')"),"opened another character's connection while switching");
+  check(await js("!document.querySelector('[data-remember-key]').checked && document.querySelector('[data-role-connection] input[type=password]').value==='' && document.querySelector('[data-chat-model]').value==='gemini-3.8-flash'"),"fresh character inherited credentials or no model draft");
+  check(await js("!document.querySelector('[data-grok-voice]')"),"xAI microphone control before provider selection");
+  const chooseProvider=kind=>js("(()=>{const select=document.querySelector('[data-connection-kind]');select.value="+JSON.stringify(kind)+";select.dispatchEvent(new Event('change',{bubbles:true}))})();true");
+  await chooseProvider("grok");
+  await wait("!!document.querySelector('[data-grok-dual]')?.checked");
+  check(await js("document.querySelector('[data-grok-voice]')?.checked===false"),"fresh xAI role must opt in to microphone uploads");
+  await js("document.querySelector('[data-grok-voice]').click();true");
+  await wait("document.querySelector('[data-grok-voice]').checked");
+  await chooseProvider("local");
+  await wait("document.querySelector('[data-connection-kind]').value==='local' && !document.querySelector('[data-grok-voice]')");
+  await chooseProvider("grok");
+  await wait("!!document.querySelector('[data-grok-dual]')?.checked");
+  check(await js("document.querySelector('[data-grok-voice]')?.checked===false"),"unsaved voice consent survived a change of provider");
+  // An unsaved connection is a draft like any other. Switching asks first.
+  await pick("bat");
+  await wait("!!document.querySelector('dialog[role=alertdialog]:modal [data-discard]')");
+  check(await js("document.activeElement?.matches('dialog [data-initial-focus]') && testPanel.role_id==='fresh'"),"switching skipped an unsaved connection");
+  await click("dialog[role=alertdialog] [data-initial-focus]");
+  await wait("!document.querySelector('[data-discard]')");
+  check(await js("document.querySelector('[data-role-connection=fresh] [data-connection-kind]')?.value==='grok'"),"staying lost the connection draft");
+  await arrive("bat","Grok 酱",true);
+  check(await js("document.querySelector('[data-chat-model]').value==='grok-4.7' && document.querySelector('[data-grok-dual]').checked"),"Grok dual option missing");
+  check(await js("document.querySelector('[data-grok-voice]')?.checked===true"),"saved xAI voice preference missing");
+  await js("(()=>{const el=document.querySelector('[data-role-connection=bat] input[type=password]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,'unsaved-fixture');el.dispatchEvent(new Event('input',{bubbles:true}))})()");
+  await wait("!!document.querySelector('[data-role-connection=bat][data-unsaved=true]')");
+  await click("[data-settings-section=language]");
+  await wait("!!document.querySelector('dialog[role=alertdialog]:modal [data-discard]')");
+  check(await js("document.activeElement?.matches('dialog [data-initial-focus]') && !document.querySelector('[data-reply-language]')"),"discard was default or draft was bypassed");
+  await click("dialog[role=alertdialog] [data-initial-focus]");
+  await wait("!document.querySelector('[data-discard]')");
+  check(await js("document.querySelector('[data-role-connection=bat] input[type=password]')?.value==='unsaved-fixture' && !window.savedBat"),"continue editing lost or saved a private draft");
+  await arrive(home,"Fixture",true);
+  check(await js("document.querySelector('[data-role-connection] input[type=password]').value===''"),"typed key leaked into another character");
+  check(await js("!document.querySelector('[data-grok-voice]') && !window.savedBat"),"switching characters leaked or saved voice preferences");
+  await arrive("bat","Grok 酱");
+  // Save voice alone and reopen the editor before changing the dual-model setting.
+  await js("document.querySelector('[data-grok-voice]').click();true");
+  await wait("!document.querySelector('[data-grok-voice]').checked");
+  await js("document.querySelector('[data-apply-connection]').click();true");
+  await wait("window.savedBat?.connection_revision==='bat-1' && !!document.querySelector('.connection-saved')");
+  check(await js("savedBat.grok_voice===false && savedBat.grok_dual===true && savedBat.model==='grok-4.7' && savedBat.base_url==='https://api.x.ai/v1'"),"voice opt-out changed dual model or endpoint");
+  check(await js("savedBat.role_id==='bat' && savedBat.active_role_id==='bat' && savedBat.use_for_background===false"),"voice opt-out targeted another role or changed background consent");
+  await click("[data-home-tab]");
+  await click("[data-settings-tab]");
+  await wait("!!document.querySelector('[data-role-connection=bat]')");
+  check(await js("document.querySelector('[data-grok-voice]')?.checked===false && document.querySelector('[data-grok-dual]').checked"),"reopened xAI role lost voice opt-out");
+  await js("document.querySelector('[data-grok-dual]').click();true");
+  await wait("!document.querySelector('[data-grok-dual]').checked");
+  await js("document.querySelector('[data-apply-connection]').click();true");
+  await wait("window.savedBat?.connection_revision==='bat-2' && !!document.querySelector('.connection-saved')");
+  check(await js("savedBat.grok_voice===false && savedBat.model==='grok-4.7'"),"changing dual model reset voice consent or model");
+  check(await js("window.savedBat.use_for_background===false && testPanel.foreground_model!==savedBat.model"),"saving one character changed another connection");
   if(__SNAPSHOT__){
-    // A hidden Windows compositor may keep the last visible frame until a
-    // capture subscriber is present. Prime it, then let the actual UI repaint.
-    await wc.capturePage();
-    wc.invalidate();
+    await room.webContents.capturePage();
+    room.webContents.invalidate();
     await delay(640);
-    const page=await wc.capturePage();
+    const page=await room.webContents.capturePage();
     fs.writeFileSync(__SNAPSHOT__,page.toPNG());
   }
+  await arrive(home,"Fixture");
+  result.independentConnections=true;
+  result.independentGrokVoice=true;
+  check(await js("document.querySelector('[data-chat-model]')?.value===testPanel.foreground_model && !document.querySelector('[data-grok-voice]')"),"another character's connection leaked back");
+  await click("[data-role-picker]");
+  await wait("!!document.querySelector('[data-switch-role=bat]')");
+  check(await js("savedBat.grok_dual===false && !document.querySelector('[data-switch-role=bat]').innerText.includes('4.3')"),"Grok dual opt-out lost on save");
+  await click(".role-drawer .panel-icon-btn");
+  await section("language");
+  await wait("!!document.querySelector('[data-reply-language]:enabled')");
+  check(await js("document.querySelector('[data-reply-language]')?.value==='zh' && document.querySelector('[data-reply-translation]')?.value==='ja'"),"default reply languages missing");
+  await section("tools");
+  check(await js("document.querySelector('[data-tool-role]').dataset.toolRole===testPanel.role_id && !document.querySelector('[data-tool-role] input:checked') && !window.toolWrite"),"opening tools changed permissions or targeted another role");
+  await click("[data-tool-role] input[aria-describedby=tool-detail-media]");
+  await wait("!!document.querySelector('[data-unsaved=true] [data-tool-role] input:checked')");
+  await click("[data-settings-section=audio]");
+  await wait("!!document.querySelector('dialog[role=alertdialog]:modal [data-discard]')");
+  check(await js("!document.querySelector('[data-voice-optional]') && !window.toolWrite"),"settings navigation saved permissions");
+  await click("dialog[role=alertdialog] [data-discard]");
+  await wait("!!document.querySelector('.settings-content[data-section=audio] [data-voice-optional]')");
+  await section("audio");
+  check(await js("!window.toolWrite"),"discarding a permission draft committed it");
+  await section("companion");
+  await wait("!!document.querySelector('.bg-settings [name=watch_reply]')");
+  check(await js("document.querySelector('[data-background-role]').dataset.backgroundRole===testPanel.role_id"),"watch settings targeted the inactive character");
+  await js("document.querySelector('[name=watch_reply]').closest('.bg-settings').open=true;document.querySelector('[name=watch_reply]').closest('.bg-settings').scrollIntoView();true");
+  await delay(1350);
+  result.options=await js("(()=>{const box=document.querySelector('.glass-panel'),bg=document.querySelector('[name=watch_reply]').closest('.bg-settings'),p=box.getBoundingClientRect(); return {noOverflow:bg.scrollWidth<=bg.clientWidth+1,visible:p.left>=0&&p.top>=0&&p.right<=innerWidth+1&&p.bottom<=innerHeight+1,model:bg.innerText.includes('gemini-helium'),hasBudget:bg.innerText.includes('视频陪看用量'), parallels:bg.innerText.includes('跨作品联想')};})()");
+  check(Object.values(result.options).every(Boolean),"watch settings layout");
   await js("document.querySelector('.watch-usage button').click();true");
   await wait("document.querySelector('[name=watch-limit]').closest('details').open");
   check(await js("document.activeElement.name === 'watch-limit'"),"usage limit shortcut");
@@ -230,14 +439,37 @@ PROGRAM = rig.PROGRAM.split("  const win=new BrowserWindow(")[0] + r"""
   await delay(100);
   result.saved = await js("({facts:window.testSavedOptions?.watch_facts, model:window.testSavedOptions?.watch_reply, form:document.querySelector('.bg-settings form [name=watch_reply]')?.value})");
   check(result.saved.facts === true && result.saved.model === "observe" && result.saved.form === "observe","settings save");
-  check(focusRequests===2,"keyboard focus requested by automatic update");
-  await js("window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));true");
+  check(focusRequests===1,"keyboard focus requested by automatic update");
+  // An unsaved form keeps the window, whoever asks for it to close.
+  await click("[data-settings-tab]");
+  await section("tools");
+  await click("[data-tool-role] input[aria-describedby=tool-detail-media]");
+  await wait("!!document.querySelector('[data-unsaved=true]')");
+  room.close();
+  await wait("!!document.querySelector('dialog[role=alertdialog]:modal [data-discard]')");
+  check(!!room && !room.isDestroyed(),"the taskbar closed an unsaved form");
+  await click("dialog[role=alertdialog] [data-discard]");
+  await wait("consoleView.closed");
+  wc.send("jkm-pet-action","open-panel");
+  await click("[data-skins-tab]");
+  await wait("document.querySelectorAll('[data-frame]').length===2");
+  await click("[data-frame=half]");
+  await wait("rig.anchor.y<.5 && !!pixi.view.style.clipPath");
+  const half=await world();
+  check(Math.abs(half.h*half.anchor*2-first.h)<2 && Math.abs(half.y-first.y)<1,"half view changed position or visible height");
+  await js("view.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));true");
   await wait("!document.querySelector('.glass-panel')");
-  await stable("afterPanel");
+  check(!room,"the console window outlived the console");
+  const portrait=await stable("afterPanel");
+  check(portrait.anchor===half.anchor,"half view lost after closing panel");
+  await movePet("mousedown",portrait.x,portrait.y+portrait.h*portrait.anchor+8,1);
+  check(!await js("stage.isDragging()"),"hidden lower body intercepted a click");
+  await movePet("mouseup",portrait.x,portrait.y+portrait.h*portrait.anchor+8,0);
   result.noActivate.returned=!!(nativeStyle()&noActivate);
   check(result.noActivate.returned,"WS_EX_NOACTIVATE lost after closing settings");
   await swap(1);
   const chibi=await stable("q");
+  check(chibi.anchor===.5 && !await js("!!pixi.view.style.clipPath"),"chibi inherited a crop");
   // Exercise real mouse handlers using the Q form's rectangular hit target.
   await js("((m)=>m.on('beforeModelUpdate',()=>{window.qCheek=m.coreModel.getParameterValueById('ParamCheek')}))(rig.internalModel);true");
   const [fromX,fromY]=[chibi.x+area.x,chibi.y+area.y];
@@ -247,6 +479,7 @@ PROGRAM = rig.PROGRAM.split("  const win=new BrowserWindow(")[0] + r"""
     await js("document.querySelector('.live2d-stage').dispatchEvent(new MouseEvent('"+type+"',"+
       JSON.stringify({button:0,bubbles:true,clientX:sx-b.x,clientY:sy-b.y,screenX:sx,screenY:sy,buttons})+"));true");
   };
+  await countResizes();
   const dragStart=win.getContentBounds(), resizesAtStart=await js("window.resizes");
   const moveWindow=win.setPosition.bind(win);
   const moves=result.drag={positions:0,bounds:0,resize:0,nativeResizes:0};
@@ -276,7 +509,7 @@ PROGRAM = rig.PROGRAM.split("  const win=new BrowserWindow(")[0] + r"""
   check(moves.surfaces.length<=1 && moves.nativeResizes===0 && moves.resize===0,"drag resized transparent window");
   check(nativeRect.width===dragStart.width && nativeRect.height===dragStart.height,"drag changed surface size");
   check(moves.canvasShift.every(n=>Math.abs(n)<1),"renderer double-applied drag");
-  check(!win.isFocusable() && focusRequests===2 && !!(nativeStyle()&noActivate),"drag keyboard focus");
+  check(!win.isFocusable() && focusRequests===1 && !!(nativeStyle()&noActivate),"drag keyboard focus");
   win.setPosition=moveWindow;
   win.setBounds=place;
   result.qHold=await js("advance(36).then(()=>window.qCheek)");
@@ -296,6 +529,9 @@ PROGRAM = rig.PROGRAM.split("  const win=new BrowserWindow(")[0] + r"""
   check(zoom.w < area.width*.59 && zoom.h < area.height*.96, "oversized zoom");
   await js("stage.resetPosition();true");
   await stable("reset");
+  await swap(0);
+  const restored=await stable("restoredHalf");
+  check(restored.anchor===half.anchor && Math.abs(restored.scale-half.scale)<.001,"framing not restored");
   const stats=await js("window.stats");
   check(!stats.screen&&!stats.audio,"unexpected capture");
   check(!win.isVisible() && !win.isFocused(),"hidden test isolation");
@@ -316,16 +552,19 @@ def stage(app):
     code = entry.read_text("utf8")
     # Only instrument the temporary copy: no real services, top guard or tray.
     code = code[:code.index("app.whenReady().then(")]
-    # Match the desktop renderer's tabs without using the user's actual profile.
-    flag = '...(previewMode ? ["--jikimao-preview"] : []),'
-    assert flag in code
-    code = code.replace(flag, '"--jikimao-preview",')
+    # Start like the installed app, with its session rules and its console window,
+    # but in a throwaway profile instead of the user's own.
+    for old, new in (('process.env.JIKIMAO_DEV_PREVIEW === "1"', "true"),
+                     ('path.resolve(path.dirname(process.execPath), "..", ".runtime", "profile")',
+                      'path.join(process.cwd(), "isolated-profile")')):
+        assert code.count(old) == 1
+        code = code.replace(old, new)
     assert "win.showInactive()" in code
     code = code.replace("win.showInactive()", "void 0")
     code = code.replace("function startOptionalTopGuard() {", "function startOptionalTopGuard() { return;")
     entry.write_text(code + """
 module.exports = {
-  start(){emitBootStatus({phase:"ready",progress:100});setupIPC();createPetWindow()},
+  start(){emitBootStatus({phase:"ready",progress:100,items:[]});setupIPC();createPetWindow()},
   window:()=>mainWindow,
   mousePolicy:()=>inputPolicy,
   interact:on=>{modifierHeld=on; applyHoverState()}
@@ -362,6 +601,8 @@ def main():
             if key.startswith("JIKIMAO_"):
                 os.environ.pop(key)
         os.environ["JIKIMAO_BUDGET_DB"] = str(Path(temp) / "test.sqlite3")
+        os.environ["JIKIMAO_MEMORY_DIR"] = str(Path(temp) / "memory")
+        os.environ["JIKIMAO_SETTINGS_FILE"] = str(Path(temp) / "background.json")
         from jikimao_server import backend_api, background_settings
         from jikimao_server.model_policy import GEMINI_API, GEMINI_FLASH
         backend_api.configure_backend(GEMINI_API, "fixture", GEMINI_FLASH, background=True)

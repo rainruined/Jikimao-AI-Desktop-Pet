@@ -6,6 +6,7 @@ the WebSocket connections, serves static files, and manages the web tool.
 It uses FastAPI for the server and Starlette for static file serving.
 """
 
+import asyncio
 import os
 import shutil
 
@@ -119,6 +120,8 @@ class WebSocketServer:
 
         from .watch_calendar_api import watch_calendar_routes
         self.app.include_router(watch_calendar_routes(self.default_context_cache))
+        from .memory_cards_api import memory_card_routes
+        self.app.include_router(memory_card_routes(self.default_context_cache))
 
         # Initialize and include proxy routes if proxy is enabled
         system_config = config.system_config
@@ -186,10 +189,13 @@ class WebSocketServer:
         from .backend_api import configure_backend
         from .background_settings import load_preferences
 
-        load_preferences()
-
         cfg = getattr(self.config.character_config.agent_config.llm_configs, "openai_compatible_llm", None)
-        if cfg is not None:
+        studio = getattr(self.default_context_cache, "studio", None)
+        if studio is not None:
+            studio.connections.activate(self.config.character_config)
+        else:
+            load_preferences()
+        if studio is None and cfg is not None:
             from .model_policy import GEMINI_API, normalize_endpoint
             direct = (os.getenv("JIKIMAO_PROVIDER") == "gemini" and
                       normalize_endpoint(cfg.base_url) == GEMINI_API)
@@ -206,6 +212,8 @@ class WebSocketServer:
         from .memory_scope import bind_role
         with bind_role(self.config.character_config.conf_uid):
             start_daily_summary()
+        if studio is not None:
+            self._housekeeping = asyncio.create_task(studio.tidy())
 
     @staticmethod
     def clean_cache():

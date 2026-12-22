@@ -15,6 +15,7 @@ export const DEFAULT_SETTINGS: PetSettings = {
   voiceMargin: 0,
   showFloatingPill: true,
   musicDance: true,
+  colorMode: "system",
 };
 
 export function loadSettings(): PetSettings {
@@ -26,6 +27,7 @@ export function loadSettings(): PetSettings {
     // Migrate just this field, preserving VAD, voiceprint and interface settings.
     const next = { ...DEFAULT_SETTINGS, ...parsed };
     if (typeof next.musicDance !== "boolean") next.musicDance = DEFAULT_SETTINGS.musicDance;
+    if (!["system", "light", "dark"].includes(next.colorMode)) next.colorMode = DEFAULT_SETTINGS.colorMode;
     // Retired microphone effects must not survive a settings import.
     delete next.soundReactions;
     // A new portable launch owns a fresh port. Never reuse a saved connection.

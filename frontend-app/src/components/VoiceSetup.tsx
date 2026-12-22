@@ -4,6 +4,10 @@ import { t } from "../i18n";
 import { voiceSentences } from "../locales/welcome";
 import { resolveBackendUrl } from "../services/config";
 import { localVoiceEndpoint, voiceInput } from "../services/voiceInput";
+import {
+  beginEnrollment, cancelEnrollment, checkEnrollment, enrollmentProgress,
+  saveEnrollment, validEnrollment, type EnrollmentInfo,
+} from "../services/voiceEnrollment";
 import "./VoiceSetup.css";
 
 type Props = {
@@ -14,46 +18,29 @@ type Props = {
   voiceOnly: boolean;
 };
 type State = "checking" | "intro" | "starting" | "recording" | "ready" | "saving" | "saved" | "error";
-type Info = { registered: boolean; available: boolean; required: number; minimum_seconds: number; expires_seconds: number };
-type Progress = { phase: "recording" | "ready" | "failed"; count: number; hint: string };
 type Attempt = {
   url: string; stopMic?: () => void; held?: boolean; token?: string; saving?: boolean;
   timer?: number; expiry?: number;
 };
 
-async function request<T>(url: string, body?: object, controller = new AbortController()): Promise<T> {
-  const timer = window.setTimeout(() => controller.abort(), 8000);
-  try {
-    const response = await fetch(url, {
-      cache: "no-store", redirect: "error", signal: controller.signal,
-      ...(body && {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
-        keepalive: url.endsWith("/cancel"),
-      }),
-    });
-    if (!response.ok) throw new Error();
-    return await response.json();
-  } finally {
-    window.clearTimeout(timer);
-  }
-}
-
 function discard(attempt: Attempt) {
   if (!attempt.token || attempt.saving) return;
-  void request(attempt.url + "/cancel", { token: attempt.token }).catch(() => {});
+  const pending = cancelEnrollment(attempt.url, attempt.token).catch(() => {});
   attempt.token = undefined;
+  return pending;
 }
 
 export function VoiceSetup({ base, startMic, stopMic, onDone, voiceOnly }: Props) {
   const url = resolveBackendUrl(base, "/api/jkm/voice/enrollment");
   const [state, setState] = useState<State>("checking");
-  const [info, setInfo] = useState<Info>();
+  const [info, setInfo] = useState<EnrollmentInfo>();
   const [count, setCount] = useState(0);
   const [hint, setHint] = useState("");
   const [error, setError] = useState("");
   const [revision, setRevision] = useState(0);
   const current = useRef<Attempt>();
   const checking = useRef<AbortController>();
+  const prompt = useRef<HTMLDivElement>(null);
   const done = useRef(onDone);
   done.current = onDone;
 
@@ -66,7 +53,7 @@ export function VoiceSetup({ base, startMic, stopMic, onDone, voiceOnly }: Props
     if (attempt.held) voiceInput.arm();
     attempt.stopMic?.();
     if (attempt.held) voiceInput.release();
-    discard(attempt);
+    return discard(attempt);
   }
 
   function leave(saved: boolean) {
@@ -83,12 +70,21 @@ export function VoiceSetup({ base, startMic, stopMic, onDone, voiceOnly }: Props
   }
 
   useEffect(() => {
+    // On a short screen, the Start button can be below the reading prompt.
+    // Bring the next step into view without focusing the destructive action.
+    if (state === "recording" || state === "ready" || state === "error" || state === "saved") {
+      prompt.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [state]);
+
+  useEffect(() => {
     const controller = new AbortController();
     checking.current = controller;
     setState("checking");
     setInfo(undefined);
     setCount(0);
     setHint("");
+    setError("");
     const stop = () => {
       if (checking.current === controller) checking.current = undefined;
       controller.abort();
@@ -98,14 +94,13 @@ export function VoiceSetup({ base, startMic, stopMic, onDone, voiceOnly }: Props
     async function check() {
       if (!localVoiceEndpoint(url)) return fail("声纹登记只能在这台电脑上进行。请连接本机服务后重试。");
       try {
-        const data = await request<Info>(url, undefined, controller);
+        const data = await checkEnrollment(url, controller);
         if (controller.signal.aborted) return;
-        if (data.registered === true) return leave(true);
         if (data.available === false) return fail("没有找到本机声纹模型。可以跳过，修复安装后再录制。");
-        if (data.registered !== false || data.available !== true ||
-            !Number.isSafeInteger(data.required) || data.required < 1 ||
-            !Number.isFinite(data.minimum_seconds) || data.minimum_seconds <= 0 ||
-            !Number.isFinite(data.expires_seconds) || data.expires_seconds <= 0) throw new Error();
+        // First run never replaces an existing registration. Only a deliberate
+        // trip to Settings offers a new recording and a separate Replace action.
+        if (data.registered === true && !voiceOnly) return leave(true);
+        if (!validEnrollment(data)) throw new Error();
         setInfo(data);
         setState("intro");
       } catch {
@@ -117,7 +112,7 @@ export function VoiceSetup({ base, startMic, stopMic, onDone, voiceOnly }: Props
       window.removeEventListener("pagehide", stop);
       stop();
     };
-  }, [url, revision]);
+  }, [url, revision, voiceOnly]);
 
   async function start() {
     if (current.current || !info || state !== "intro") return;
@@ -134,13 +129,11 @@ export function VoiceSetup({ base, startMic, stopMic, onDone, voiceOnly }: Props
       if (issue) return fail(issue);
       if (!voiceInput.hold()) return fail("没能连接本机麦克风。请确认其他窗口已结束录制，再试一次。");
       attempt.held = true;
-      const data = await request<{ token: string }>(url + "/start", { confirmed: true, replace: false });
-      if (typeof data.token !== "string" || !/^[0-9a-f]{48}$/.test(data.token)) throw new Error();
-      attempt.token = data.token;
+      attempt.token = await beginEnrollment(url, voiceOnly && info.registered);
       // Cancellation can arrive while the server is still issuing a token.
       if (current.current !== attempt) return discard(attempt);
       if (!voiceInput.ready()) return fail("麦克风已关闭或连接中断，请重新录制。");
-      voiceInput.arm(data.token);
+      voiceInput.arm(attempt.token);
       setState("recording");
       attempt.expiry = window.setTimeout(() => {
         if (current.current === attempt && !attempt.saving) fail("这次登记已超时，请重新录制。");
@@ -152,15 +145,14 @@ export function VoiceSetup({ base, startMic, stopMic, onDone, voiceOnly }: Props
   }
 
   async function poll(attempt: Attempt, total: number) {
-    if (current.current !== attempt || attempt.saving) return;
+    if (current.current !== attempt || attempt.saving || !attempt.token) return;
     if (!voiceInput.ready()) return fail("麦克风已关闭或连接中断，请重新录制。");
     try {
-      const data = await request<Progress>(attempt.url + "/progress", { token: attempt.token });
+      const data = await enrollmentProgress(attempt.url, attempt.token, total);
       if (current.current !== attempt || attempt.saving) return;
       if (data.phase === "failed") return fail("几句录音中的声音差异较大。请关掉外放，保持和麦克风的距离不变，再录一次。");
-      if (!Number.isSafeInteger(data.count) || data.count < 0 || data.count > total) throw new Error();
       setCount(data.count);
-      if (data.phase === "ready" && data.count === total) {
+      if (data.phase === "ready") {
         // The one-time token is sufficient to commit. Keep the reservation
         // until save or cancel, but stop recording before asking for consent.
         voiceInput.arm();
@@ -169,7 +161,6 @@ export function VoiceSetup({ base, startMic, stopMic, onDone, voiceOnly }: Props
         setState("ready");
         return;
       }
-      if (data.phase !== "recording") throw new Error();
       setHint(data.hint === "short" ? "这句有点短。放慢一点，再读一次吧。"
         : data.hint === "unclear" ? "这句没听清。请靠近麦克风，再读一次。" : "");
       attempt.timer = window.setTimeout(() => void poll(attempt, total), 550);
@@ -184,9 +175,7 @@ export function VoiceSetup({ base, startMic, stopMic, onDone, voiceOnly }: Props
     attempt.saving = true;
     setState("saving");
     try {
-      const result = await request<{ registered: boolean }>(attempt.url + "/commit",
-        { token: attempt.token, confirmed: true });
-      if (result.registered !== true) throw new Error();
+      await saveEnrollment(attempt.url, attempt.token);
       if (current.current !== attempt) return;
       voiceInput.saved();
       close();
@@ -198,12 +187,26 @@ export function VoiceSetup({ base, startMic, stopMic, onDone, voiceOnly }: Props
     }
   }
 
+  async function retryRecording() {
+    const attempt = current.current;
+    if (state !== "ready" || !attempt || attempt.saving) return;
+    const owner = checking.current;
+    setState("checking");
+    // Release the old reservation before a second start. Going back to the
+    // preview leaves the microphone off and respects a subsequent cancellation.
+    await close();
+    if (owner && owner === checking.current) setRevision(n => n + 1);
+  }
+
   const recording = state === "recording";
   const finished = state === "ready" || state === "saving";
   const active = state === "starting" || recording || finished;
+  const replacing = voiceOnly && info?.registered;
+  const micIssue = error === "麦克风未能启动，请检查输入设备和系统麦克风权限。" ||
+    error === "打开麦克风超时。请检查系统权限和输入设备，再试一次。";
   return (
-    <div className="voice-setup" data-voice-state={state}>
-      <div className="vs-card" aria-live="polite" aria-atomic="true">
+    <div className="voice-setup" data-voice-state={state} data-replacing={replacing || undefined}>
+      <div ref={prompt} className="vs-card" aria-live="polite" aria-atomic="true">
         {state === "checking" || state === "starting" ? <>
           <LoaderCircle className="vs-loading" size={25} aria-hidden/>
           <strong>{t(state === "checking" ? "正在检查本机声纹…" : "正在打开麦克风…")}</strong>
@@ -212,10 +215,12 @@ export function VoiceSetup({ base, startMic, stopMic, onDone, voiceOnly }: Props
           <CircleAlert size={26} aria-hidden/>
           <strong>{t("暂时无法完成登记")}</strong>
           <p>{t(error)}</p>
+          {micIssue && <p data-voice-permission>{t("在 Windows 隐私设置里允许桌面应用访问麦克风，再回来重试。")}</p>}
         </> : state === "saved" ? <>
           <CircleCheck size={32} aria-hidden/>
-          <strong>{t("声纹已保存在这台电脑上")}</strong>
-          <p>{t("想重新录制时，打开控制台，在「设置 & API」里找到「本人声纹」。")}</p>
+          <strong>{t(replacing ? "声纹已更新" : "声纹已保存在这台电脑上")}</strong>
+          <p>{t(voiceOnly ? "所有角色都会使用这份声纹。想继续语音聊天时，请手动开麦。"
+            : "想重新录制，可以打开「设置 & API → 麦克风与界面 → 本人声纹」。")}</p>
         </> : info && <>
           <div className="vs-caption">
             <span><Mic size={17} aria-hidden/>{t(finished ? "录制完成，麦克风已关闭" : recording ? "请读下面这句话" : "第 1 句预览")}</span>
@@ -225,17 +230,21 @@ export function VoiceSetup({ base, startMic, stopMic, onDone, voiceOnly }: Props
             aria-valuenow={count} aria-valuemin={0} aria-valuemax={info.required}>
             {Array.from({ length: info.required }, (_, i) => <span key={i} className={i < count ? "complete" : ""}/>)}
           </div>}
-          <strong>{t(finished ? "要把声纹保存在这台电脑上吗？" : voiceSentences[count % voiceSentences.length])}</strong>
+          <strong>{t(finished ? replacing ? "要用这次录制替换原声纹吗？" : "要把声纹保存在这台电脑上吗？"
+            : voiceSentences[count % voiceSentences.length])}</strong>
           <p className={recording && hint ? "vs-hint" : ""}>
-            {finished ? t("确认保存后，她就能用声纹辨认你。取消登记会丢弃这次录制。")
+            {finished ? t(replacing ? "取消会丢弃这次录制，原声纹继续生效。" : "确认保存后，她就能用声纹辨认你。取消登记会丢弃这次录制。")
               : recording ? t(hint || "按平时的语速读，读完停一停。看到新句子再继续。")
               : t("点「开始录制」才会开启麦克风。请先关闭外放，每句至少读 {0} 秒，读完停一下。", info.minimum_seconds)}
+            {state === "intro" && <> {t("请在 {0} 分钟内完成并保存。", info.expires_seconds / 60)}</>}
           </p>
         </>}
       </div>
       {state !== "saved" && <p className="vs-privacy"><ShieldCheck size={18} aria-hidden/>
-        <span>{t("录音只在本机处理，不保存原声，也不会发给聊天模型。确认后仅保存声纹。")}
-          {!voiceOnly && !active && <span className="vs-later">{t("以后可在「设置 & API → 本人声纹」补录。")}</span>}
+        <span>
+          {replacing && (state === "intro" || recording) && <strong className="vs-replace">{t("保存成功后才会替换现有声纹。")}</strong>}
+          {t("录音只在本机处理，不保存原声，也不会发给聊天模型。确认后仅保存声纹。")}
+          {!voiceOnly && !active && <span className="vs-later">{t("以后可在「设置 & API → 麦克风与界面 → 本人声纹」补录。")}</span>}
         </span>
       </p>}
       <div className="vs-actions">
@@ -244,9 +253,11 @@ export function VoiceSetup({ base, startMic, stopMic, onDone, voiceOnly }: Props
         {state === "error" && <button type="button" className="vs-primary" data-voice-retry onClick={() => setRevision(r => r + 1)}>
           <RotateCcw size={17} aria-hidden/>{t("重新检查")}</button>}
         {finished && <button type="button" className="vs-primary" data-voice-save disabled={state === "saving"} onClick={() => void save()}>
-          <Check size={18} aria-hidden/>{t(state === "saving" ? "保存中…" : "保存声纹")}</button>}
+          <Check size={18} aria-hidden/>{t(state === "saving" ? "保存中…" : replacing ? "保存并替换声纹" : "保存声纹")}</button>}
+        {finished && <button type="button" data-voice-retake disabled={state === "saving"} onClick={() => void retryRecording()}>
+          <RotateCcw size={16} aria-hidden/>{t("从头重录")}</button>}
         {state === "saved" ? <button type="button" className="vs-primary" data-voice-next onClick={() => leave(true)}>
-          {t(voiceOnly ? "返回设置" : "继续选择模型")}<ArrowRight size={18} aria-hidden/></button>
+          {t(voiceOnly ? "返回设置" : "返回欢迎页")}<ArrowRight size={18} aria-hidden/></button>
           : active ? <button type="button" data-voice-cancel disabled={state === "saving"} onClick={() => leave(false)}>{t("取消登记")}</button>
           : <button type="button" data-voice-skip data-voice-cancel={voiceOnly || undefined} onClick={() => leave(false)}>
             {t(voiceOnly ? "取消" : "跳过录制")}</button>}

@@ -22,7 +22,6 @@
   background: transparent;
   cursor: pointer;
 }
-.ui-language select[data-ui-language] option { color: #252943; background: white; }
 .ui-language select[data-ui-language]:focus-visible { outline: 2px solid #8592ff; outline-offset: 2px; }
 .ui-language.compact { font-size: 12px; }
 :lang(ko) { word-break: keep-all; overflow-wrap: anywhere; }

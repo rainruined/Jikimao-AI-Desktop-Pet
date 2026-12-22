@@ -14,14 +14,16 @@ import shutil
 import tempfile
 import time
 import weakref
+from functools import wraps
 from pathlib import Path
 
 from loguru import logger
 
 from .backend_api import backend_api
 from .conversation_recall import background_window
-from .conversation_language import current_language
-from .owner_identity import LEGACY_ADDRESS, LEGACY_TRANSLATION, identity_block, owner_address
+from .conversation_language import LANG_TAGS, current_language, language_pair, language_turn, primary_language
+from .memory_scope import DEFAULT_ROLE, current_role, memory_dir
+from .owner_identity import LEGACY_ADDRESS, LEGACY_TRANSLATION, english_identity, identity_block, owner_address
 from . import task_budget
 
 from .agent.output_types import Actions, DisplayText
@@ -54,12 +56,19 @@ EXPRS = {0, 2, 3, 4, 7, 8, 9, 10}
 DEFAULT_EXPR = {"head1": 4, "headN": 4, "body1": 3, "bodyN": 10}
 
 # 写进大脑短期记忆的「动作说明」（和人设里的括弧书き规则对应）
-ACTION_PREFIXES = ("（飼い主があなたの",) + ((f"（{LEGACY_ADDRESS}が",) if LEGACY_ADDRESS else ())
+ACTION_PREFIXES = ("（飼い主があなたの", "(The user stroked your ", "(The user poked your ") + (
+    (f"（{LEGACY_ADDRESS}が",) if LEGACY_ADDRESS else ())
 ACTION_NOTES = {
     "head1": "（{owner}があなたの頭をなでた）",
     "headN": "（{owner}があなたの頭を何度もなでなでしている）",
     "body1": "（{owner}があなたの体をつんとつついた）",
     "bodyN": "（{owner}があなたの体を何度もつんつんしている）",
+}
+_EN_ACTION_NOTES = {
+    "head1": "(The user stroked your head.)",
+    "headN": "(The user stroked your head several times.)",
+    "body1": "(The user poked your side.)",
+    "bodyN": "(The user poked your side several times.)",
 }
 # 让大脑写台词时用的场景描述
 SCENES = {
@@ -77,7 +86,20 @@ DEFAULT_LINES = {
     "bodyN": [("なんどもつつくなんて、ひどいにゃ！", "戳个不停，太过分了喵！", 10)],
 }
 
+# Translations share the same category and index across all four languages.
 _TAP_LINES = {
+    "ja": {
+        "head1": ("ん、気持ちいい。", "もう少しなでてくれる？"),
+        "headN": ("そんなになでたら、とろけちゃうよ。", "このまま眠れそう。"),
+        "body1": ("わっ、びっくりした！", "ちょっと、くすぐったいよ！"),
+        "bodyN": ("はいはい、ちゃんと見てるよ！", "そっとね、くすぐったいってば！"),
+    },
+    "zh": {
+        "head1": ("嗯，真舒服。", "能再摸一会儿吗？"),
+        "headN": ("再摸下去我都要化了。", "这样下去我都能睡着了。"),
+        "body1": ("哎呀，吓我一跳！", "喂，好痒啦！"),
+        "bodyN": ("好啦好啦，我在看你呢！", "轻点儿，好痒啦！"),
+    },
     "en": {
         "head1": ("Mmm, that feels nice.", "A little more, please?"),
         "headN": ("Keep that up and I'll melt.", "I could fall asleep like this."),
@@ -88,7 +110,7 @@ _TAP_LINES = {
         "head1": ("으음, 기분 좋아요.", "조금만 더 쓰다듬어 줄래요?"),
         "headN": ("이러다 녹아 버리겠어요.", "이대로 잠들 것 같아요."),
         "body1": ("앗, 깜짝이야!", "으앗, 간지러워요!"),
-        "bodyN": ("자꾸 콕콕 찌르면 간지럽잖아요!", "알았어요, 여기 보고 있어요!"),
+        "bodyN": ("알았어요, 여기 보고 있어요!", "살살 해요, 간지럽잖아요!"),
     },
 }
 
@@ -187,6 +209,11 @@ def _spoken(engine, ja, zh):
 
 
 def _fallback_lines(address):
+    if current_role() != DEFAULT_ROLE:
+        # The old standalone file belongs to the original cat, including its
+        # personal banter. Other characters have their own tap_replies.local.json.
+        return {cat: [(ja, zh, DEFAULT_EXPR[cat]) for ja, zh in zip(_TAP_LINES["ja"][cat], _TAP_LINES["zh"][cat])]
+                for cat in CATS}
     # A local text file can pre-date the profile. Never speak or warm a stale nickname.
     lines = load_lines()
     if address.legacy:
@@ -248,6 +275,8 @@ def voice_sig(engine):
     ]
     if values:
         sig += "|" + hashlib.sha256(json.dumps(values).encode()).hexdigest()
+    if getattr(engine, "language", None) == "both" and current_language() == "zh-ja":
+        sig += "|zh-ja"  # Same two strings, different playback order.
     return sig
 
 
@@ -452,9 +481,21 @@ def build_prompt(cat, n, persona, context, recent, *, address=None):
     )
 
 
+def _role_turn(coro):
+    """Scheduled taps and preloads may run independently of a socket's role."""
+    @wraps(coro)
+    async def scoped(context, *args, **kwargs):
+        with language_turn(getattr(context.character_config, "conf_uid", None)):
+            return await coro(context, *args, **kwargs)
+    return scoped
+
+
+@_role_turn
 async def refill(context, cat):
     """同角色、音色和动作只保留一项补充任务。低于阈值才请求一批。"""
-    if PRESET == "local" or current_language() != "default" or getattr(context.tts_engine, "language", None) in ("en", "ko"):
+    if (PRESET == "local" or current_language() != "default"
+            or getattr(context.tts_engine, "language", None) in ("en", "ko")
+            or _local_reactions(("ja", "zh"), cat)):
         return
     cc, engine = context.character_config, context.tts_engine
     address = _address(cc)
@@ -519,7 +560,9 @@ def remember(agent, cat, ja, *, address=None):
     mem = getattr(agent, "_memory", None)
     if not isinstance(mem, list):
         return
-    note = {"role": "user", "content": ACTION_NOTES[cat].format(owner=(address or owner_address()).actor)}
+    description = (_EN_ACTION_NOTES[cat] if english_identity() or primary_language(current_language()) == "en" else
+                   ACTION_NOTES[cat].format(owner=(address or owner_address()).actor))
+    note = {"role": "user", "content": description}
     said = {"role": "assistant", "content": ja}
     prev = _memo.get(id(agent))
     if prev and len(mem) >= 2 and mem[-2] is prev[0] and mem[-1] is prev[1]:
@@ -529,6 +572,47 @@ def remember(agent, cat, ja, *, address=None):
     _memo[id(agent)] = (note, said)
 
 
+def _local_reactions(languages, category):
+    """Only pair entries from one complete, aligned character-specific set."""
+    try:
+        with (memory_dir() / "tap_replies.local.json").open("rb") as stream:
+            raw = stream.read(32769)
+        if len(raw) > 32768:
+            return ()
+        data = json.loads(raw)
+        columns = [data[lang][category] for lang in languages]
+        if not all(isinstance(col, list) and col and len(col) == len(columns[0]) for col in columns):
+            return ()
+        if not all(isinstance(line, str) and 0 < len(line.strip()) <= 160
+                   and not any(ch in line for ch in "\r\n[]<>") for col in columns for line in col):
+            return ()
+        if current_role() != DEFAULT_ROLE:
+            address = owner_address()
+            for language, col in zip(languages, columns):
+                for line in col:
+                    if not address.accepts(line):
+                        return ()
+                    # Reject the entire pair if a stale Japanese line occupies
+                    # another language's slot. An explicit nickname may use kana.
+                    if language != "ja" and re.search(r"[ぁ-ゖァ-ヺｦ-ﾟ]", line.replace(address.identity.address_as, "")):
+                        return ()
+        return tuple(zip(*columns))
+    except (OSError, TypeError, KeyError, ValueError, RecursionError):
+        return ()
+
+
+def _spoken_reaction(language, category):
+    """Pick one translated line by index, or defer to existing Japanese/Chinese presets."""
+    languages = language_pair(language) or (("ja", "zh") if language == "default" else (language,))
+    choices = _local_reactions(languages, category)
+    if not choices:
+        if language in ("default", "ja", "zh"):
+            return ""
+        choices = tuple(zip(*(_TAP_LINES[lang][category] for lang in languages)))
+    return "\n".join(line.strip() for line in random.choice(choices))
+
+
+@_role_turn
 async def react(context, websocket_send, part, count):
     cat = category(part, count)
     engine = context.tts_engine
@@ -536,17 +620,20 @@ async def react(context, websocket_send, part, count):
     address = _address(cc)
     scope = _scope(engine, cc, address)
     language = current_language()
-    use_queue = language == "default" and getattr(engine, "language", None) not in ("en", "ko")
+    line = _spoken_reaction(language, cat)
+    use_queue = not line and language == "default" and getattr(engine, "language", None) not in ("en", "ko")
     item = pop_queued(cat, engine, cc, address=address) if use_queue else None
-    if language != "default":
+    if line or language != "default":
         from .jikimao_tts_prefetch import compatible_line
-        if language in _TAP_LINES:
-            line, expr = random.choice(_TAP_LINES[language][cat]), DEFAULT_EXPR[cat]
+        if line:
+            expr = DEFAULT_EXPR[cat]
         else:
             ja, zh, expr = pick_fallback(cat, scope, address=address)
             line = ja if language == "ja" else zh or DEFAULT_LINES[cat][0][1]
-        ja, zh, source = line, "", "单语"
-        spoken = compatible_line(getattr(engine, "language", "ja"), line, language)
+        ja, _, zh = line.partition("\n")
+        source = "双语" if zh else "单语"
+        spoken = (_spoken(engine, ja, zh) if language == "default" else
+                  compatible_line(getattr(engine, "language", "ja"), line, language))
         try:
             path = await audio_for(engine, spoken, expr=expr, cat=cat) if spoken else None
         except Exception as exc:
@@ -554,12 +641,14 @@ async def react(context, websocket_send, part, count):
             path = None
     elif item:
         ja, zh, expr = item["ja"], item.get("zh", ""), item.get("expr")
+        spoken = _spoken(engine, ja, zh)
         path, source = str(CACHE_DIR / item["wav"]), "队列"
     else:
         ja, zh, expr = pick_fallback(cat, scope, engine, address=address)
         source = "备用"
+        spoken = _spoken(engine, ja, zh)
         try:
-            path = await audio_for(engine, _spoken(engine, ja, zh), expr=expr, cat=cat)
+            path = await audio_for(engine, spoken, expr=expr, cat=cat)
         except Exception as exc:  # TTS 挂了也照样显示文字
             logger.warning(f"摸头台词合成失败: {type(exc).__name__}")
             path = None
@@ -574,7 +663,7 @@ async def react(context, websocket_send, part, count):
     )
     try:
         payload = prepare_audio_payload(
-            audio_path=path, display_text=display, actions=actions
+            audio_path=path, display_text=display, actions=actions, spoken_text=spoken
         )
     except (OSError, ValueError):
         path = None
@@ -597,14 +686,28 @@ async def react(context, websocket_send, part, count):
     await websocket_send(
         json.dumps({"type": "control", "text": "conversation-chain-end"})
     )
-    remember(agent, cat, ja, address=address)
+    pair = language_pair(language)
+    memory = f"{LANG_TAGS[pair[0]]}{ja}\n{LANG_TAGS[pair[1]]}{zh}" if pair else ja
+    remember(agent, cat, memory, address=address)
     logger.info(f"摸头反应 [{cat}]（{source}）" + ("" if path else "（没声音）"))
 
 
+@_role_turn
 async def warm_up(context, delay=5.0):
     """默认仅预热四句备用语音，首次互动才向大脑发请求。"""
     engine = context.tts_engine
-    if current_language() != "default" or getattr(engine, "language", None) in ("en", "ko"):
+    language = current_language()
+    if "en" in (language_pair(language) or (language,)) and getattr(engine, "language", None) == "en":
+        from .tts.offline_english import EnglishEngine
+        from .tts.voice_router import VoiceRouter
+        selected = engine.snapshot().engine if isinstance(engine, VoiceRouter) else None
+        if isinstance(selected, EnglishEngine):
+            try:
+                await asyncio.to_thread(selected.preload)
+            except Exception as exc:
+                logger.debug("English voice preload skipped ({})", type(exc).__name__)
+        return
+    if language != "default" or getattr(engine, "language", None) in ("en", "ko"):
         return
     address = _address(context.character_config)
     scope = _scope(engine, context.character_config, address)
@@ -621,6 +724,8 @@ async def warm_up(context, delay=5.0):
                 logger.debug("Voice preload skipped ({})", type(exc).__name__)
         await asyncio.sleep(delay)
         for cat, pool in _fallback_lines(address).items():
+            if _local_reactions(("ja", "zh"), cat):
+                continue
             pool_to_warm = pool if PRESET == "full" else pool[:1]
             for ja, zh, expr in pool_to_warm:
                 if _scope(context.tts_engine, context.character_config) != scope:

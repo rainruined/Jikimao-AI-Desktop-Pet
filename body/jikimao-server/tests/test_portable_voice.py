@@ -1,4 +1,4 @@
-"""Portable speech opt-in. Fake local catalogs and audio only, never an actual synthesizer."""
+"""Portable installs without the installer voice files. Fixture catalogs and audio only."""
 import asyncio
 from contextlib import ExitStack
 from io import BytesIO
@@ -48,8 +48,11 @@ class PortableVoice(unittest.IsolatedAsyncioTestCase):
         self.pool = stack.enter_context(patch.object(voices.Voicevox, "_pool", side_effect=AssertionError))
         self.net = Mock(side_effect=AssertionError("Unexpected speech connection"))
         stack.enter_context(patch.object(voices, "httpx", NS(Client=self.net, AsyncClient=self.net)))
+        # Simulate a checkout without installer assets, even on a machine with the pack.
+        stack.enter_context(patch.object(voices.bundled_speech, "_installed", return_value=()))
         for module, attr in ((voices.aivis_runtime, "personal_voices"), (voices.local_sovits, "catalog"),
-                             (voices.japanese_pack, "catalog")):
+                             (voices.japanese_pack, "catalog"), (voices.kokoro_en, "catalog"),
+                             (voices.pocket_en, "catalog"), (voices.qwen_design, "catalog")):
             stack.enter_context(patch.object(module, attr, return_value=[]))
         stack.enter_context(patch.object(voices.windows_voice, "_CACHE_DIR", self.root / "audio"))
         self.windows = stack.enter_context(patch.object(voices.windows_voice, "_in_com", return_value=b"\x02\x00" * 80))

@@ -12,10 +12,11 @@
   gap: 12px;
   min-height: clamp(176px, 29vh, 215px);
   padding: clamp(18px, 3.5vh, 26px) clamp(18px, 2.5vw, 30px);
-  border: 1px solid #dce0f6;
+  border: 1px solid var(--ui-stroke);
   border-radius: 18px;
-  background: linear-gradient(125deg, #f5f6ff, #fafbff);
-  color: var(--mark);
+  background: var(--ui-surface);
+  box-shadow: var(--lift-1);
+  color: var(--ui-ink);
 }
 .vs-card strong {
   color: var(--ink);
@@ -37,9 +38,9 @@
 }
 .vs-caption span:first-child { display: inline-flex; align-items: center; gap: 6px }
 .vs-meter { display: flex; gap: 5px; width: 100% }
-.vs-meter span { height: 5px; border-radius: 4px; flex: 1; background: #dce0f2 }
-.vs-meter .complete { background: #6570cf }
-.setup-shell .vs-hint { color: #984e0a; font-weight: 600 }
+.vs-meter span { height: 6px; border-radius: 4px; flex: 1; background: var(--ui-line) }
+.vs-meter .complete { background: var(--mark) }
+.setup-shell .vs-hint { color: var(--warn); font-weight: 600 }
 .setup-shell .vs-privacy {
   display: flex;
   align-items: flex-start;
@@ -47,18 +48,22 @@
   font-size: 13px;
   line-height: 1.7;
 }
-.vs-privacy svg { flex: none; margin-top: 2px; color: #477a74 }
+.vs-privacy svg { flex: none; margin-top: 2px; color: var(--good) }
 .vs-later { display: block; color: var(--ink); margin-top: 4px }
+.vs-replace { display: block; color: var(--ui-ink); margin-bottom: 2px }
+.setup-shell .vs-card [data-voice-permission] { color: var(--ink) }
+.voice-settings[data-voiceprint] [data-voiceprint-mic="on"] { color: var(--ui-ink) }
+.voice-settings[data-voiceprint] .btn-row { flex-wrap: wrap }
 .vs-practice { display: block; margin-block: 8px; line-height: 1.6 }
 .voice-setup[data-voice-state="saved"] .vs-card {
-  background: #f0fbf8;
-  border-color: #c6e8df;
-  color: #148071;
+  background: var(--good-bg);
+  border-color: transparent;
+  color: var(--good);
 }
 .voice-setup[data-voice-state="error"] .vs-card {
-  background: #fff7f1;
-  border-color: #f0d9c7;
-  color: #ad5218;
+  background: var(--warn-bg);
+  border-color: transparent;
+  color: var(--warn);
 }
 .vs-actions { display: flex; gap: 12px; flex-wrap: wrap }
 .setup-shell .vs-actions button {
@@ -66,35 +71,47 @@
   overflow-wrap: anywhere;
   min-height: 46px;
   padding: 10px 22px;
-  border: 1px solid var(--line);
-  border-radius: 11px;
+  border: 1px solid var(--ui-line);
+  border-radius: 14px;
   font-size: 15px;
   font-weight: 600;
   color: var(--dim);
 }
-.setup-shell .vs-actions button:not(:disabled):hover { background: #f4f5fc; border-color: #b9bfdf }
+.setup-shell .vs-actions button:not(:disabled):hover { background: var(--ui-tint); border-color: var(--mark) }
 .setup-shell .vs-actions .vs-primary {
   flex: 1;
   background: var(--mark);
-  color: white;
+  color: var(--ui-on-accent);
   border-color: var(--mark);
 }
-.setup-shell .vs-actions .vs-primary:not(:disabled):hover { background: #444da9; border-color: #444da9 }
+.setup-shell .vs-actions .vs-primary:not(:disabled):hover { background: color-mix(in srgb, var(--mark) 88%, var(--ui-text)) }
+.setup-shell .vs-actions:has([data-voice-retake]) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.vs-actions [data-voice-save] { grid-column: 1 / -1 }
 @media (prefers-reduced-motion: no-preference) {
   .vs-loading { animation: voice-setup-busy 1.2s linear infinite }
   @keyframes voice-setup-busy { to { transform: rotate(360deg) } }
 }
-@media (max-height: 580px), (max-width: 540px) {
-  .voice-setup { margin-top: 14px; gap: 12px }
-  .vs-card { min-height: 0; gap: 8px; padding: 16px }
+@media (max-height: 615px), (max-width: 540px) {
+  .setup-shell[data-step="voice"] main { padding-block: 6px 12px }
+  .setup-shell[data-step="voice"] main > p, .setup-shell .vs-privacy, .setup-shell .vs-card p {
+    font-size: 13px; line-height: 1.45;
+  }
+  .voice-setup { margin-top: 10px; gap: 10px }
+  .vs-card { min-height: 0; gap: 6px; padding: 12px 14px }
+  .vs-card strong { font-size: 17px; line-height: 1.4 }
   .setup-shell .vs-actions button { min-height: 42px; padding: 9px 14px; font-size: 14px }
 }
 @media (max-width: 420px) {
-  .setup-shell[data-step="voice"][open] { grid-template-rows: clamp(56px, 11vh, 76px) minmax(0,1fr) }
+  .setup-shell[data-step="voice"][open] { grid-template-rows: clamp(46px, 9vh, 76px) minmax(0,1fr) }
   .vs-actions { gap: 8px }
   .setup-shell .vs-actions button { padding: 8px 10px; flex: 1; min-width: 0 }
 }
 @media (max-width: 359px) {
   .vs-actions { flex-direction: column }
+  .setup-shell .vs-actions:has([data-voice-retake]) { grid-template-columns: minmax(0, 1fr) }
   .setup-shell .vs-actions :is(button, .vs-primary) { flex: none }
 }

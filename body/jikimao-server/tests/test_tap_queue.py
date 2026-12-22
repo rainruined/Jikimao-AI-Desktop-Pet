@@ -293,8 +293,9 @@ class TapTests(unittest.IsolatedAsyncioTestCase):
         with bind_role("other"):
             self.cc.conf_uid = "other"
             await tap.warm_up(self.ctx, 0)
-            self.assertIn(tap.DEFAULT_LINES["head1"][0][0], self.engine.calls)
-            self.assertEqual(tap.pick_fallback("head1"), tap.DEFAULT_LINES["head1"][0])
+            self.assertIn(tap._TAP_LINES["ja"]["head1"][0], self.engine.calls)
+            self.assertIn(tap.pick_fallback("head1")[0], tap._TAP_LINES["ja"]["head1"])
+            self.assertNotIn(tap.DEFAULT_LINES["head1"][0][0], self.engine.calls)
             self.assertTrue(tap.parse_lines(replies("ご主人にゃ"), "head1"))
         self.assertNotIn(LEGACY_ADDRESS, str(self.engine.calls))
         self.assertNotIn("だいすき", self.engine.calls)

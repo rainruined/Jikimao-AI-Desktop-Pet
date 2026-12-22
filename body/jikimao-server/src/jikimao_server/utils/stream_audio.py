@@ -3,22 +3,21 @@ from pydub import AudioSegment
 from pydub.utils import make_chunks
 from ..agent.output_types import Actions
 from ..agent.output_types import DisplayText
+from ..conversation_language import current_language
 from .. import jikimao_desktop_audio
 from .. import jikimao_voiceprint
 
 
 def zh_first(text):
-    """极其猫补丁：双语字幕在后端流水线里一直是「日语\\n中文」（tts_filter 只念第一行），
-    发给前端的时候换成「中文\\n日语」，对话框和 Pet Mode 气泡里中文在上、日语在下。
-    只有中文（第一行为空）或只有日语时就只剩一行；图片（<img>）原样不动。"""
+    """Only the legacy default changes Japanese-first data to Chinese-first display."""
     if not isinstance(text, str) or "\n" not in text or text.lstrip().startswith("<"):
         return text
-    ja, zh = (s.strip() for s in text.split("\n", 1))
-    if not zh:
-        return ja
-    if not ja:
-        return zh
-    return zh + "\n" + ja
+    first, second = (s.strip() for s in text.split("\n", 1))
+    if not first or not second:
+        return first or second
+    if current_language() == "default":
+        return second + "\n" + first
+    return first + "\n" + second
 
 
 def _get_volume_by_chunks(audio: AudioSegment, chunk_length_ms: int) -> list:
@@ -46,6 +45,8 @@ def prepare_audio_payload(
     display_text: DisplayText = None,
     actions: Actions = None,
     forwarded: bool = False,
+    *,
+    spoken_text: str | None = None,
 ) -> dict[str, any]:
     """
     Prepares the audio payload for sending to a broadcast endpoint.
@@ -56,6 +57,7 @@ def prepare_audio_payload(
         chunk_length_ms (int): The length of each audio chunk in milliseconds
         display_text (DisplayText, optional): Text to be displayed with the audio
         actions (Actions, optional): Actions associated with the audio
+        spoken_text: text sent to the selected voice, for local echo detection only
 
     Returns:
         dict: The audio payload to be sent
@@ -94,6 +96,13 @@ def prepare_audio_payload(
         # 同时记录她的播音时段与自身声纹，防止外放声音漏回麦克风被当成旁人搭话（见 jikimao_voiceprint）
         dur_sec = len(audio) / 1000.0
         jikimao_desktop_audio.note_pet_audio(dur_sec)
+        # The selected voice can be reading the second row. Track its actual
+        # words for echo detection while keeping the display unchanged.
+        if spoken_text:
+            rows = spoken_text.splitlines()
+            if len(rows) == 2 and current_language() == "zh-ja":
+                rows.reverse()  # Bilingual synthesis accepts Japanese first.
+            raw_text = " ".join(rows).strip()
         jikimao_voiceprint.note_pet_speech(audio_bytes, dur_sec, raw_text)
 
     payload = {

@@ -3,9 +3,18 @@ RequestExecutionLevel user
 ManifestDPIAware true
 Name "$(Product)"
 OutFile "@OUTPUT@"
-InstallDir "$EXEDIR\极其猫 @VERSION@@DIRSUFFIX@"
+; Each copy stores its memories beside the executable. Use a local per-user
+; program folder even when setup was launched in Downloads or from a USB drive.
+!define PROGRAM_HOME "$LOCALAPPDATA\Programs\Jikimao"
+!define SHORT_HOME "$LOCALAPPDATA\Jikimao"
+!define RELEASE_NAME "@VERSION@@DIRSUFFIX@"
+; build.py limits relative package paths to 166 characters.
+!define MAX_INSTALL_DIR 90
+InstallDir "${PROGRAM_HOME}\${RELEASE_NAME}"
 BrandingText "$(Product)    @VERSION@    Windows x64"
-SetCompressor /SOLID zlib
+; The expanded offline voices take the installation over 2 GiB. Store
+; individual compressed blocks so offsets refer to the compressed stream.
+SetCompressor zlib
 CRCCheck force
 ShowInstDetails nevershow
 XPStyle on
@@ -20,6 +29,7 @@ Var MicCheck
 Var MicChoice
 Var ShortcutCheck
 Var ShortcutChoice
+Var ShortcutName
 !define MUI_ICON "@ICON@"
 !define MUI_ABORTWARNING
 !define MUI_LANGDLL_ALLLANGUAGES
@@ -37,6 +47,9 @@ Page custom preferences readPreferences
 !define MUI_FINISHPAGE_TEXT_LARGE
 !define MUI_FINISHPAGE_RUN "$INSTDIR\极其猫.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "$(LaunchNow)"
+!define MUI_FINISHPAGE_SHOWREADME "$INSTDIR"
+!define MUI_FINISHPAGE_SHOWREADME_TEXT "$(ShowFolder)"
+!define MUI_FINISHPAGE_SHOWREADME_NOTCHECKED
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "SimpChinese"
@@ -66,10 +79,10 @@ Page custom preferences readPreferences
 !insertmacro Text Locale "zh" "en" "ja" "ko"
 !insertmacro Text LanguageTitle "极其猫 · 语言" "Gemini-chan · Language" "とてもねこ · 言語" "Gemini-chan · 언어"
 !insertmacro Text LanguageQuestion \
-    "请选择安装和首次启动时使用的语言。" \
-    "Choose a language for setup and first launch." \
-    "インストールと初回起動時の言語を選んでください。" \
-    "설치와 첫 실행에 사용할 언어를 선택하세요."
+    "请选择界面和默认字幕的语言。" \
+    "Choose the interface and default subtitle language." \
+    "画面表示と初期字幕の言語を選んでください。" \
+    "화면과 기본 자막에 사용할 언어를 선택하세요."
 !insertmacro Text FolderTitle "把极其猫装到哪里？" "Where should Gemini-chan be installed?" "とてもねこのインストール先" "Gemini-chan 설치 위치"
 !insertmacro Text FolderSubtitle \
     "保留默认位置即可，也可以点「浏览」换个文件夹。" \
@@ -92,10 +105,10 @@ Page custom preferences readPreferences
   !insertmacro Text Sharing "请妥善保管备份。" " Keep backups private." "バックアップはご自身で保管してください。" " 백업은 안전하게 보관하세요."
 !endif
 !insertmacro Text FolderHint \
-    "请选择可写的空文件夹。聊天、设置和日记都保存在这里。升级时请保留旧目录。$(Sharing)" \
-    "Choose an empty folder you can write to. Chats, settings and diaries stay here. Keep your old folder when updating.$(Sharing)" \
-    "書き込める空のフォルダーを選んでください。ここに会話、設定、日記を保存します。更新時は古いフォルダーを残してください。$(Sharing)" \
-    "쓰기 권한이 있는 빈 폴더를 선택하세요. 대화, 설정, 일기가 여기에 저장됩니다. 업데이트할 때는 기존 폴더를 보관하세요.$(Sharing)"
+    "请选择可写的空文件夹。聊天、设置和日记保存在这里，不会自动迁移。升级时请保留旧目录。$(Sharing)" \
+    "Choose a writable, empty folder. Chats, settings and diaries stay in each version’s folder. Keep your old folder when updating.$(Sharing)" \
+    "書き込める空のフォルダーを選んでください。会話や設定、日記は自動で移行されません。更新時は古いフォルダーを残してください。$(Sharing)" \
+    "쓰기가 가능한 빈 폴더를 선택하세요. 대화, 설정, 일기는 자동으로 이전되지 않아요. 업데이트할 때 기존 폴더를 보관하세요.$(Sharing)"
 !insertmacro Text OptionsTitle "启动选项" "Startup options" "起動オプション" "시작 옵션"
 !insertmacro Text OptionsHint \
     "首次启动时，可以设置声纹、连接模型和设定角色。" \
@@ -103,15 +116,15 @@ Page custom preferences readPreferences
     "初回起動時に、声紋やモデル、キャラクターを設定できます。" \
     "처음 실행할 때 내 목소리를 등록하고 모델과 캐릭터를 설정할 수 있어요."
 !insertmacro Text ShortcutLabel \
-    "创建桌面快捷方式「极其猫 @VERSION@@DIRSUFFIX@」" \
-    "Create a desktop shortcut named 极其猫 @VERSION@@DIRSUFFIX@" \
-    "デスクトップに「极其猫 @VERSION@@DIRSUFFIX@」のショートカットを作成する" \
-    "바탕 화면에 ‘极其猫 @VERSION@@DIRSUFFIX@’ 바로 가기 만들기"
+    "创建桌面快捷方式「$ShortcutName」" \
+    "Create a desktop shortcut named $ShortcutName" \
+    "デスクトップに「$ShortcutName」のショートカットを作成する" \
+    "바탕 화면에 ‘$ShortcutName’ 바로 가기 만들기"
 !insertmacro Text ShortcutHint \
-    "如果桌面已有同名快捷方式，会保留原来的。" \
-    "An existing shortcut with this name will be left untouched." \
-    "同じ名前のショートカットがある場合は、上書きしません。" \
-    "같은 이름의 바로 가기가 이미 있으면 그대로 유지합니다."
+    "原来的快捷方式会保留。重名时，新的快捷方式会加上编号。" \
+    "Existing shortcuts stay in place. A number is added to the new name if needed." \
+    "既存のショートカットは残し、同名の場合は新しい方に番号を付けます。" \
+    "기존 바로 가기는 유지하고 이름이 같으면 새 바로 가기에 번호를 붙입니다."
 !insertmacro Text MicLabel \
     "每次启动时自动打开麦克风" \
     "Turn on the microphone at startup" \
@@ -134,6 +147,7 @@ Page custom preferences readPreferences
     "API やローカルモデルを設定できます。スキップして時刻を聞くこともできます。呼び方の初期値は「ご主人様」です。$\r$\n$\r$\n次回は「极其猫.exe」から起動できます。設定は通知領域から開けます。" \
     "API나 로컬 모델을 연결하거나, 일단 건너뛰고 시간을 물어보세요. 기본 호칭은 ‘ご主人様’입니다.$\r$\n$\r$\n다음에는 ‘极其猫.exe’를 실행하세요. 설정은 시스템 트레이에서 열 수 있어요."
 !insertmacro Text LaunchNow "启动极其猫，打开设置向导" "Launch Gemini-chan and open setup" "とてもねこを起動して初期設定を開く" "Gemini-chan을 실행하고 설정 시작하기"
+!insertmacro Text ShowFolder "打开安装文件夹" "Open the install folder" "インストール先を開く" "설치 폴더 열기"
 !insertmacro Text WrongPlatform "此版本需要 64 位 Windows。" "This version requires 64-bit Windows." "このバージョンには 64 ビット版 Windows が必要です。" "이 버전은 64비트 Windows에서만 실행됩니다."
 !insertmacro Text PathTooLong \
     "请选一个较短的安装路径，避免解压时超过 Windows 的路径限制。" \
@@ -187,6 +201,60 @@ Function readPreferences
   ${NSD_GetState} $ShortcutCheck $ShortcutChoice
 FunctionEnd
 
+; An earlier trip through the directory page can leave an empty folder
+; after cancellation. Use the same emptiness check here and before extraction.
+Function inspectFolder
+  StrCpy $R0 "unavailable"
+  ClearErrors
+  FindFirst $R1 $R2 "$INSTDIR\*"
+  IfErrors finish
+  StrCpy $R0 "empty"
+  loop:
+    StrCmp $R2 "" done
+    StrCmp $R2 "." more
+    StrCmp $R2 ".." more
+    StrCpy $R0 "occupied"
+    Goto done
+  more:
+    FindNext $R1 $R2
+    Goto loop
+  done:
+    FindClose $R1
+  finish:
+FunctionEnd
+
+; Only suggest a numbered alternative on an interactive install. The user can
+; still browse to any empty folder. Recheck before writing files.
+!macro SuggestName result folder name extension
+  StrCpy ${result} "${name}"
+  StrCpy $0 1
+  ${DoWhile} ${FileExists} "${folder}\${result}${extension}"
+    !if "${extension}" == ""
+      StrCpy $INSTDIR "${folder}\${result}"
+      Call inspectFolder
+      ${If} $R0 == "empty"
+        ${ExitDo}
+      ${EndIf}
+    !endif
+    ${If} $0 >= 99
+      ${ExitDo}
+    ${EndIf}
+    IntOp $0 $0 + 1
+    StrCpy ${result} "${name} ($0)"
+  ${Loop}
+!macroend
+
+Function suggestFolder
+  !insertmacro SuggestName $2 "${PROGRAM_HOME}" "${RELEASE_NAME}" ""
+  StrCpy $INSTDIR "${PROGRAM_HOME}\$2"
+  StrLen $0 "$INSTDIR"
+  ${If} $0 > ${MAX_INSTALL_DIR}
+    ; A redirected profile or a long username may consume the path budget.
+    !insertmacro SuggestName $2 "${SHORT_HOME}" "${RELEASE_NAME}" ""
+    StrCpy $INSTDIR "${SHORT_HOME}\$2"
+  ${EndIf}
+FunctionEnd
+
 Function .onInit
   ; Match regional variants, including Chinese Windows with a non-mainland UI.
   System::Call 'kernel32::GetUserDefaultUILanguage() i.r0'
@@ -211,9 +279,10 @@ Function .onInit
   ${EndIf}
   ; NSIS can silently fall back to InstallDir when /D= points at a file.
   ; A noninteractive install must honor the requested path or stop.
+  SetShellVarContext current
+  System::Call 'kernel32::GetCommandLineW() w.r0'
+  ${StrStr} $1 "$0" " /D="
   ${If} ${Silent}
-    System::Call 'kernel32::GetCommandLineW() w.r0'
-    ${StrStr} $1 "$0" " /D="
     ${If} $1 != ""
       StrCpy $1 $1 "" 4
       GetFullPathName $2 "$1"
@@ -222,13 +291,23 @@ Function .onInit
         SetErrorLevel 13
         Abort
       ${EndIf}
+    ${Else}
+      StrLen $0 "$INSTDIR"
+      ${If} $0 > ${MAX_INSTALL_DIR}
+        StrCpy $INSTDIR "${SHORT_HOME}\${RELEASE_NAME}"
+      ${EndIf}
     ${EndIf}
+  ${Else}
+    ${If} $1 == ""
+      Call suggestFolder
+    ${EndIf}
+    !insertmacro SuggestName $ShortcutName "$DESKTOP" "极其猫 ${RELEASE_NAME}" ".lnk"
   ${EndIf}
 FunctionEnd
 
 Function checkFolder
     StrLen $0 "$INSTDIR"
-    IntCmp $0 90 pathOK pathOK
+    IntCmp $0 ${MAX_INSTALL_DIR} pathOK pathOK
       MessageBox MB_ICONEXCLAMATION "$(PathTooLong)" /SD IDOK
       SetErrorLevel 11
       Abort
@@ -236,21 +315,13 @@ Function checkFolder
     ClearErrors
     CreateDirectory "$INSTDIR"
     IfErrors notWritable
-    FindFirst $0 $1 "$INSTDIR\*"
-    IfErrors notWritable
-    loop:
-      StrCmp $1 "" done
-      StrCmp $1 "." more
-      StrCmp $1 ".." more
-      FindClose $0
+    Call inspectFolder
+    StrCmp $R0 "unavailable" notWritable
+    ${If} $R0 != "empty"
       MessageBox MB_ICONEXCLAMATION "$(FolderInUse)" /SD IDOK
       SetErrorLevel 12
       Abort
-    more:
-      FindNext $0 $1
-      Goto loop
-    done:
-    FindClose $0
+    ${EndIf}
     ClearErrors
     GetTempFileName $1 "$INSTDIR"
     IfErrors notWritable
@@ -289,8 +360,8 @@ Section "$(Product)" SEC_MAIN
       SetShellVarContext current
       SetOutPath "$INSTDIR"
       ; CopyFile with bFailIfExists preserves any existing shortcut, even on another drive.
-      StrCpy $1 "$DESKTOP\极其猫 @VERSION@@DIRSUFFIX@.lnk"
-      IfFileExists "$1" done
+      StrCpy $1 "$DESKTOP\$ShortcutName.lnk"
+      IfFileExists "$1" shortcutFailed
       ClearErrors
       CreateShortCut "$INSTDIR\极其猫.lnk" "$INSTDIR\极其猫.exe"
       IfErrors shortcutFailed

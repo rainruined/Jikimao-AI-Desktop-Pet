@@ -70,9 +70,13 @@ async def exercise(source, temp):
             assert cache.agent_engine._llm is transport
             assert cache.agent_engine._live2d_model is cache.live2d_model
             assert cache.agent_engine._memory == []
-            models = (await client.get("models")).raise_for_status().json()
+            assert (await client.get("models", params={"role_id": owner})).status_code == 409
+            models = (await client.get("models", params={"role_id": saved["id"]})).raise_for_status().json()
+            assert models["role_id"] == saved["id"]
             assert models["current"] == rig and len(models["models"]) == 1
-            assert (await client.post("switch-model", json=dict(name="jikimao", persist=True))).status_code == 404
+            for stale in ({}, {"role_id": owner}):
+                assert (await client.post("switch-model", json=dict(name=rig, persist=True, **stale))).status_code == 409
+            assert (await client.post("switch-model", json=dict(name="jikimao", persist=True, role_id=saved["id"]))).status_code == 404
             assert not (await client.get("recent-messages")).json()["messages"]
             os.environ["JIKIMAO_DESKTOP_SESSION"] = "fixture-only"
             restart = preview.create_server(config_path)

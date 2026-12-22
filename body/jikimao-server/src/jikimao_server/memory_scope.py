@@ -9,7 +9,7 @@ from pathlib import Path
 from filelock import FileLock
 
 DEFAULT_ROLE = "jikimao_001"
-_role = ContextVar("jikimao_role", default=DEFAULT_ROLE)
+_role = ContextVar("jikimao_role", default=None)
 _ROOT = Path(__file__).resolve().parents[4]
 
 
@@ -25,6 +25,11 @@ def validate_role(value: str) -> str:
 
 
 def current_role() -> str:
+    return _role.get() or DEFAULT_ROLE
+
+
+def bound_role() -> str | None:
+    """Unscoped settings requests follow the active desktop character."""
     return _role.get()
 
 

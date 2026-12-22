@@ -1,0 +1,45 @@
+.memory-book { display:flex; flex-direction:column; gap:18px; min-width:0; overflow-wrap:anywhere }
+.memory-book > header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px }
+.memory-book p { margin:0; font-size:13.5px; line-height:1.7; color:var(--ui-muted) }
+.memory-book p[role=alert] { color:var(--bad) }
+.memory-book :is(.memory-actions,.memory-editor footer,.memory-toolbar,.memory-toolbar > div) { display:flex; flex-wrap:wrap; align-items:center; gap:9px }
+.console-shell .memory-editor { gap:13px; border-color:color-mix(in srgb,var(--ui-accent) 40%,transparent) }
+.memory-editor > div { display:flex; flex-wrap:wrap; align-items:center; gap:10px }
+.memory-editor > div select { width:auto; flex:none }
+.memory-editor > div input { flex:1 1 200px; width:auto }
+.memory-editor > p { font-size:12.5px }
+.memory-length { font-size:12.5px; font-variant-numeric:tabular-nums; color:var(--ui-muted) }
+.memory-length[data-limit=true] { color:var(--bad) }
+.memory-editor footer { justify-content:flex-end }
+.memory-book .memory-saved { font-weight:600; color:var(--good) }
+.memory-toolbar { justify-content:space-between }
+.memory-toolbar > div { gap:4px }
+.memory-toolbar button { display:flex; align-items:center; gap:7px; padding:7px 14px; border:0; border-radius:99px; background:none; font-size:13.5px; font-weight:500; line-height:1.4; color:var(--ui-muted) }
+.memory-toolbar button:hover { color:var(--ui-text); background:var(--ui-shine) }
+.memory-toolbar button[aria-pressed=true] { font-weight:650; color:var(--ui-ink); background:var(--ui-tint) }
+.memory-toolbar button span { font-size:12px; font-variant-numeric:tabular-nums; opacity:.75 }
+.memory-toolbar .desk-filter { flex:1 1 180px; max-width:270px }
+/* Each tier keeps one colour in every theme, like the coloured edge of an index card. */
+.memory-grid { columns:3 250px; column-gap:14px }
+.console-shell .memory-grid article {
+  --tier:#d9772f; break-inside:avoid; position:relative; margin:0 0 14px; gap:9px; padding:16px 18px 18px 22px; border-radius:16px; overflow:hidden;
+}
+.memory-grid article::before { content:""; position:absolute; inset:0 auto 0 0; width:4px; background:var(--tier) }
+.memory-grid article[data-card-tier=profile] { --tier:var(--ui-accent) }
+.memory-grid article[data-card-tier=recent] { --tier:#2f9f7c }
+.memory-grid article > div { display:flex; align-items:center; gap:7px; min-height:26px; font-size:12.5px; font-weight:600; color:color-mix(in srgb,var(--tier) 78%,var(--ui-text)) }
+.memory-grid article .panel-icon-btn { width:28px; height:28px; margin:0 -7px 0 auto; opacity:0 }
+.memory-grid article:is(:hover,:focus-within) .panel-icon-btn { opacity:1 }
+.memory-grid article p { font-size:14.5px; line-height:1.8; white-space:pre-wrap; color:var(--ui-text); user-select:text; text-align:start }
+.memory-empty { position:relative; display:grid; justify-items:center; gap:9px; padding:64px 22px; border-radius:20px; text-align:center; background:linear-gradient(170deg,color-mix(in srgb,var(--sky-b) 52%,var(--ui-canvas)),color-mix(in srgb,var(--sky-c) 30%,var(--ui-canvas))) }
+.memory-empty svg { color:var(--ui-accent) }
+.memory-empty h3 { margin:0; font:700 22px/1.4 var(--font-display) }
+.memory-book .memory-diary { display:inline-flex; align-items:center; gap:7px; align-self:flex-start; padding:4px 0; border:0; background:none; font-size:13px; font-weight:600; color:var(--ui-ink) }
+.memory-diary:hover { text-decoration:underline; text-underline-offset:4px }
+@media (max-width:620px) {
+  .memory-book { gap:14px }
+  .memory-toolbar .desk-filter { max-width:none; flex-basis:100% }
+  .memory-editor > div input { flex-basis:100%; order:3 }
+  .memory-toolbar button { padding:6px 10px }
+}
+@media (hover:none) { .memory-grid article .panel-icon-btn { opacity:1 } }

@@ -16,7 +16,7 @@ from ..live2d_model import Live2dModel
 from ..tts.tts_interface import TTSInterface
 from ..utils.stream_audio import prepare_audio_payload
 from .. import jikimao_audio_input
-from .. import jikimao_voiceprint, mic_filter
+from .. import jikimao_voiceprint, mic_filter, voice_cues
 
 
 # Convert class methods to standalone functions
@@ -168,6 +168,24 @@ def _has_meaningful_speech(text: Optional[str]) -> bool:
     return any(ch.isalnum() for ch in words)
 
 
+async def verified_transcript(route, audio, local, voice, send, metadata, *, connected=lambda: True):
+    """Refine only actual speech, after the local speaker and playback gates."""
+    if route is None or voice.decision not in ("owner", "off"):
+        return local
+    if not _has_meaningful_speech(local):
+        return None
+    if voice.decision == "off" and jikimao_voiceprint.is_text_echo(local):
+        return None
+    result = await route.recognize(audio, local, send, connected=connected)
+    if not result or (voice.decision == "off" and jikimao_voiceprint.is_text_echo(result)):
+        return None
+    if metadata is not None:
+        cue = await asyncio.to_thread(voice_cues.describe, audio)
+        if cue:
+            metadata["_voice_cue"] = cue
+    return result if connected() and route.valid() else None
+
+
 async def process_user_input(
     user_input: Union[str, np.ndarray],
     asr_engine: ASRInterface,
@@ -175,6 +193,7 @@ async def process_user_input(
     check_voice: bool = True,
     watching_screen: bool = False,
     metadata: Optional[Dict[str, Any]] = None,
+    voice_route=None,
 ) -> Optional[str]:
     """Process user input, converting audio to text if needed.
 
@@ -183,6 +202,9 @@ async def process_user_input(
       - 平时非主人的有效说话（stranger）→ 保留文字并在 metadata["speaker"] 标记为 "stranger"，让大脑意识到不是主人
     """
     if isinstance(user_input, np.ndarray):
+        if voice_route is not None and not mic_filter.local_recognizer(asr_engine):
+            # This option never delegates the local fallback to a second cloud.
+            return None
         logger.info("Transcribing audio input...")
         # 声纹判断和语音识别同时跑，不多等
         voice_task = asyncio.create_task(
@@ -243,7 +265,20 @@ async def process_user_input(
                 metadata["speaker"] = "owner"
                 metadata["voice_score"] = voice.score
         # 极其猫补丁：把原声压成内存 wav base64 给 Gemini 原生听（0 显存、准度拉满）
-        if metadata is not None and not metadata.get("user_audio_b64"):
+        if voice_route is not None and check_voice:
+            input_text = await verified_transcript(voice_route, user_input, input_text, voice, websocket_send, metadata)
+            if not input_text:
+                return None
+            if metadata is not None:
+                prefix = metadata.pop("_voice_prefix", "")
+                if prefix:
+                    from ..desktop_controls.commands import independent_voice_command
+                    from ..watch_intent import watch_request
+                    if not (watch_request(input_text) or independent_voice_command(input_text, watching=watching_screen)):
+                        input_text = f"{prefix} {input_text}"
+                if isinstance(metadata.get("_turn_state"), dict):
+                    metadata["_turn_state"]["input_text"] = input_text
+        elif metadata is not None and not metadata.get("user_audio_b64"):
             encoded = jikimao_audio_input.audio_np_to_wav_b64(user_input)
             if encoded:
                 metadata["user_audio_b64"], metadata["user_audio_secs"] = encoded

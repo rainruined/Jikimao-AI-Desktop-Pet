@@ -26,6 +26,7 @@ test("manual peek switch needs the local window and exact HWND without prompts",
   const win = { webContents: wc, isDestroyed: () => false };
   const ev = { sender: wc, senderFrame: wc.mainFrame };
   const modules = {
+    "./console-window.cjs": require("../electron/console-window.cjs"),
     "./outfit-menu.cjs": require("../electron/outfit-menu.cjs"),
     "./ui-language.cjs": require("../electron/ui-language.cjs"),
     "./pet-window.cjs": require("../electron/pet-window.cjs"),

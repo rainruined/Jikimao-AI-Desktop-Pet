@@ -14,6 +14,11 @@ class TTSTaskManager:
         self.task_list: list[asyncio.Task] = []
         self._turn = None
 
+    @property
+    def turn_voice(self):
+        """Return the same snapshot that will synthesize this turn."""
+        return self._turn.engine if self._turn is not None else None
+
     @contextmanager
     def turn(self, engine, *, translate=False, request_text=None):
         """Hold one voice for the entire response, including its prefetch requests."""
@@ -37,9 +42,10 @@ class TTSTaskManager:
         self.task_list.append(task)
 
     @staticmethod
-    def _pack(turn, path, display, actions):
+    def _pack(turn, path, display, actions, spoken_text=None):
         try:
-            return prepare_audio_payload(audio_path=path, display_text=display, actions=actions)
+            return prepare_audio_payload(audio_path=path, display_text=display, actions=actions,
+                                         spoken_text=spoken_text)
         finally:
             if path:
                 turn.engine.remove_file(path)
@@ -60,7 +66,7 @@ class TTSTaskManager:
             if path:
                 owned, path = path, None
                 try:
-                    payload = await asyncio.to_thread(self._pack, turn, owned, display, actions)
+                    payload = await asyncio.to_thread(self._pack, turn, owned, display, actions, text)
                 except Exception as exc:
                     logger.warning("Audio packaging failed ({})", type(exc).__name__)
                     payload = self._pack(turn, None, display, actions)

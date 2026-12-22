@@ -64,7 +64,7 @@ async def check(installed):
                     if asset.content != file.read_bytes():
                         raise RuntimeError("Incorrect model asset returned")
                 print("jikimao 常态运行文件", len(files), "个，表情标签正常")
-            data = {"name": item["name"], "persist": False}
+            data = {"name": item["name"], "persist": False, "role_id": app.config.character_config.conf_uid}
             res = await api.post("/api/jkm/switch-model", json=data)
             print("Skin switch", skin_library.with_outfit(item).get("label") or item["name"], res.status_code)
             if res.raise_for_status().json()["model_info"]["name"] != data["name"]:

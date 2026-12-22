@@ -69,7 +69,7 @@ PET_TAIL_SEC = 2.0
 PET_ECHO_SIM_IN_WINDOW = 0.35
 PET_ECHO_SIM_STRICT = 0.70
 PET_RECENT_WINDOW_SEC = 25.0
-_SPEECH_CHARS = re.compile(r"[^0-9a-zA-Z\u3040-\u30ff\u4e00-\u9fff]+")
+_SPEECH_CHARS = re.compile(r"[^0-9a-zA-Z\u3040-\u30ff\u3131-\u318e\u4e00-\u9fff\uac00-\ud7a3]+")
 _pet_lock = threading.Lock()
 _pet_state = {
     "vec": None,
@@ -162,8 +162,8 @@ def note_pet_speech(wav_bytes: Optional[bytes], duration_sec: float, text: str =
     if not duration_sec or duration_sec <= 0:
         return
     now = time.time()
-    ja_line = (text or "").splitlines()[0].strip() if text else ""
-    cleaned = _clean_chars(ja_line)
+    spoken = text.splitlines()[0].strip() if text else ""
+    cleaned = _clean_chars(spoken)
     should_learn = False
     with _pet_lock:
         start = max(now, _pet_state["play_until"] - PET_TAIL_SEC)

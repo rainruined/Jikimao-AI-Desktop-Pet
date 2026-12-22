@@ -9,6 +9,7 @@ import json
 from typing import AsyncIterator, List, Dict, Any
 from openai import (
     APIStatusError,
+    APITimeoutError,
     AsyncOpenAI,
     DefaultAsyncHttpxClient,
     APIError,
@@ -26,13 +27,15 @@ from ...mcpp.types import ToolCallObject
 from ...backend_api import backend_api, foreground_auth
 from ...local_endpoint import is_loopback, local_endpoint, local_key, local_model_id
 from ...model_policy import (DEEPSEEK_ROOTS, DEFAULT_PROXY, GEMINI_API, GEMINI_LITE, XAI_API, foreground_models, gemini_options, launch_models,
-                             normalize_endpoint, quick_enabled, watch_reply_models)
+                             direct_grok, normalize_endpoint, quick_enabled, watch_reply_models)
 from ... import task_budget
 
 import asyncio
 import os
 
 FIRST_CHUNK_TIMEOUT = float(os.environ.get("JIKIMAO_FIRST_CHUNK_TIMEOUT", "20"))
+GROK_FIRST_CHUNK_TIMEOUT = float(os.environ.get("JIKIMAO_GROK_FIRST_CHUNK_TIMEOUT",
+                                               os.environ.get("JIKIMAO_FIRST_CHUNK_TIMEOUT", "60")))
 RETRY_FIRST_CHUNK_TIMEOUT = float(os.environ.get("JIKIMAO_RETRY_FIRST_CHUNK_TIMEOUT", "28"))
 
 
@@ -47,14 +50,14 @@ def _turn_has_image(messages: List[Dict[str, Any]]) -> bool:
     return False
 
 
-def new_client(base_url, key, *, local_model=False, **kwargs):
+def new_client(base_url, key, *, local_model=False, role_scoped=False, **kwargs):
     if local_model:
         base_url = local_endpoint(base_url)
         auth = foreground_auth(base_url, local_key(key or ""), environ={})
     else:
-        auth = foreground_auth(base_url, key)
+        auth = foreground_auth(base_url, key, environ={}) if role_scoped else foreground_auth(base_url, key)
     loopback = is_loopback(base_url)
-    if os.getenv("JIKIMAO_PORTABLE") == "1" or normalize_endpoint(base_url) != "https://api.openai.com/v1":
+    if role_scoped or os.getenv("JIKIMAO_PORTABLE") == "1" or normalize_endpoint(base_url) != "https://api.openai.com/v1":
         # The SDK would otherwise forward OpenAI account metadata to unrelated providers.
         from openai import Omit
         auth.setdefault("default_headers", {}).update({
@@ -132,6 +135,10 @@ class AsyncLLM(StatelessLLMInterface):
         project_id: str = "z",
         temperature: float = 1.0,
         local_model: bool = False,
+        role_scoped: bool = False,
+        connection_blocked: str = "",
+        grok_dual: bool = False,
+        grok_voice: bool = False,
     ):
         """
         Initializes an instance of the `AsyncLLM` class.
@@ -145,10 +152,13 @@ class AsyncLLM(StatelessLLMInterface):
         - temperature (float, optional): What sampling temperature to use, between 0 and 2. Defaults to 1.0.
         """
         self.local_model = local_model
+        self.grok_dual = grok_dual
+        self.grok_voice = grok_voice is True and not local_model and normalize_endpoint(base_url) == XAI_API
+        self.connection_blocked = connection_blocked
         self.base_url = local_endpoint(base_url) if local_model else base_url
         self.model = local_model_id(model) if local_model else model
         self.temperature = temperature
-        self.client = new_client(self.base_url, llm_api_key, local_model=local_model,
+        self.client = new_client(self.base_url, llm_api_key, local_model=local_model, role_scoped=role_scoped,
                                  organization=organization_id, project=project_id)
         self._lease = _Lease(self.client)
         self.support_tools = True
@@ -247,12 +257,19 @@ class AsyncLLM(StatelessLLMInterface):
         """
         # A foreground client belongs to this model call through its final
         # fragment and any permitted retry. The UI may switch settings meanwhile.
-        from ...companion_tools import quick_turn
+        from ...companion_tools import grok_quick_turn, quick_turn
         from ...performance import Measurement, note_route
 
         client, endpoint = self.client, normalize_endpoint(self.base_url)
         temperature, configured = self.temperature, self.model
         automatic = task_budget.automatic_task()
+        blocked = getattr(self, "connection_blocked", "")
+        if blocked:
+            if not automatic:
+                yield {"proxy": "请先在设置中重新确认 CLIProxy 风险声明。",
+                       "invalid": "角色连接文件无法读取，请恢复 connections.local.json 后重试。"}.get(
+                           blocked, "请先在设置里填写当前服务的 API 密钥。")
+            return
         if endpoint in (GEMINI_API, XAI_API) and not getattr(client, "api_key", ""):
             if not automatic:
                 yield "请先在设置里填写当前服务的 API 密钥。"
@@ -260,7 +277,7 @@ class AsyncLLM(StatelessLLMInterface):
         vision = _turn_has_image(messages)
         task = automatic or ("vision" if vision else "chat")
         local = getattr(self, "local_model", False)
-        if local or endpoint in DEEPSEEK_ROOTS:
+        if local or endpoint == XAI_API or endpoint in DEEPSEEK_ROOTS:
             # A previous turn may have used an audio-capable provider.
             # Keep ASR text and images but never forward WAV blocks here.
             messages = _local_messages(messages)
@@ -287,6 +304,14 @@ class AsyncLLM(StatelessLLMInterface):
         elif not local and not vision and quick_turn() and quick_enabled(configured, endpoint):
             task, model = "quick", GEMINI_LITE
 
+        # Select a model only for this request. Research and subsequent tool
+        # results must still see the character's configured 4.7 connection.
+        grok_chat = not local and not automatic and direct_grok(endpoint, model)
+        grok_fast = (grok_chat and not vision and getattr(self, "grok_dual", False)
+                     and direct_grok(endpoint, configured) and grok_quick_turn(client)
+                     and bool(messages) and messages[-1].get("role") == "user")
+        if grok_fast:
+            task, model = "quick", "grok-4.3"
         note_route(task)
         meter = Measurement(task)
         messages_with_system = [{"role": "system", "content": system}, *messages] if system else messages
@@ -299,6 +324,14 @@ class AsyncLLM(StatelessLLMInterface):
             (retry_model, gemini_options(endpoint, retry_model, "chat" if task == "quick" else task),
              RETRY_FIRST_CHUNK_TIMEOUT),
         )
+        if grok_chat:
+            # The SDK's normal 25s read deadline would still abandon a valid
+            # slow first response even when the outer wait_for allows longer.
+            options = {"reasoning_effort": "none" if grok_fast else "low", "timeout": GROK_FIRST_CHUNK_TIMEOUT}
+            if self.support_tools and tools:
+                # A lookup can withdraw all remaining tools for this turn.
+                options["parallel_tool_calls"] = False
+            plans = ((model, options, GROK_FIRST_CHUNK_TIMEOUT),)
         loop = asyncio.get_running_loop()
         received = False
         try:
@@ -309,7 +342,7 @@ class AsyncLLM(StatelessLLMInterface):
                     options = {"extra_body": {"thinking": {"type": "disabled"}}}
                 if not await task_budget.allow_stream():
                     return
-                if not attempt and task == "quick":
+                if not attempt and task == "quick" and not grok_chat:
                     timeout = min(timeout, 6.0)
                 meter.attempt(use_model, options.get("reasoning_effort", ""))
                 deadline = loop.time() + timeout
@@ -372,6 +405,11 @@ class AsyncLLM(StatelessLLMInterface):
                         if finish_reason:
                             break
                 except (asyncio.TimeoutError, APIError, httpx.TransportError) as exc:
+                    if grok_chat and isinstance(exc, (asyncio.TimeoutError, APITimeoutError, httpx.TimeoutException)):
+                        logger.warning("Grok 回复超时，未重发本轮请求")
+                        if not received:
+                            yield "模型响应超时，请稍后再试。"
+                        return
                     if local:
                         if isinstance(exc, asyncio.TimeoutError):
                             if not automatic and not received:
@@ -385,7 +423,7 @@ class AsyncLLM(StatelessLLMInterface):
                             raise
                     if "does not support tools" in str(exc):
                         raise
-                    if received or attempt:
+                    if received or attempt + 1 == len(plans):
                         if isinstance(exc, asyncio.TimeoutError):
                             logger.warning("流式响应超时，已忽略不完整的工具调用")
                             return
@@ -400,7 +438,7 @@ class AsyncLLM(StatelessLLMInterface):
                             logger.debug("关闭响应流失败 ({})", type(exc).__name__)
                 # Never execute partial tool arguments on cancellation, truncation
                 # or a failed download. Close the transport before tool execution.
-                if not received and not finish_reason and not attempt and not local:
+                if not received and not finish_reason and attempt + 1 < len(plans):
                     continue
                 success = received and finish_reason not in ("length", "content_filter")
                 if pending and not _valid_tools(pending, finish_reason):

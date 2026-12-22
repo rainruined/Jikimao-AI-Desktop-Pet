@@ -1,12 +1,20 @@
-# Default Live2D Models · Attribution & Terms
+# Live2D models and credits
 
-This directory contains the two bundled default Live2D runtime models for **极其猫 · Jikimao**:
+## 极其猫 · Jikimao
 
-- `StarCat_Reactions/` — 常态（Regular form, 14 expressions & 14 motions）
-- `jikimao/` — Q 版（Chibi form, 11 expressions & 4 motions）
+[ZipZipPipe](https://space.bilibili.com/4168597) created the original Gemini catgirl design. See [《AI娘化》 on Pixiv](https://www.pixiv.net/artworks/148186519) and [《大AI和小AI们》 on Bilibili](https://www.bilibili.com/video/BV1tE9XBbErS/).
 
-## Attribution & Non-Commercial Notice
+rainruined created both Live2D forms of this character.
 
-- **Original Character Artwork**: Gemini catgirl design by Bilibili creator **ZipZipPipe** (UID `4168597`, [Pixiv 《AI娘化》](https://www.pixiv.net/artworks/148186519), [Bilibili 《大AI和小AI们》](https://www.bilibili.com/video/BV1tE9XBbErS/)).
-- **Live2D Runtime Exports**: Both runtime Live2D models were created by the repository author for free, non-commercial open-source distribution with this project. Original source project files (`.psd` / `.cmo3`) are retained privately by the author.
-- **Usage Terms**: Please **credit ZipZipPipe** and use these character models strictly for **non-commercial purposes**. These art/model assets are separate from the software's source code licenses.
+- `StarCat_Reactions/` contains the regular form with 14 expressions and 14 motions.
+- `jikimao/` contains the chibi form with 11 expressions and 4 motions.
+
+Please credit **ZipZipPipe** and use these two models only for **non-commercial purposes**.
+
+## Grok 酱 · Grok-chan
+
+rainruined supplied the V6 Live2D model of Grok-chan for this project. `GrokChan/` contains her runtime model, 18 expressions and 6 motions. The body tap uses the same motion as `AxeShow`.
+
+## Use of the assets
+
+Only the runtime exports are included. The artwork and models have separate terms from the software. Check with the rights holders before redistributing them.

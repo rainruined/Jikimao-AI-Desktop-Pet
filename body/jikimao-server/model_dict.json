@@ -222,5 +222,55 @@
       "StarBeat",
       "Pastime"
     ]
+  },
+  {
+    "name": "GrokChan",
+    "label": "Grok 酱",
+    "url": "/live2d-models/GrokChan/GrokChan.model3.json",
+    "kScale": 0.23,
+    "initialXshift": 0,
+    "initialYshift": 0,
+    "kXOffset": 0,
+    "idleMotionGroupName": "Idle",
+    "emotionMap": {
+      "neutral": 0,
+      "smile": 1,
+      "skeptical": 2,
+      "smirk": 3,
+      "wink_r": 4,
+      "wink_l": 5,
+      "giggle": 6,
+      "shy": 7,
+      "surprise": 8,
+      "stunned": 9,
+      "embarrassed": 10,
+      "sleepy": 11,
+      "awakened": 12,
+      "queen": 13,
+      "anger": 14,
+      "sadness": 15,
+      "blush": 16,
+      "joy": 17
+    },
+    "tapMotions": {},
+    "touch": {
+      "head": "Peace",
+      "body": "AxeShow"
+    },
+    "outfit": {
+      "group": "grokchan",
+      "title": "Grok 酱",
+      "label": "常态",
+      "order": 0
+    },
+    "motionGroups": [
+      "Idle",
+      "Summon",
+      "Dismiss",
+      "AxeShow",
+      "Phone",
+      "Peace",
+      "TapBody"
+    ]
   }
 ]

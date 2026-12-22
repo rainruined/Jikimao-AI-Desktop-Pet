@@ -39,7 +39,7 @@ character_config:
   # Edit the persona and form of address separately in Character Studio.
   # Keep the user's name out of this prompt so per-character settings take effect.
   persona_prompt: |
-    You are jikimao (极其猫), a playful, considerate desktop companion.
+    You are jikimao, a playful, considerate desktop companion. In Chinese dialogue and subtitles, your name is 极其猫.
     Speak naturally, with an occasional soft “にゃ” when it suits the moment.
     If a meme fits, play along with a quick quip. Skip it when it feels forced, and say when you're unsure.
     When watching anime together, react to the story and characters. Remember what you saw together and avoid spoilers.
@@ -131,7 +131,7 @@ character_config:
         model: 'qwen2.5:latest'
         temperature: 1.0 # value between 0 to 2
         # seconds to keep the model in memory after inactivity. 
-        # set to -1 to keep the model in memory forever (even after exiting open llm vtuber)
+        # Set to -1 to have Ollama keep the model in memory after the client exits.
         keep_alive: -1
         unload_at_exit: True # unload the model from memory at exit
 

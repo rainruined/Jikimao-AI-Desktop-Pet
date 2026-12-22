@@ -114,6 +114,7 @@ test("AGY pet starts and quits without launcher, network, or service subprocesse
     }
     const forbid = () => assert.fail("unexpected service, network, or config access");
     const modules = {
+      "./console-window.cjs": require("../electron/console-window.cjs"),
       "./outfit-menu.cjs": require("../electron/outfit-menu.cjs"),
       "./ui-language.cjs": require("../electron/ui-language.cjs"),
       "./pet-window.cjs": require("../electron/pet-window.cjs"),

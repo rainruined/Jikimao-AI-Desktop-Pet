@@ -3,7 +3,9 @@
 import re
 from datetime import date
 
+from .conversation_language import language_pair
 from .desktop_controls.feedback import desktop_lines
+from .memory_scope import DEFAULT_ROLE, current_role
 
 
 # The caption carries the actual result. The spoken shorthand can omit details
@@ -42,7 +44,7 @@ _LINES = {
     "后面那个问题，我暂时没能答上来。": ("I couldn't answer the other question just now.", "뒤에 하신 질문은 지금 답하지 못했어요."),
     "我让浏览器打开网页啦。": ("I asked the browser to open the page.", "브라우저에 페이지 열기를 요청했어요."),
     "我让浏览器打开搜索结果啦。": ("I asked the browser to show the results.", "브라우저에 검색 결과 열기를 요청했어요."),
-    "还没打开这个网站，要我打开吗？": ("I haven't opened the site yet. Should I?", "아직 사이트를 열지 않았어요. 열까요?"),
+    "要打开这个网站吗？": ("Want me to open this site?", "이 사이트를 열까요?"),
     "我没能确认操作结果，请看一下窗口。": ("I couldn't verify the result. Please check the window.", "결과를 확인하지 못했어요. 창을 확인해 주세요."),
     "文件夹打开啦。": ("The folder is open.", "폴더가 열렸어요."),
     "我请求打开了这个文件夹，但还没看到对应的窗口。":
@@ -112,8 +114,7 @@ _LINES = {
         ("Please give me a valid HTTP or HTTPS address.", "올바른 HTTP 또는 HTTPS 주소를 알려 주세요."),
     "没有等待确认的操作。": ("There's nothing waiting for confirmation.", "확인을 기다리는 작업이 없어요."),
     "请求已过期。": ("That request has expired.", "요청이 만료됐어요."),
-    "没有收到明确同意，已取消操作。":
-        ("I didn't get a clear yes, so I cancelled the request.", "명확한 동의를 받지 못해 요청을 취소했어요."),
+    "没有收到明确同意，已取消操作。": ("I left it closed.", "열지 않았어요."),
     "已取消操作。": ("I cancelled the request.", "요청을 취소했어요."),
     "本次操作已取消。": ("The action was cancelled.", "작업이 취소됐어요."),
 }
@@ -213,25 +214,39 @@ _SITE = r"[\w .·・&+ー-]{1,60}"
 _HOST = r"[A-Za-z0-9.-]{1,253}(?::[0-9]{1,5})?"
 
 
+def site_question(text: str):
+    """Keep the host visible in every language, even for an older pending receipt."""
+    site = rf"(?:「({_SITE})」的(?:候选)?官网 )?({_HOST})"
+    match = re.fullmatch(rf"要打开 {site} 吗？", text)
+    if not match:
+        match = re.fullmatch(
+            rf"(?:是否打开|正在等待确认是否打开|等待你下一句话确认是否打开)(?:网站 )?{site}"
+            r"(?:。|？请在 \d+ 秒内回复「确认」或「取消」。)", text)
+    if not match:
+        return None
+    name, host = match.groups()
+    return {
+        "zh": f"要打开「{name}」的官网 {host} 吗？" if name else f"要打开 {host} 吗？",
+        "ja": f"「{name}」のサイト {host} を開く？" if name else f"{host} を開く？",
+        "en": f"Want me to open {host} for {name}?" if name else f"Want me to open {host}?",
+        "ko": f"‘{name}’ 사이트 {host} 열까요?" if name else f"{host} 열까요?",
+    }
+
+
 def _website(text: str):
     if match := re.fullmatch(rf"没能核实「({_SITE})」的官网，已打开官网搜索结果。", text):
         return (f"I couldn't verify the official site for {match[1]}, so I asked the browser to show search results.",
                 f"‘{match[1]}’ 공식 사이트를 확인하지 못해 브라우저에 검색 결과를 요청했어요.")
     if match := re.fullmatch(rf"已打开 ({_HOST}) 的搜索结果。", text):
         return f"I asked the browser to show search results on {match[1]}.", f"브라우저에 {match[1]} 검색 결과를 요청했어요."
-    match = re.fullmatch(rf"(是否打开|正在等待确认是否打开|等待你下一句话确认是否打开|已打开|无法打开)"
-                         rf"(?:网站 |「({_SITE})」的候选官网 )({_HOST})(。|？请在 45 秒内回复「确认」或「取消」。"
+    match = re.fullmatch(rf"(已打开|无法打开)"
+                         rf"(?:网站 |「({_SITE})」的(?:候选)?官网 )({_HOST})(。"
                          r"|，请检查本机应用。|。本次未能保存站点偏好。)", text)
     if not match:
         return None
     action, name, host, ending = match.groups()
     en = f"{host} (a possible official site for {name})" if name else host
     ko = f"‘{name}’의 공식 사이트 후보 {host}" if name else host
-    if action == "是否打开" and ending.startswith("？"):
-        return (f"Open {en}? Reply “yes” or “cancel” within 45 seconds.",
-                f"{ko} 페이지를 열까요? 45초 안에 ‘확인’ 또는 ‘취소’라고 답해 주세요.")
-    if action.startswith(("正在等待", "等待你")) and ending == "。":
-        return f"I'm waiting for your confirmation to open {en}.", f"{ko} 페이지를 열어도 되는지 답을 기다리고 있어요."
     if action == "无法打开" and ending.startswith("，"):
         return f"I couldn't open {en}. Please check the browser.", f"{ko} 페이지를 열지 못했어요. 브라우저를 확인해 주세요."
     if action == "已打开" and ending.startswith("。"):
@@ -244,10 +259,41 @@ def _website(text: str):
 
 
 def local_reply(ja: str, zh: str, language: str) -> str:
-    """Render a single receipt, without mutating its source or querying a model."""
+    """Render a receipt from its verified source, without querying a model."""
+    if pair := language_pair(language):
+        return "\n".join(receipt_rows(ja, zh, pair))
+    if question := site_question(zh):
+        return question.get(language, question["ja"] + "\n" + question["zh"])
     if language not in ("en", "ko"):
         return {"ja": ja, "zh": zh}.get(language, f"{ja}\n{zh}")
     if lines := desktop_lines(zh):
         return lines[1 if language == "en" else 2]
     pair = _LINES.get(zh) or _clock(zh) or _playback(zh) or _website(zh) or _ERRORS.get(ja, _UNKNOWN)
     return pair[0 if language == "en" else 1]
+
+
+def receipt_rows(ja: str, zh: str, languages: tuple[str, str]) -> tuple[str, str]:
+    """Translate the original result before adjusting the cat's stock phrasing."""
+    first, second = languages
+    rows = local_reply(ja, zh, first), local_reply(ja, zh, second)
+    if current_role() == DEFAULT_ROLE or (zh not in _LINES and not _clock(zh)):
+        return rows
+
+    def neutral(line):
+        return re.sub(r" ?喵(?=[。，])|にゃ(?=。)", "", line)
+
+    return neutral(rows[0]), neutral(rows[1])
+
+
+def append_caption(previous: str, line: str, language: str) -> str:
+    """Keep sentence boundaries in both single-chat and group history."""
+    if not previous or not line:
+        return previous or line
+    if language_pair(language):
+        # An empty translation still occupies its own line. Preserve the
+        # separator even when the preceding pair ends in an empty row.
+        return previous + "\n" + line
+    if "\n" in line and not previous.endswith("\n"):
+        return previous + "\n" + line
+    gap = " " if language in ("en", "ko") and not previous[-1].isspace() and not line[0].isspace() else ""
+    return previous + gap + line

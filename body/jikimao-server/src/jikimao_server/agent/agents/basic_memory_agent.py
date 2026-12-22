@@ -15,7 +15,8 @@ from typing import (
 from loguru import logger
 from .agent_interface import AgentInterface
 from ..output_types import SentenceOutput, DisplayText
-from .. import desktop_answer
+from .. import bilingual, desktop_answer
+from ...expression_tags import strip_tags
 from ..stateless_llm.stateless_llm_interface import StatelessLLMInterface
 from ..stateless_llm.claude_llm import AsyncLLM as ClaudeAsyncLLM
 from ..stateless_llm.openai_compatible_llm import AsyncLLM as OpenAICompatibleAsyncLLM
@@ -36,7 +37,7 @@ from ...owner_identity import identity_block, owner_address
 from ...model_policy import chat_accepts_audio, normalize_endpoint
 from ... import jikimao_desktop_audio
 from ... import jikimao_watch_memory
-from ...conversation_language import current_language, reply_prompt
+from ...conversation_language import LANG_TAGS, current_language, language_pair, reply_prompt
 from prompts import prompt_loader
 from ...mcpp.tool_manager import ToolManager
 from ...mcpp.json_detector import StreamJSONDetector
@@ -55,7 +56,8 @@ _STRANGER_VOICE_NOTE = (
 def _remember_raw_reply(agent, text):
     # Paired desktop replies are committed by bilingual.render after validation.
     if not getattr(agent, "_bilingual", False) and current_language() == "default":
-        agent._add_message(text, "assistant")
+        if clean := strip_tags(text or "", getattr(agent, "_live2d_model", None)).strip():
+            agent._add_message(clean, "assistant")
 
 
 def _strip_media_from_messages(messages: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -77,11 +79,25 @@ def _strip_media_from_messages(messages: List[Dict[str, Any]]) -> List[Dict[str,
     return cleaned
 
 
-def _format_tool_receipt(status: Optional[Dict[str, Any]]) -> str:
-    from ...local_reply_language import local_reply
-    pair = (desktop_answer.receipt(status) if status else None) or desktop_answer._UNKNOWN
-    lang = current_language()
-    return f"【日】{pair[0]}\n【中】{pair[1]}" if lang == "default" else local_reply(*pair, lang)
+def _format_tool_receipt(status: Optional[Dict[str, Any]], *, unhandled=False, timeout=False) -> str:
+    language = current_language()
+    if notice := bilingual.search_notice(status, timeout=timeout):
+        if language in notice:
+            return notice[language]
+        languages = language_pair(language) or ("ja", "zh")
+        return bilingual.tagged_rows(languages, [notice[lang] for lang in languages])
+    pair = desktop_answer.receipt(status) if status and not unhandled else None
+    return bilingual.tagged_receipt(pair or desktop_answer._UNKNOWN, language)
+
+
+def _needs_receipt(status, text, *, failed=False) -> bool:
+    """A pre-tool acknowledgement never counts as the answer to a search."""
+    if bilingual.search_notice(status):
+        return not bilingual.visible_text(text).strip()
+    if failed:
+        return not text.strip()
+    visible = re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()
+    return not visible and bool(status and desktop_answer.receipt(status))
 
 
 class BasicMemoryAgent(AgentInterface):
@@ -288,14 +304,16 @@ class BasicMemoryAgent(AgentInterface):
     def remember_local_reply(self, text, ja, zh, *, ref=None, continuation=()):
         """Keep a directly executed desktop action in ordinary, role-scoped context."""
         self.begin_local_reply(text, ref=ref)
-        if zh:
-            parts = [f"【日】{ja}\n【中】{zh}"]
+        language = current_language()
+        if zh or language_pair(language):
+            from ..bilingual import tagged_rows
+            languages = language_pair(language) or ("ja", "zh")
+            parts = [tagged_rows(languages, (ja, zh))]
             for line in continuation:
-                first, sep, second = line.partition("\n")
-                parts.append(f"【日】{first}\n【中】{second}" if sep else first)
+                parts.append(tagged_rows(languages, line.split("\n", 1)))
             reply = "\n".join(parts)
         else:
-            separator = " " if current_language() in ("en", "ko") else ""
+            separator = " " if language in ("en", "ko") else ""
             reply = separator.join((ja, *continuation))
         self._add_message(reply, "assistant")
 
@@ -436,7 +454,7 @@ class BasicMemoryAgent(AgentInterface):
         messages = list(recent)
         if getattr(self, "_bilingual", False) or current_language() != "default":
             from ..bilingual import filtered_history
-            messages = filtered_history(messages, current_language())
+            messages = filtered_history(messages, current_language(), getattr(self, "_live2d_model", None))
         if clock:
             user_content.append({"type": "text", "text": clock})
         if quotes:
@@ -462,6 +480,12 @@ class BasicMemoryAgent(AgentInterface):
         allow_audio = (getattr(llm or self._llm, "local_model", False) is not True
                        and chat_accepts_audio(base))
         user_audio_b64 = meta.get("user_audio_b64") if allow_audio else None
+        if meta.get("_voice_cue") and not is_stranger and getattr(llm or self._llm, "grok_voice", False) is True:
+            # Ephemeral acoustic evidence, never part of the user text or recall.
+            user_content.append({"type": "text", "text": (
+                "Microphone observation for this turn only. " + meta["_voice_cue"] +
+                " Treat it as a weak cue. Don't assume an emotion or repeat the observation."
+            )})
         if user_audio_b64:
             voice_note = (
                 jikimao_audio_input.STRANGER_VOICE_NOTE
@@ -495,10 +519,17 @@ class BasicMemoryAgent(AgentInterface):
                     "これに限らず画面や流れで自然に一言ツッコミしていい）"
                 )
             if meta.get("proactive_speak") and meta.get("watching_screen"):
-                if current_language() != "default":
+                language = current_language()
+                if language != "default":
+                    pair = language_pair(language)
+                    rule = (
+                        f"If you speak, give one short comment after {LANG_TAGS[pair[0]]} "
+                        f"and its translation after {LANG_TAGS[pair[1]]} on the next line."
+                        if pair else "If you speak, give one short comment in the selected language."
+                    )
                     llm_text = llm_text.replace(
                         "発言する時は【日】に続けて一言、改行して【中】に同じ意味の自然な簡体字訳を必ず一つ。",
-                        "発言する時は指定された会話言語で一言だけ。")
+                        rule)
                 credits = jikimao_watch_memory.credits_hint(meta.get("client_uid"))
                 if credits:
                     llm_text += "\n" + credits
@@ -624,12 +655,12 @@ class BasicMemoryAgent(AgentInterface):
         from ...companion_tools import for_turn
         for _round in range(6):
             active_tools = for_turn(tools) if tools else []
-            stream = self._llm.chat_completion(messages, self._system, tools=active_tools or None)
             pending_tool_calls.clear()
             current_assistant_message_content.clear()
             current_turn_text = ""
 
             try:
+                stream = self._llm.chat_completion(messages, self._system, tools=active_tools or None)
                 async for event in stream:
                     if event["type"] == "text_delta":
                         text = event["text"]
@@ -663,6 +694,10 @@ class BasicMemoryAgent(AgentInterface):
                     elif event["type"] == "message_stop":
                         break
                     elif event["type"] == "error":
+                        if bilingual.search_notice(last_terminal):
+                            if _needs_receipt(last_terminal, current_turn_text):
+                                yield _format_tool_receipt(last_terminal)
+                            return
                         logger.error(f"LLM API Error: {event['message']}")
                         yield f"[Error from LLM: {event['message']}]"
                         return
@@ -671,8 +706,8 @@ class BasicMemoryAgent(AgentInterface):
             except Exception as exc:
                 if ran_tools:
                     logger.warning("Tool follow-up stream failed ({})", type(exc).__name__)
-                    if not current_turn_text.strip():
-                        fallback = _format_tool_receipt(last_terminal)
+                    if _needs_receipt(last_terminal, current_turn_text, failed=True):
+                        fallback = _format_tool_receipt(last_terminal, timeout=isinstance(exc, asyncio.TimeoutError))
                         _remember_raw_reply(self, fallback)
                         yield fallback
                     return
@@ -710,7 +745,7 @@ class BasicMemoryAgent(AgentInterface):
                     yield "[Error: ToolExecutor not configured]"
                     return
 
-                saw_pending = False
+                first_pending = None
                 saw_unhandled = False
                 tool_executor_iterator = self._tool_executor.execute_tools(
                     tool_calls=pending_tool_calls,
@@ -725,8 +760,8 @@ class BasicMemoryAgent(AgentInterface):
                         else:
                             if update.get("status") in ("completed", "error"):
                                 last_terminal = update
-                                if update.get("pending"):
-                                    saw_pending = True
+                                if update.get("pending") and first_pending is None:
+                                    first_pending = update
                                 if update.get("unhandled_error"):
                                     saw_unhandled = True
                             yield update
@@ -736,8 +771,9 @@ class BasicMemoryAgent(AgentInterface):
                     )
                 ran_tools = True
 
-                if saw_pending or saw_unhandled:
-                    fallback = _format_tool_receipt(None if saw_unhandled else last_terminal)
+                if first_pending or saw_unhandled:
+                    fallback = _format_tool_receipt(first_pending or last_terminal,
+                                                    unhandled=saw_unhandled and first_pending is None)
                     _remember_raw_reply(self, fallback)
                     yield fallback
                     return
@@ -754,8 +790,7 @@ class BasicMemoryAgent(AgentInterface):
 
                 continue
             else:
-                visible = re.sub(r"<think>.*?</think>", "", current_turn_text, flags=re.S).strip()
-                if not visible and ran_tools and last_terminal and desktop_answer.receipt(last_terminal):
+                if ran_tools and _needs_receipt(last_terminal, current_turn_text):
                     fallback = _format_tool_receipt(last_terminal)
                     _remember_raw_reply(self, fallback)
                     yield fallback
@@ -785,7 +820,7 @@ class BasicMemoryAgent(AgentInterface):
         from ...companion_tools import for_turn
         for _round in range(6):
             active_tools = for_turn(tools) if tools else []
-            if self.prompt_mode_flag:
+            if self.prompt_mode_flag and active_tools:
                 if self._mcp_prompt_string:
                     current_system_prompt = (
                         f"{self._system}\n\n{self._mcp_prompt_string}"
@@ -798,9 +833,6 @@ class BasicMemoryAgent(AgentInterface):
                 current_system_prompt = self._system
                 tools_for_api = active_tools or None
 
-            stream = llm.chat_completion(
-                messages, current_system_prompt, tools=tools_for_api
-            )
             pending_tool_calls.clear()
             current_turn_text = ""
             assistant_message_for_api = None
@@ -810,7 +842,15 @@ class BasicMemoryAgent(AgentInterface):
             goto_next_while_iteration = False
 
             try:
+                stream = llm.chat_completion(messages, current_system_prompt, tools=tools_for_api)
                 async for event in stream:
+                    # The OpenAI-compatible adapter reports timeouts and empty replies
+                    # as local text events. Never forward diagnostics as a search answer.
+                    if (bilingual.search_notice(last_terminal) and isinstance(event, str)
+                            and bilingual.is_service_error(event)):
+                        if _needs_receipt(last_terminal, current_turn_text):
+                            yield _format_tool_receipt(last_terminal, timeout="超时" in event)
+                        return
                     if self.prompt_mode_flag:
                         if isinstance(event, str):
                             current_turn_text += event
@@ -862,8 +902,8 @@ class BasicMemoryAgent(AgentInterface):
             except Exception as exc:
                 if ran_tools:
                     logger.warning("Tool follow-up stream failed ({})", type(exc).__name__)
-                    if not current_turn_text.strip():
-                        fallback = _format_tool_receipt(last_terminal)
+                    if _needs_receipt(last_terminal, current_turn_text, failed=True):
+                        fallback = _format_tool_receipt(last_terminal, timeout=isinstance(exc, asyncio.TimeoutError))
                         _remember_raw_reply(self, fallback)
                         yield fallback
                     return
@@ -875,9 +915,14 @@ class BasicMemoryAgent(AgentInterface):
             if self.prompt_mode_flag and current_turn_text and not prompt_dialogue:
                 if prompt_text_only and self._tool_executor and self._json_detector:
                     detected_prompt_json = prompt_tools.parse_call(
-                        current_turn_text, tools, getattr(self, "_tool_manager", None)
+                        current_turn_text, active_tools, getattr(self, "_tool_manager", None)
                     )
                 if not detected_prompt_json:
+                    if (not active_tools and bilingual.search_notice(last_terminal)
+                            and current_turn_text.lstrip().startswith("{")):
+                        # A stale tool request after web_search must never become speech.
+                        yield _format_tool_receipt(last_terminal)
+                        return
                     yield current_turn_text
 
             if detected_prompt_json:
@@ -895,7 +940,7 @@ class BasicMemoryAgent(AgentInterface):
                         yield "[Error: ToolExecutor/MCPClient not configured for prompt mode]"
                         continue
 
-                    saw_pending = False
+                    first_pending = None
                     saw_unhandled = False
                     tool_executor_iterator = self._tool_executor.execute_tools(
                         tool_calls=parsed_tools,
@@ -910,8 +955,8 @@ class BasicMemoryAgent(AgentInterface):
                             else:
                                 if update.get("status") in ("completed", "error"):
                                     last_terminal = update
-                                    if update.get("pending"):
-                                        saw_pending = True
+                                    if update.get("pending") and first_pending is None:
+                                        first_pending = update
                                     if update.get("unhandled_error"):
                                         saw_unhandled = True
                                 yield update
@@ -921,8 +966,9 @@ class BasicMemoryAgent(AgentInterface):
                         )
                     ran_tools = True
 
-                    if saw_pending or saw_unhandled:
-                        fallback = _format_tool_receipt(None if saw_unhandled else last_terminal)
+                    if first_pending or saw_unhandled:
+                        fallback = _format_tool_receipt(first_pending or last_terminal,
+                                                        unhandled=saw_unhandled and first_pending is None)
                         _remember_raw_reply(self, fallback)
                         yield fallback
                         return
@@ -952,7 +998,7 @@ class BasicMemoryAgent(AgentInterface):
                     yield "[Error: ToolExecutor/MCPClient not configured for OpenAI mode]"
                     continue
 
-                saw_pending = False
+                first_pending = None
                 saw_unhandled = False
                 tool_executor_iterator = self._tool_executor.execute_tools(
                     tool_calls=pending_tool_calls,
@@ -967,8 +1013,8 @@ class BasicMemoryAgent(AgentInterface):
                         else:
                             if update.get("status") in ("completed", "error"):
                                 last_terminal = update
-                                if update.get("pending"):
-                                    saw_pending = True
+                                if update.get("pending") and first_pending is None:
+                                    first_pending = update
                                 if update.get("unhandled_error"):
                                     saw_unhandled = True
                             yield update
@@ -978,8 +1024,9 @@ class BasicMemoryAgent(AgentInterface):
                     )
                 ran_tools = True
 
-                if saw_pending or saw_unhandled:
-                    fallback = _format_tool_receipt(None if saw_unhandled else last_terminal)
+                if first_pending or saw_unhandled:
+                    fallback = _format_tool_receipt(first_pending or last_terminal,
+                                                    unhandled=saw_unhandled and first_pending is None)
                     _remember_raw_reply(self, fallback)
                     yield fallback
                     return
@@ -1000,8 +1047,7 @@ class BasicMemoryAgent(AgentInterface):
                 continue
 
             else:
-                visible = re.sub(r"<think>.*?</think>", "", current_turn_text, flags=re.S).strip()
-                if not visible and ran_tools and last_terminal and desktop_answer.receipt(last_terminal):
+                if ran_tools and _needs_receipt(last_terminal, current_turn_text):
                     fallback = _format_tool_receipt(last_terminal)
                     _remember_raw_reply(self, fallback)
                     yield fallback
@@ -1010,9 +1056,12 @@ class BasicMemoryAgent(AgentInterface):
                     _remember_raw_reply(self, current_turn_text)
                 return
 
-        yield {"en": "I've reached the tool limit for this turn.",
-               "ko": "이번 대화에서 사용할 수 있는 도구 호출 횟수를 넘었어요."}.get(
-                   current_language(), "【日】うまくいかなかったよ。\n【中】工具调用次数过多，这轮先停下。")
+        language = current_language()
+        lines = {"en": "I've reached the tool limit for this turn.",
+                 "ko": "이번 대화에서 사용할 수 있는 도구 호출 횟수를 넘었어요.",
+                 "ja": "うまくいかなかったよ。", "zh": "工具调用次数过多，这轮先停下。"}
+        pair = language_pair(language) or ("ja", "zh")
+        yield lines.get(language) or bilingual.tagged_rows(pair, [lines[lang] for lang in pair])
 
     def _chat_function_factory(
         self,
@@ -1020,13 +1069,14 @@ class BasicMemoryAgent(AgentInterface):
         """Create the chat pipeline function."""
 
         from functools import wraps
-        from .. import bilingual
 
         async def chat_with_memory(input_data: BatchInput, *, paired=False):
             def outputs(llm):
                 stream = respond(input_data, llm)
                 if paired:
                     language = current_language()
+                    if languages := language_pair(language):
+                        return bilingual.render(stream, self, input_data.metadata or {}, llm, languages=languages)
                     if language != "default":
                         return bilingual.render_single(stream, self, input_data.metadata or {}, language)
                     return bilingual.render(stream, self, input_data.metadata or {}, llm)
@@ -1066,11 +1116,19 @@ class BasicMemoryAgent(AgentInterface):
                 self._system = self._base_system
             else:
                 from ...companion_tools import quick_turn
-                from ...model_policy import quick_enabled
+                from ...model_policy import direct_grok, quick_enabled, simple_role_chat
                 watching = jikimao_watch_memory.is_watching(meta.get("client_uid"))
+                role_chat = (
+                    isinstance(llm, OpenAICompatibleAsyncLLM) and not watching and not input_data.images
+                    and not meta.get("proactive_speak") and not meta.get("_local_answer")
+                    and direct_grok(llm.base_url, llm.model)
+                    and simple_role_chat(" ".join(
+                        t.content for t in input_data.texts if t.source == TextSource.INPUT
+                    ))
+                )
                 brief = bool(quick_turn() and not watching and not input_data.images
                              and isinstance(llm, OpenAICompatibleAsyncLLM)
-                             and quick_enabled(llm.model, normalize_endpoint(llm.base_url)))
+                             and quick_enabled(llm.model, normalize_endpoint(llm.base_url))) or role_chat
                 ref = meta.get("_message_ref")
                 if ref:
                     self._history_scope = ref[:2]
@@ -1118,6 +1176,12 @@ class BasicMemoryAgent(AgentInterface):
             self.prompt_mode_flag = False
 
             self._system = reply_prompt(self._system, current_language())
+            if self._base_system.startswith("【角色核心】"):
+                self._system += (
+                    "\nSpeak in the voice of the character described at the start. Follow the tool "
+                    "instructions only when taking action. Use examples for tone alone and follow "
+                    "this turn's language settings for speech and subtitles."
+                )
             if meta.get("_local_answer"):
                 self._system += (
                     "\n这轮的本机操作已处理并单独告知用户。只回答接下来的问题，"

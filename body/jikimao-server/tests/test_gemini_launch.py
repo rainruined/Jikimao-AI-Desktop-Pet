@@ -35,15 +35,26 @@ class ModelRoute(IsolatedAsyncioTestCase):
         self.assertEqual(routing.effort_for("launch", routing.GEMINI_API, routing.GEMINI_DEEP,
                          environ={"JIKIMAO_LAUNCH_EFFORT": "high"}), "high")
 
+    def test_explicit_deep_models_keep_their_provider_names_and_supported_effort(self):
+        for name, expected in (("gemini-4-hydrogen", "medium"), ("gemini-helium", "minimal"),
+                               ("gemini-4-helium", "minimal")):
+            self.assertEqual(routing.launch_models(name, routing.GEMINI_API), (name, routing.GEMINI_FLASH))
+            self.assertEqual(routing.effort_for("launch", routing.GEMINI_API, name), expected)
+            self.assertEqual(routing.watch_reply_models(name, routing.GEMINI_API, name, "",
+                             environ={"JIKIMAO_WATCH_REPLY": "deep"}), (name, routing.GEMINI_FLASH))
+        self.assertNotIn("minimal", routing.supported_efforts(routing.GEMINI_API, "gemini-4-hydrogen"))
+        self.assertEqual(routing.launch_models(routing.GEMINI_LITE, routing.GEMINI_API),
+                         ("gemini-helium", routing.GEMINI_FLASH))
+
     async def test_upgrade_before_any_lookup_and_retry_only_transport_failure(self):
         choice = NS(finish_reason="stop", message=NS(content="{}"))
         self.create.side_effect = [asyncio.TimeoutError(), NS(choices=[choice])]
         messages = [{"role": "user", "content": "開けて"}]
         self.assertEqual(await self.bot.launch_completion(messages, "classify"), "{}")
         requests = [call.kwargs for call in self.create.await_args_list]
-        self.assertEqual([r["model"] for r in requests], [routing.GEMINI_DEEP, routing.GEMINI_FLASH])
+        self.assertEqual([(r["model"], r["reasoning_effort"]) for r in requests],
+                         [("gemini-helium", "minimal"), (routing.GEMINI_FLASH, "medium")])
         for request in requests:
-            self.assertEqual(request["reasoning_effort"], "medium")
             self.assertEqual(request["messages"], [{"role": "system", "content": "classify"}, *messages])
             self.assertEqual(request["response_format"], {"type": "json_object"})
             self.assertNotIn("tools", request)

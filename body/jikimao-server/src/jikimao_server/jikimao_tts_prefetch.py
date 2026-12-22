@@ -7,7 +7,7 @@ from uuid import uuid4
 
 from loguru import logger
 
-from .conversation_language import current_language
+from .conversation_language import current_language, language_pair, primary_language
 
 JKM_PREFETCH = "jkm-tts-prefetch"
 _EMPTY = re.compile(r"""[\s.,!?，。！？'"』」）】]+""")
@@ -33,7 +33,24 @@ def spoken_pair(language, ja, zh):
 
 
 def compatible_line(voice_language, line, conversation_language):
-    """A single-language reply can only use the selected, compatible voice."""
+    """Select by configured row, never by guessing the alphabet of a proper name."""
+    pair = language_pair(conversation_language)
+    if pair:
+        first, _, second = line.partition("\n")
+        if "\n" in second or "\r" in line:
+            return ""
+        rows = {pair[0]: first.strip(), pair[1]: second.strip()}
+        if voice_language == "multi":
+            return rows[pair[0]]
+        if voice_language == "both":
+            # Hybrid always gets Japanese in slot one and Chinese in slot two.
+            return spoken_pair("both", rows.get("ja", ""), rows.get("zh", ""))
+        if voice_language == "auto":
+            for lang, body in rows.items():
+                if body and lang in ("ja", "zh"):
+                    return compatible_line("auto", body, lang)
+            return ""
+        return rows.get(voice_language, "")
     if "\n" in line:
         # Never interpret part of a single-language reply as a second, online row.
         return ""
@@ -52,7 +69,10 @@ def spoken_line(text):
     turn = _current.get()
     language = turn.conversation_language if turn else current_language()
     if language != "default":
-        return compatible_line(turn.language if turn else language, text.strip(), language)
+        # A missing first row is represented by an initial newline. Stripping
+        # it here could send the translation to a different language's voice.
+        return compatible_line(turn.language if turn else primary_language(language),
+                               text if language_pair(language) else text.strip(), language)
     ja, _, zh = text.partition("\n")
     return spoken_pair(turn.language if turn else "ja", ja.strip(), zh.strip())
 
@@ -71,7 +91,16 @@ def select_engine(engine, expression, text, quiet):
 def start(text, expression=None):
     """Called from the bilingual stream before its translation arrives."""
     turn = _current.get()
-    if turn and turn.language in ("ja", "multi", "auto") and turn.prefetch and audible(text):
+    if not turn or not turn.prefetch or not audible(text) or "\n" in text or "\r" in text:
+        return
+    pair = language_pair(turn.conversation_language)
+    if pair:
+        if turn.language == "both" and set(pair) == {"ja", "zh"}:
+            return  # Both rows share one audio file and must be available together.
+        line = compatible_line(turn.language, text, turn.conversation_language)
+        if audible(line):
+            turn.start(line, expression)
+    elif turn.language in ("ja", "multi", "auto"):
         turn.start(spoken_pair(turn.language, text, ""), expression)
 
 
@@ -93,7 +122,9 @@ class SpeechTurn:
         self.engine = snapshot(engine) if snapshot else engine
         self.language = getattr(self.engine, "language", "ja")
         self.conversation_language = current_language()
-        self.prefetch = prefetch and engine is not None and self.conversation_language == "default"
+        self.prefetch = prefetch and engine is not None and (
+            self.conversation_language == "default" or language_pair(self.conversation_language) is not None
+        )
         self.slots = asyncio.Semaphore(2)
         self.pending = []
         self.closed = False

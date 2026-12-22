@@ -1,0 +1,129 @@
+VOICEVOX:猫使ビィ
+Japanese voice · ノーマル · Style 58
+
+This voice runs offline with VOICEVOX CORE 0.17.1, VOICEVOX ONNX Runtime
+1.17.3 for Windows x64 and the original 13.vvm from VOICEVOX VVM 0.17.1.
+Jikimao uses only 猫使ビィ (ノーマル) from this shared model.
+
+If you use the generated audio, credit VOICEVOX:猫使ビィ even when another
+character speaks. Follow the voice library terms and require anyone you
+authorize to use the audio to observe and pass on the same obligations.
+Review the character owner's current terms before publishing your work.
+
+将生成的声音用于其他角色时也请署名 VOICEVOX:猫使ビィ，并遵守音库和角色的使用条款。
+授权他人使用生成的声音时，须要求对方遵守并继续传达相同义务。
+
+別のキャラクターに声を当てる場合も、VOICEVOX:猫使ビィ と明記してください。
+音声の利用を他の方に許諾する際は、音声ライブラリの規約と、次の利用者にも
+同じ義務を伝えることを守っていただくようにしてください。
+
+다른 캐릭터에 이 목소리를 사용할 때도 VOICEVOX:猫使ビィ 를 표기해 주세요.
+생성한 음성의 사용을 다른 사람에게 허락할 때는 음성 라이브러리 약관을 준수하고
+다음 사용자에게도 같은 의무를 부과하도록 요구해야 합니다.
+
+Character terms · 猫使プロジェクト
+https://nekotukarb.wixsite.com/nekonohako/利用規約
+https://voicevox.hiroshiba.jp/product/nekotsuka_bi/
+
+Key restrictions include political and religious uses, impersonation and
+using the output to build training datasets or voice models. Do not publish
+an R-18 work that uses the voice alone. Companies must contact the character
+owner in advance for public commercial use. Consult the full terms above.
+
+Original notices in body/jikimao-server/models/tts/bii
+  core-LICENSE.txt
+  runtime-TERMS.txt
+  runtime-third-party-notices.html
+  TERMS.txt
+  README.txt
+
+The Japanese dictionary is shared with the other offline Japanese voices.
+See body/jikimao-server/models/tts/runtime/pyopenjtalk/dictionary/COPYING.
+
+VOICEVOX CORE 0.17.1 · MIT
+https://github.com/VOICEVOX/voicevox_core/releases/tag/0.17.1
+
+Copyright (c) 2021 Hiroshiba Kazuyuki
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+VOICEVOX ONNX Runtime 1.17.3
+https://github.com/VOICEVOX/onnxruntime-builder/releases/tag/voicevox_onnxruntime-1.17.3
+
+# VOICEVOX ONNX Runtime 利用規約
+
+## 許諾内容
+
+1. 商用・非商用問わず利用することができます
+2. アプリケーションに組み込んで再配布することができます
+3. 作成された音声を利用する際は、各音声ライブラリの規約に従ってください
+4. 作成された音声の利用を他者に許諾する際は、当該他者に対し本許諾内容の 3 及び 4 の遵守を義務付けてください
+
+## 禁止事項
+
+- 逆コンパイル・リバースエンジニアリング及びこれらの方法の公開すること
+- 製作者または第三者に不利益をもたらす行為
+- 公序良俗に反する行為
+
+## 免責事項
+
+本ソフトウェアにより生じた損害・不利益について、製作者は一切の責任を負いません。
+
+## その他
+
+ご利用の際は VOICEVOX を利用したことがわかるクレジット表記が必要です。
+
+VOICEVOX VVM 0.17.1 · General terms and applicable voice library section
+https://github.com/VOICEVOX/voicevox_vvm/releases/tag/0.17.1
+
+# VOICEVOX 音声モデル 利用規約
+
+## 許諾内容
+
+1. 商用・非商用問わず利用することができます
+2. アプリケーションに組み込んで再配布することができます
+3. 作成された音声を利用する際は、各音声ライブラリの規約に従ってください
+4. 作成された音声の利用を他者に許諾する際は、当該他者に対し本許諾内容の 3 及び 4 の遵守を義務付けてください
+
+## 禁止事項
+
+- 逆コンパイル・リバースエンジニアリング及びこれらの方法の公開すること
+- 製作者または第三者に不利益をもたらす行為
+- 公序良俗に反する行為
+
+## 免責事項
+
+本ソフトウェアにより生じた損害・不利益について、製作者は一切の責任を負いません。
+
+## その他
+
+ご利用の際は VOICEVOX を利用したことがわかるクレジット表記が必要です。
+
+---
+
+# 音声ライブラリ利用規約
+
+## 猫使ビィ
+
+猫使ビィの音声ライブラリを用いて生成した音声は、
+「VOICEVOX:猫使ビィ」とクレジットを記載すれば、商用・非商用で利用可能です。
+
+利用規約の詳細は以下をご確認ください。
+https://nekotukarb.wixsite.com/nekonohako/利用規約

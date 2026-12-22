@@ -1,7 +1,7 @@
-"""Local Japanese Kokoro voice audition. Requires the installed AivisSpeech Python environment.
-Only the jf_alpha female voice vector is used. No network, remote code, torch or pickle.
-This compact Kana-to-IPA frontend uses pyopenjtalk and the Kokoro Japanese phoneme
-inventory (https://github.com/hexgrad/misaki/blob/main/misaki/cutlet.py).
+"""Shared kana conversion and the optional Aivis environment's Kokoro audition.
+
+The audition uses jf_alpha. The portable worker only imports the kana converter.
+Phoneme inventory: https://github.com/hexgrad/misaki/blob/main/misaki/cutlet.py
 """
 import io
 import json
@@ -9,8 +9,6 @@ import re
 import wave
 
 import numpy as np
-import onnxruntime as ort
-import pyopenjtalk
 
 RATE = 24000
 _PUNCT = dict(zip("、。？！・…，．", ",.?!,…,."))
@@ -25,7 +23,7 @@ for _char in "キギミリビピ":
     _IPA[_char] = _IPA[_char][0] + "ʲi"
 _IPA.update(dict(シ="ɕi", ス="sɨ", ジ="ʥi", ズ="zɨ", チ="ʨi", ヂ="ʥi", ツ="ʦɨ", ヅ="zɨ",
                  ニ="ɲi", ヒ="çi", フ="ɸɯ", ヤ="ja", ユ="jɯ", ヨ="jo", ワ="βa", ヲ="o",
-                 ン="ɴ", ッ="ʔ", ヴ="vɯ"))
+                 ン="ɴ", ッ="ʔ", ヴ="vɯ", ヮ="βa", ヰ="i", ヱ="e", ヵ="ka", ヶ="ke"))
 _IPA["ー"] = "ː"
 _SMALL = dict(zip("ャュョァィゥェォ", "aɨoaiɯeo"))
 
@@ -33,11 +31,17 @@ _SMALL = dict(zip("ャュョァィゥェォ", "aɨoaiɯeo"))
 def _word(kana):
     seq = []
     for ch in kana.replace("’", "").replace("'", ""):
-        if ch in _SMALL and seq:
-            onset = seq.pop()[:-1]
-            if onset == "t" and ch == "ィ": onset = "tʲ"
-            if onset == "d" and ch == "ィ": onset = "dʲ"
-            if onset == "": onset = "β"
+        if ch in _SMALL and seq and seq[-1][-1] in "aiɯɨeo":
+            previous = seq.pop()
+            onset = previous[:-1]
+            if onset in ("t", "d") and ch in "ィュ":
+                onset += "ʲ"
+            elif previous == "ɯ" and ch != "ゥ":
+                onset = "β"
+            elif previous == "i" and ch == "ェ":
+                onset = "j"
+            elif not onset:
+                seq.append(previous)
             seq.append(onset + _SMALL[ch])
         elif ch in _IPA:
             seq.append(_IPA[ch])
@@ -49,11 +53,14 @@ def _word(kana):
 
 
 def phonemes(text):
+    import pyopenjtalk
+
     parts = []
     for token in pyopenjtalk.run_frontend(text):
         s = token["string"]
         if s in _PUNCT or s in ",.?!":
-            if parts: parts[-1] += _PUNCT.get(s, s)
+            if parts:
+                parts[-1] += _PUNCT.get(s, s)
         elif token["mora_size"] > 0:
             parts.append(_word(token["pron"]))
     return re.sub(r"ʔ +", "ʔ", " ".join(parts))
@@ -61,6 +68,8 @@ def phonemes(text):
 
 class JapaneseKokoro:
     def __init__(self, model):
+        import onnxruntime as ort
+
         cfg = ort.SessionOptions()
         cfg.intra_op_num_threads = 4
         cfg.inter_op_num_threads = 1

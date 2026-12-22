@@ -1,0 +1,363 @@
+{
+  "models": [
+    {
+      "name": "jikimao",
+      "description": "极其猫（Gemini 娘 · Q 版）",
+      "url": "/live2d-models/jikimao/Gemini_Chan.model3.json",
+      "kScale": 0.23,
+      "initialXshift": 0,
+      "initialYshift": 0,
+      "kXOffset": 0,
+      "idleMotionGroupName": "Idle",
+      "emotionMap": {
+        "neutral": 0,
+        "joy": 4,
+        "smirk": 2,
+        "anger": 10,
+        "sadness": 8,
+        "surprise": 3,
+        "disgust": 9,
+        "fear": 7,
+        "sleepy": 5,
+        "star": 6
+      },
+      "tapMotions": {
+        "Original_Paint_EDITABLE_MASK": {
+          "TapHead": 1
+        },
+        "Original_Paint_EDITABLE_MASK2": {
+          "TapHead": 1
+        },
+        "Clean_Complete_Rig_Paint3": {
+          "TapHead": 1
+        },
+        "Complete_Hair_One_Piece_Editable_Mask3": {
+          "TapHead": 1
+        },
+        "Complete_Hair_One_Piece_Editable_Mask2": {
+          "TapHead": 1
+        },
+        "Complete_Hair_One_Piece_Editable_Mask": {
+          "TapHead": 1
+        },
+        "Face_Blank_Complete": {
+          "TapHead": 1
+        },
+        "Torso_Original_Ink_Complete_Under_Charms": {
+          "TapBody": 1
+        },
+        "L_Sleeve_Shoulder_Tab_Cuff_And_Hand": {
+          "TapBody": 1
+        },
+        "R_Sleeve_Shoulder_Tab_Cuff_And_Hand": {
+          "TapBody": 1
+        },
+        "Rear_Skirt_Complete_With_Hidden_Fabric": {
+          "TapBody": 1
+        },
+        "Complete_Tail_Uniform_Scale": {
+          "TapBody": 1
+        }
+      },
+      "outfit": {
+        "group": "jikimao",
+        "title": "极其猫",
+        "label": "Q 版",
+        "order": 1
+      }
+    },
+    {
+      "name": "StarCat_Reactions",
+      "description": "极其猫（Gemini 娘 · 正常形态）",
+      "url": "/live2d-models/StarCat_Reactions/StarCat_Reactions.model3.json",
+      "kScale": 0.18,
+      "initialXshift": 0,
+      "initialYshift": 0,
+      "kXOffset": 0,
+      "idleMotionGroupName": "Idle",
+      "emotionMap": {
+        "neutral": 0,
+        "smile": 1,
+        "smirk": 2,
+        "surprise": 3,
+        "joy": 4,
+        "sleepy": 5,
+        "star": 6,
+        "fear": 7,
+        "sadness": 8,
+        "disgust": 9,
+        "anger": 10,
+        "wink_r": 11,
+        "wink_l": 12,
+        "cheek": 13
+      },
+      "tapMotions": {
+        "FaceBase": {
+          "TapHead": 1
+        },
+        "Bodice": {
+          "TapBody": 1
+        }
+      },
+      "reactionProfile": "starcat",
+      "expressionOverrides": [
+        {},
+        {
+          "ParamMouthOpenY": 1.0,
+          "ParamMouthForm": 1.0
+        },
+        {
+          "ParamMouthOpenY": 1.0,
+          "ParamMouthForm": -1.0
+        },
+        {
+          "ParamMouthOpenY": 1.0,
+          "ParamExprSurprised": 1.0
+        },
+        {
+          "ParamEyeLOpen": 0.5,
+          "ParamEyeROpen": 0.5,
+          "ParamEyeLSmile": 1.0,
+          "ParamEyeRSmile": 1.0,
+          "ParamBrowLForm": -1.0,
+          "ParamBrowRForm": -1.0,
+          "ParamMouthOpenY": 1.0,
+          "ParamMouthForm": 1.0,
+          "ParamLidAltL": 1.0,
+          "ParamLidAltR": 1.0
+        },
+        {
+          "ParamEyeLOpen": 0.0,
+          "ParamEyeROpen": 0.0,
+          "ParamMouthOpenY": 1.0,
+          "ParamMouthForm": 1.0,
+          "ParamLidAltL": 1.0,
+          "ParamLidAltR": 1.0
+        },
+        {
+          "ParamBrowLForm": -1.0,
+          "ParamBrowRForm": -1.0,
+          "ParamMouthOpenY": 1.0,
+          "ParamMouthForm": -1.0,
+          "ParamExprStar": 1.0
+        },
+        {
+          "ParamEyeLOpen": 0.5,
+          "ParamEyeROpen": 0.5,
+          "ParamBrowLForm": 1.0,
+          "ParamBrowRForm": 1.0,
+          "ParamMouthOpenY": 1.0,
+          "ParamExprTears": 1.0,
+          "ParamExprSad": 1.0,
+          "ParamLidAltL": 1.0,
+          "ParamLidAltR": 1.0
+        },
+        {
+          "ParamBrowLForm": 1.0,
+          "ParamBrowRForm": 1.0,
+          "ParamMouthOpenY": 1.0,
+          "ParamExprSad": 1.0
+        },
+        {
+          "ParamEyeLOpen": 0.5,
+          "ParamEyeROpen": 0.5,
+          "ParamBrowLForm": 1.0,
+          "ParamBrowRForm": 1.0,
+          "ParamMouthOpenY": 1.0,
+          "ParamExprStunned": 1.0,
+          "ParamExprSurprised": 1.0,
+          "ParamLidAltL": 1.0,
+          "ParamLidAltR": 1.0
+        },
+        {
+          "ParamBrowLForm": 1.0,
+          "ParamBrowRForm": 1.0,
+          "ParamMouthOpenY": 1.0,
+          "ParamExprJealous": 1.0,
+          "ParamCheekPuff": 0.84
+        },
+        {
+          "ParamEyeROpen": 0.5,
+          "ParamEyeRSmile": 1.0,
+          "ParamBrowRForm": -1.0,
+          "ParamMouthOpenY": 1.0,
+          "ParamMouthForm": 1.0,
+          "ParamLidAltR": 1.0
+        },
+        {
+          "ParamEyeLOpen": 0.5,
+          "ParamEyeLSmile": 1.0,
+          "ParamBrowLForm": -1.0,
+          "ParamLidAltL": 1.0
+        },
+        {
+          "ParamEyeROpen": 0.5,
+          "ParamEyeRSmile": 1.0,
+          "ParamBrowRForm": -1.0,
+          "ParamMouthOpenY": 1.0,
+          "ParamMouthForm": 1.0,
+          "ParamPoseCheek": 1.0,
+          "ParamLidAltR": 1.0,
+          "ParamCheekReach": 1.0
+        }
+      ],
+      "outfit": {
+        "group": "jikimao",
+        "title": "极其猫",
+        "label": "正常形态",
+        "order": 0
+      },
+      "motionGroups": [
+        "Idle",
+        "TapBody",
+        "TapHead",
+        "Showcase",
+        "Transitions",
+        "Reach",
+        "Jealous",
+        "ReachWink",
+        "Wave",
+        "Think",
+        "SmoothSkirt",
+        "Stretch",
+        "StarBeat",
+        "Pastime"
+      ]
+    },
+    {
+      "name": "GrokChan",
+      "label": "Grok 酱",
+      "url": "/live2d-models/GrokChan/GrokChan.model3.json",
+      "kScale": 0.23,
+      "initialXshift": 0,
+      "initialYshift": 0,
+      "kXOffset": 0,
+      "idleMotionGroupName": "Idle",
+      "emotionMap": {
+        "neutral": 0,
+        "smile": 1,
+        "skeptical": 2,
+        "smirk": 3,
+        "wink_r": 4,
+        "wink_l": 5,
+        "giggle": 6,
+        "shy": 7,
+        "surprise": 8,
+        "stunned": 9,
+        "embarrassed": 10,
+        "sleepy": 11,
+        "awakened": 12,
+        "queen": 13,
+        "anger": 14,
+        "sadness": 15,
+        "blush": 16,
+        "joy": 17
+      },
+      "tapMotions": {},
+      "touch": {
+        "head": "Peace",
+        "body": "AxeShow"
+      },
+      "outfit": {
+        "group": "grokchan",
+        "title": "Grok 酱",
+        "label": "常态",
+        "order": 0
+      },
+      "motionGroups": [
+        "Idle",
+        "Summon",
+        "Dismiss",
+        "AxeShow",
+        "Phone",
+        "Peace",
+        "TapBody"
+      ]
+    }
+  ],
+  "files": {
+    "ATTRIBUTION.md": "a3cd149708b44afc1b40d52ffa99b9e8517b58707ec48e098bc1270972c2eed0",
+    "jikimao/Expressions/01OpenA.exp3.json": "6b952790eb318ae2469c821d3353bf787f42eaf9c9ba4630369f8b0a1d763975",
+    "jikimao/Expressions/02Grin.exp3.json": "89ebb72c3e23679d8a9fb434acada63fd13e2c592be15275dca5a4cad03274ca",
+    "jikimao/Expressions/03SurprisedO.exp3.json": "fc3b1f2dc1ce54111d54bbd35fb1a93988060bbfe3f904dbe7c7757dd571f341",
+    "jikimao/Expressions/04Laugh.exp3.json": "6b6ef730da9fb6d44642229c299a61e89d4929a8b501d9acca2f6fd52324929a",
+    "jikimao/Expressions/05Sleepy.exp3.json": "8c76edb867738371da468cf1728966735956a66bcb3be6e4912b8acc6112e5cf",
+    "jikimao/Expressions/06Star.exp3.json": "2c4b3cb86909e027947d8cfaffda4e7dfdb9025407f17cd81a3f6c27f3ba6b85",
+    "jikimao/Expressions/07Tears.exp3.json": "cceedab41d3789a19e37ac6cabf6c6fa527d17e9b14575e74d4ac296dd1f05e4",
+    "jikimao/Expressions/08Sad.exp3.json": "6f83dacb0f4fb604325dab1a1149d484835ea99caf125e0f320ecfa8a1ee0df7",
+    "jikimao/Expressions/09Stunned.exp3.json": "178b0cd052c465adb8287495032292b17370ec0ca02ae3d4915c0ad9726b264a",
+    "jikimao/Expressions/10Jealous.exp3.json": "159e700de4c08dbe90baba0c6bb5c028aa4177b85d8d18bf36c0736a096ebe01",
+    "jikimao/Expressions/Neutral.exp3.json": "fa494841ad2e44b50bfa6114e271438d783bee8788a6ff6d20682b722dafcd1b",
+    "jikimao/Gemini_Chan.4096/texture_00.png": "f6ce4ec3f364ccee114efb33ce36a024b69963ad064f4da7b901a70a78da4199",
+    "jikimao/Gemini_Chan.cdi3.json": "040bad69a1ae28d0746b9486be9eddbcfa0d9aebecfdb227ebb23ca126be222e",
+    "jikimao/Gemini_Chan.moc3": "5acb893d89629aa7c1ba3913d458273a6780817807f214b7e1515831c1728d4e",
+    "jikimao/Gemini_Chan.model3.json": "cf88bcfec95b6995c0e8af28e78dc42612d9e0eb6b2bb721cd38c8f870e3532a",
+    "jikimao/Gemini_Chan.physics3.json": "0ff43c283f69e78d247e51d1ceb5b3bdc9dbf26ae933b712b8e8b1f0503b6e05",
+    "jikimao/Motions/ExpressionDemo.motion3.json": "5e0bf37d0f099d243c10f108f329e9257cccdbad1a3aaeb34124e0097345d939",
+    "jikimao/Motions/Idle.motion3.json": "69164bc61abf0d3e826b4d76e49fc5b636f0259df4b175e615618495f385a287",
+    "jikimao/Motions/TapBody.motion3.json": "90a509bfb530fd86de5d6736658cb4878f28d0c67dc1e28de2bfc109619a5300",
+    "jikimao/Motions/TapHead.motion3.json": "e95270b08a9bbd2e8026dd5fd3ae459430261081011c4ef37af391761ab3c449",
+    "StarCat_Reactions/Expressions/00_Default.exp3.json": "71ebfd6488ff6ff07442a3468e840d8731a6149ac41cc218ce36d6652add2b88",
+    "StarCat_Reactions/Expressions/01_Closed_Smile.exp3.json": "2fec23fed577900287360602ab8142d6662246e4ab0e546bb4869148776fb462",
+    "StarCat_Reactions/Expressions/02_Grin.exp3.json": "e7ccf90e29790b6bfc814762d47de839324e4759f3791143a421f97e68851eba",
+    "StarCat_Reactions/Expressions/03_Surprised_O.exp3.json": "611dcbef95ed708a1bfa22acbd10e4f5c29f6a4ee654b8fc9f0a1604692f1156",
+    "StarCat_Reactions/Expressions/04_Happy_Closed.exp3.json": "96154fe85cbc1f3402bff5102846c4a97e45a86126356f1f2f6bd55fce57a616",
+    "StarCat_Reactions/Expressions/05_Sleepy.exp3.json": "b238cd05924d1ec4734e906318a5015d36c7c3d765b655948e9011058db3c22e",
+    "StarCat_Reactions/Expressions/06_Star_Eyes.exp3.json": "9741de9d689d0eb13fdadbc0d23a4a65c7d6696bcc19de2dc0b9dc45d08850cb",
+    "StarCat_Reactions/Expressions/07_Tears.exp3.json": "07c816c2b32b56a4ef5f40047f4f98c1273463882b5023a1a34a524364a2ede3",
+    "StarCat_Reactions/Expressions/08_Sad.exp3.json": "18109d51089831dea3dd17fab6a2e1c2263a70502a3a90e6511c3764af346e8f",
+    "StarCat_Reactions/Expressions/09_Stunned_Estelle.exp3.json": "362fe7eb64d66c15bb3066e4e40da0d9daf9a8c89a17846ab5449568f7822f0b",
+    "StarCat_Reactions/Expressions/10_Jealous_Pout.exp3.json": "48d375495d78f8456d650cf3fcb8d4356165bc0efa728950adeeb7c64ce6b9d1",
+    "StarCat_Reactions/Expressions/11_Wink_R.exp3.json": "638039ea9df0f6cfa532696ac474b78f1a6948498f1938ae1b9e43142c356682",
+    "StarCat_Reactions/Expressions/12_Wink_L.exp3.json": "acba25b8a59b13b71f8f92c6a0fdd105a01d5c11ffeb343f707648370b48ab85",
+    "StarCat_Reactions/Expressions/13_Signature_CheekPoke.exp3.json": "57735780a90e745fd2efa25018df842228501ec34f5a3a469faf7cfd6e14d6c3",
+    "StarCat_Reactions/Motions/Expression_Showcase.motion3.json": "19115c8cbe4c4680715499284b28c8ce3b4f8ad32417856f473d7a59f341adba",
+    "StarCat_Reactions/Motions/Gentle_Wave.motion3.json": "fd6d45b75d23ebe4ae10a20b05ca75310c5560526c6c6c1fe11f77627f3c0399",
+    "StarCat_Reactions/Motions/Head_Response.motion3.json": "48058e04bc5fb937ac90f0356621eb32290ce4cc68cc63b2b418195f5b3cd553",
+    "StarCat_Reactions/Motions/Idle.motion3.json": "ebc41fac703d80e4616e3cb9434287967e6233120799eb2d6471681506052ebf",
+    "StarCat_Reactions/Motions/Idle_Wave_Pat.motion3.json": "92200ea56d05b4e13aa9be9161d508452373bda220e84640ce8df6819bb2adbf",
+    "StarCat_Reactions/Motions/Jealous_Pout_Fists.motion3.json": "5a1bf91123d10a20d3b1cd77859314e541063d09b9137ab5625a02a3a569dee7",
+    "StarCat_Reactions/Motions/Pastime.motion3.json": "bf9030b82bce1b5f9649f6f533f700f5b6c45f67888397ce3bff98c7b01acb3c",
+    "StarCat_Reactions/Motions/Raise_To_Cheek.motion3.json": "0bba711f20e57f2691e190dc55b8653e6e92e9872941abaefb6446312b3cc949",
+    "StarCat_Reactions/Motions/Raise_To_Cheek_Wink.motion3.json": "ef1945f6e31a1abe984570db6f569809c8290581b823081a5369da2bc9d94a13",
+    "StarCat_Reactions/Motions/SmoothSkirt.motion3.json": "4df8c682228f85370de89c59d4f645f89b1868a3dafc1debf7bba91276b73f73",
+    "StarCat_Reactions/Motions/StarBeat.motion3.json": "6a25e922e035ae613356f10df2c1ed8936dc4dab461642ee6236bba079fd2a88",
+    "StarCat_Reactions/Motions/Startle_And_Guard_Skirt.motion3.json": "cb99b1aaf4f050cd053a8b184382c499908704f31862f7562ae4194ab46f382d",
+    "StarCat_Reactions/Motions/Stretch.motion3.json": "8fcf7624403e2f55b8fdf5afd81f24d06eaa4477edd0bc5953b1a4fdeae98e2f",
+    "StarCat_Reactions/Motions/Think.motion3.json": "d1bcf0888d57ce7a5fe114dd6da39696bb62894518f737ad649f330089a6fb3c",
+    "StarCat_Reactions/StarCat_Reactions.4096/texture_00.png": "ad653278f4067082409ef8988f4c0c34da6c941bd5cd3027bd24b8a98afd10e8",
+    "StarCat_Reactions/StarCat_Reactions.cdi3.json": "2f3fdef0715741fb8af39166106be200f83739461b97db21b4d6c48038ae609d",
+    "StarCat_Reactions/StarCat_Reactions.moc3": "dd8c8241ea1d61d0a4c69f52a7a7ad1c784ba7c04d6d289f984a3cc49ea24137",
+    "StarCat_Reactions/StarCat_Reactions.model3.json": "2ce0b9d2b131e44fa351f5093ec7c507bff0f3a0f2a23963a846399ca6b1e85b",
+    "StarCat_Reactions/StarCat_Reactions.physics3.json": "e5506cea1d8bb593da2c8a6b526bf40790bc0d02ad0158846564d73a04a48aed",
+    "GrokChan/Expressions/Expr00.exp3.json": "bb5cc967b653be439d28cbb923d2cc87b0c67a0352da49347f6beecf329ee20c",
+    "GrokChan/Expressions/Expr01.exp3.json": "de011024a454484efd5cd83b8149a2262bd78178c2c0373e00b0741584809cdb",
+    "GrokChan/Expressions/Expr02.exp3.json": "b467d16c305020437f9ea55ecf9fcb28011087a0115932840379ee931646822e",
+    "GrokChan/Expressions/Expr03.exp3.json": "7ab4d76981570593659803bb12e60720aab9c16f56c20540ef5a64fe2f9513a4",
+    "GrokChan/Expressions/Expr04.exp3.json": "6256e18c6bcaa49fb65accf1f6518338553a22710d06761cc80f984dc0da3ca5",
+    "GrokChan/Expressions/Expr05.exp3.json": "3f71494189ad27a47fbce0a3def12fdd0738ed350ca26ca2ac4879e919d7d816",
+    "GrokChan/Expressions/Expr06.exp3.json": "49f55dd97c757f6e9d3bf8ce511d9257e5c2b37fe3c4fad2cd3a01861de9e537",
+    "GrokChan/Expressions/Expr07.exp3.json": "980d700fd97e33a300bfbac50b10b5b94e84cf0026ffdb393aafd3ca32347596",
+    "GrokChan/Expressions/Expr08.exp3.json": "8c16ffb73585d3b7ac177c1591cac04b9c48d206ebf6790f68e82b37651c7844",
+    "GrokChan/Expressions/Expr09.exp3.json": "07595465267c2348500776cb85f3c7dc5778bad132d224cb9d4ffd8d8221a149",
+    "GrokChan/Expressions/Expr10.exp3.json": "5c3b2335618e79dbafdd38424d8adc62017d3c1e53cb56457d9103559c926b8c",
+    "GrokChan/Expressions/Expr11.exp3.json": "aaa2ea4572c16753a21f12ff91938e087503f87379b4e3ef64730ac9a9a410bc",
+    "GrokChan/Expressions/Expr12.exp3.json": "632ba49cb1fbc5f4eb918a6e547638ebc1e84d6fbd281fccf1b2e0ee24179af2",
+    "GrokChan/Expressions/Expr13.exp3.json": "101aa203d0c254bbeba8f8fd95def9c0d13cad02a0c7ca55545e057024231502",
+    "GrokChan/Expressions/Expr14.exp3.json": "7af27a553df43b12e8b11cbb45451204f0f227656ffff983b21bc3b8e1f5416a",
+    "GrokChan/Expressions/Expr15.exp3.json": "dabded43f73c9ad3fa67ceeb1ef530c66ccb8bbf83a16701aaec7873e14c9541",
+    "GrokChan/Expressions/Expr16.exp3.json": "db80beac50d54eb16e3cc5f0de86a1fb9bcc2cab57d3688aeb69ea5ced9bdc62",
+    "GrokChan/Expressions/Expr17.exp3.json": "0a9be44797e16910a98ffb83ecf01b92e9424779aaa3b86beb38516b1a713b1b",
+    "GrokChan/GrokChan.4096/texture_00.png": "d9b6fd14a53d9394d952cdfa6979248cc128d8014edeef6ee8dfdf026aff70df",
+    "GrokChan/GrokChan.cdi3.json": "072b1c8562fe958e03f668399760be0e48d5daf1109bf20addcfc7f49d3795c8",
+    "GrokChan/GrokChan.moc3": "83dd2975a351a7e9310c42b7fcd251d5d2e1a7cbfa5f79c08321b5ff87d08c87",
+    "GrokChan/GrokChan.model3.json": "fbbd6bbd64cf149b53c1ab5d21acf1ace1a0a2a532921ca304b570163cce7d92",
+    "GrokChan/GrokChan.physics3.json": "f87d28349e84cdac4dd1e8d109ee4c9e9fb588551378125cee6d3fff9d6c4b70",
+    "GrokChan/Motions/AxeShow.motion3.json": "848dcd9a8962db0c785b4cb55d8cfd0e79ff31112f3d2e4073c9e2014ed2bb49",
+    "GrokChan/Motions/Dismiss.motion3.json": "da9ef3664b6edaa4e6148bbb0944d51a1239c8ff0d41e5890f3362c48836b4df",
+    "GrokChan/Motions/Idle.motion3.json": "28d0c3a83d7f5784fb6a06b5dbf162a104dcdc0259866904536ff1fafda55d1c",
+    "GrokChan/Motions/Peace.motion3.json": "f42ba00ca6c56f07d8378be9c48e67550d3f53379785549e995ccd73392de515",
+    "GrokChan/Motions/Phone.motion3.json": "6678815b3edf8063ff99a0cb9d315a9ee44e3b4a836382a9230bbb4e057a868f",
+    "GrokChan/Motions/Summon.motion3.json": "a31b85193b6726986a7452aaff6d36a3829ab2b147dd5aa795eac1a58ace7e29"
+  }
+}

@@ -16,6 +16,7 @@ const {
 } = require("electron");
 
 const { finiteBox, petBounds, petDisplay, createViewport, createInteraction, passesThrough } = require("./pet-window.cjs");
+const { createConsole } = require("./console-window.cjs");
 const { outfitMenus } = require("./outfit-menu.cjs");
 const { setupAgy, page: agyPage } = require("./agy-pet.cjs");
 const ui = require("./ui-language.cjs");
@@ -65,8 +66,14 @@ if (isWindows && loadUiPrefs().compatComposition === true) {
   app.commandLine.appendSwitch("disable-gpu-compositing");
 }
 
-// Single-instance lock so double-clicking the desktop icon twice never spawns duplicate pets
-const gotLock = app.requestSingleInstanceLock();
+// Electron scopes the lock to the profile selected above. Only accept an
+// activation from the same build, never commands or paths from another launch.
+const portable = previewMode && !agyOnly && process.env.JIKIMAO_PORTABLE === "1";
+const activation = isWindows && !agyOnly ? {
+  client: portable ? "portable" : previewMode ? "preview" : "desktop",
+  version: app.getVersion?.() ?? "",
+} : undefined;
+const gotLock = activation ? app.requestSingleInstanceLock(activation) : app.requestSingleInstanceLock();
 if (!gotLock) {
   app.quit();
   process.exit(0);
@@ -84,14 +91,52 @@ let inputPolicy = "direct";
 const inputOptions = ["modifier", "fullscreen", "through", "direct"];
 let overlayOpen = false;
 let overlayMode = "pet";
+let panelReady = false;
+let pendingActivation = false;
 let interaction = null;
 let viewport = null;
+// The console has a window of its own on Windows. See console-window.cjs.
+let consoleWindow = null;
+let petAway = false;
 let pinned = true;
 let rebuildTrayMenu = null;
 const hoveringComponents = new Set();
 const spawnedChildren = [];
 let bootRunning = false;
 let closingServices = false;
+
+if (activation) {
+  app.on("second-instance", (_event, _argv, _cwd, data) => {
+    if (data?.client === activation.client && data.version === activation.version) activateDesktop();
+  });
+}
+
+function activateDesktop() {
+  if (closingServices) return;
+  const win = mainWindow;
+  if (consoleWindow?.show()) {
+    pendingActivation = false;
+    return;
+  }
+  // Coalesce launches during boot. The renderer may be about to open the
+  // first-run dialog, which must take precedence over the regular console.
+  if (!win || win.isDestroyed() || (!overlayOpen && !panelReady)) {
+    pendingActivation = true;
+    return;
+  }
+  pendingActivation = false;
+  if (win.isMinimized()) win.restore();
+  if (!win.isVisible()) win.showInactive();
+  if (!overlayOpen) {
+    // setPetMode will end click-through and enable focus when the panel mounts.
+    win.webContents.send("jkm-pet-action", "open-panel");
+  } else if (overlayMode === "error") {
+    win.moveTop();
+  } else if (!win.isFocused()) {
+    // Preserve the open wizard, input draft, image, or unsaved editor.
+    win.focus();
+  }
+}
 
 let bootStatus = { phase: "booting", progress: 8, items: [] };
 
@@ -115,7 +160,6 @@ function loadLauncherConfig() {
   return null;
 }
 
-const portable = previewMode && !agyOnly && process.env.JIKIMAO_PORTABLE === "1";
 const launcherConfig = agyOnly ? null : portable ? require("../portable.cjs") : loadLauncherConfig();
 
 function currentBootStatus() {
@@ -204,6 +248,11 @@ function spawnHiddenService(spec, extraEnv) {
   }
   delete env.ELECTRON_RUN_AS_NODE;
   if (spec.id === "backend" && desktopSecret) env.JIKIMAO_DESKTOP_SESSION = desktopSecret;
+  if (portable && spec.id === "backend") {
+    // The installer sets the starting subtitles. Changing menus later must
+    // never change which languages a character speaks on the next launch.
+    env.JIKIMAO_INSTALL_LANGUAGE = ui.initialLanguage(app, undefined, launcherConfig.uiLanguage);
+  }
   if (previewMode && spec.id === "voicevox") {
     const base = path.resolve(path.dirname(process.execPath), "..", ".runtime", "voicevox");
     env = require("./voicevox-plan.cjs").environmentForVoice(env, base);
@@ -338,7 +387,8 @@ async function bootServices() {
 }
 
 function applyHoverState() {
-  const passthrough = forceIgnoreMouse || passesThrough(inputPolicy, {
+  // While she is shown in the console, nobody can touch her empty place on the desktop.
+  const passthrough = forceIgnoreMouse || petAway || passesThrough(inputPolicy, {
     modifier: modifierHeld, fullscreen: fullscreenApp, dragging: hoveringComponents.has("live2d-drag"),
   });
   interaction?.({ mode: overlayMode, hover: hoveringComponents.size > 0, passthrough });
@@ -534,7 +584,8 @@ function createPetWindow() {
   pinned = prefs.pinned !== false;
   const preferred = prefs.inputPolicy;
   if (compact) {
-    inputPolicy = inputOptions.includes(preferred) ? preferred : "modifier";
+    // Older profiles only saved this value when the user picked a mode.
+    inputPolicy = inputOptions.includes(preferred) ? preferred : "fullscreen";
     if (agyOnly && !["through", "direct"].includes(inputPolicy)) inputPolicy = "direct";
   }
   const iconPath = resolveAppIconPath();
@@ -563,6 +614,7 @@ function createPetWindow() {
         ...(compact ? ["--jikimao-compact"] : []),
         ...(agyOnly ? ["--jikimao-brain=agy"] : []),
         ...(previewMode ? ["--jikimao-preview"] : []),
+        ...(compact && !agyOnly ? ["--jikimao-console-window"] : []),
         ...(portable ? ["--jikimao-local-port=" + launcherConfig.port] : []),
         ...(portable && launcherConfig.micAtStart ? ["--jikimao-start-mic"] : []),
       ],
@@ -589,6 +641,10 @@ function createPetWindow() {
   });
   win.webContents.on("did-start-navigation", (_ev, _url, inPage, mainFrame) => {
     if (!mainFrame || inPage) return;
+    // The page that drew the console is going away.
+    consoleWindow?.close();
+    petAway = false;
+    panelReady = false;
     modelRect = null;
     hoveringComponents.clear();
     setPetMode("pet");
@@ -601,7 +657,17 @@ function createPetWindow() {
     win.webContents.send("jkm-boot-status", currentBootStatus());
   });
 
-  if (desktopSecret) localSession.installSession(win, desktopSecret, portable ? launcherConfig.port : 12493);
+  if (desktopSecret) {
+    localSession.installSession(win, desktopSecret, portable ? launcherConfig.port : 12493,
+      () => consoleWindow?.window()?.webContents.id);
+  }
+  petAway = false;
+  consoleWindow = null;
+  if (compact && !agyOnly) {
+    consoleWindow = createConsole(win, { screen, icon: iconPath, beside: viewport.beside,
+      load: loadUiPrefs, save: saveUiPrefs, closing: () => closingServices });
+    win.webContents.setWindowOpenHandler(consoleWindow.decide);
+  }
   const devUrl = process.env.VITE_DEV_SERVER_URL;
   if (agyOnly) {
     agy = setupAgy({ ipcMain, protocol: require("electron").protocol, win });
@@ -615,7 +681,8 @@ function createPetWindow() {
   win.on("closed", () => {
     stopNativeCursorHitTest();
     stopTopGuard();
-    viewport = interaction = null;
+    consoleWindow?.close();
+    viewport = interaction = consoleWindow = null;
     mainWindow = null;
   });
 
@@ -679,6 +746,7 @@ function createTray() {
     return rebuildTrayMenu();
   }
 
+  if (isWindows) tray.on("click", activateDesktop);
   const sendAction = action => () => {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("jkm-pet-action", action);
   };
@@ -754,8 +822,8 @@ function saveUiPrefs(patch) {
 function setupIPC() {
   ipcMain.handle("jkm-get-ui-prefs", () => loadUiPrefs());
   ipcMain.on("jkm-save-ui-prefs", (_ev, patch) => {
-    // Language changes go through the validated IPC channel and update native UI.
-    const { uiLanguage, ...other } = patch || {};
+    // A renderer saving an older snapshot must not undo a native menu choice.
+    const { uiLanguage, inputPolicy, ...other } = patch || {};
     saveUiPrefs(other);
   });
 
@@ -806,8 +874,23 @@ function setupIPC() {
   ipcMain.on("jkm-bubble-rect", (ev, rect) => {
     if (fromPet(ev)) viewport?.bubble(rect);
   });
-  ipcMain.on("jkm-set-overlay", (ev, open, mode) => {
-    if (fromPet(ev)) setPetMode(open ? (mode || "input") : "pet");
+  ipcMain.on("jkm-set-overlay", (ev, open, mode, ready) => {
+    if (!fromPet(ev) || !ev.senderFrame || ev.senderFrame !== ev.sender.mainFrame) return;
+    panelReady = ready !== false;
+    setPetMode(open ? (mode || "input") : "pet");
+    if (pendingActivation) activateDesktop();
+  });
+
+  ipcMain.on("jkm-console", (ev, action, color) => {
+    if (!fromPet(ev) || !ev.senderFrame || ev.senderFrame !== ev.sender.mainFrame) return;
+    if (action === "show") consoleWindow?.show(color);
+    else if (action === "minimize") consoleWindow?.minimize();
+    else if (action === "close") consoleWindow?.close();
+  });
+  ipcMain.on("jkm-pet-away", (ev, away) => {
+    if (!fromPet(ev) || !ev.senderFrame || ev.senderFrame !== ev.sender.mainFrame) return;
+    petAway = away === true;
+    applyHoverState();
   });
 
   ipcMain.on("jkm-clear-hover", () => {
@@ -840,13 +923,27 @@ function setupIPC() {
   const localPet = (ev) => !agyOnly && process.platform === "win32" &&
     mainWindow && !mainWindow.isDestroyed() && ev.sender === mainWindow.webContents &&
     ev.senderFrame === ev.sender.mainFrame && ev.senderFrame?.url === agyPage;
+  // The renderer may name a known provider. Never accept a URL, credentials
+  // or any text from a model, role, form or imported project in this channel.
+  const keyPages = new Map([
+    ["gemini", "https://aistudio.google.com/apikey"],
+    ["grok", "https://console.x.ai/team/default/api-keys"],
+    ["deepseek", "https://platform.deepseek.com/api_keys"],
+  ]);
+  ipcMain.handle("jkm-open-key-page", async (ev, provider) => {
+    const url = keyPages.get(provider);
+    if (!url || !desktopSecret || !localPet(ev)) return false;
+    if (consoleWindow?.window() ? !consoleWindow.clicked() : !mainWindow.isFocused() || overlayMode !== "panel") return false;
+    try { await require("electron").shell.openExternal(url); return true; }
+    catch { return false; }
+  });
   ipcMain.handle("jkm-select-live2d", async (ev, folder) => {
     if (!desktopSecret || !localPet(ev) || typeof folder !== "boolean") return null;
     const options = folder
       ? { title: t("modelFolder"), buttonLabel: t("chooseFolder"), properties: ["openDirectory"] }
       : { title: t("modelFile"), buttonLabel: t("importFile"), properties: ["openFile"],
           filters: [{ name: t("modelFilter"), extensions: ["json", "zip"] }] };
-    const result = await require("electron").dialog.showOpenDialog(mainWindow, options);
+    const result = await require("electron").dialog.showOpenDialog(consoleWindow?.window() ?? mainWindow, options);
     return !result.canceled && localPet(ev) ? result.filePaths[0] || null : null;
   });
   ipcMain.handle("jkm-set-window-peek", (ev, enabled) => {

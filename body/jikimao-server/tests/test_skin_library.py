@@ -23,6 +23,19 @@ class SkinTools(TestCase):
             (self.runtime / name).write_bytes(b"fixture")
         self.model.write_text(json.dumps({"FileReferences": self.refs}), encoding="utf8")
 
+    def test_portable_starts_regular_but_keeps_a_saved_outfit(self):
+        skins.register()
+        sample, = json.loads(skins.MANIFEST.read_text(encoding="utf8"))
+        entries = [dict(sample, name=name) for name in ("jikimao", "StarCat_Reactions")]
+        skins.MANIFEST.write_text(json.dumps(entries), encoding="utf8")
+        with patch.dict("os.environ", JIKIMAO_PORTABLE="0"):
+            self.assertEqual(skins.preferred(), "jikimao")
+        with patch.dict("os.environ", JIKIMAO_PORTABLE="1"):
+            self.assertEqual(skins.preferred(), "StarCat_Reactions")
+            self.assertEqual(skins.live2d_default(entries[:1]), "jikimao")
+            skins.select("jikimao")
+            self.assertEqual(skins.preferred(), "jikimao")
+
     def test_add_adjust_persist_and_recover(self):
         self.assertEqual(skins.register(), ["outfit"])
         self.assertEqual(skins.register(), [])

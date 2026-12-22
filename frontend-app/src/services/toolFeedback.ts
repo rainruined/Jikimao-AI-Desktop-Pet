@@ -21,6 +21,7 @@ const pending = new Map([
   ["open_app", "正在查找应用…"],
   ["open_url", "正在检查网址…"],
   ["search_web", "正在准备搜索…"],
+  ["web_search", "联网查资料…"],
   ["confirm_pending_action", "正在核对确认…"],
   ["cancel_pending_action", "正在取消…"],
   ["generate_image", "正在画图…"],

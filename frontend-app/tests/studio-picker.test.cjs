@@ -14,7 +14,8 @@ function desktop() {
   const sender = { mainFrame: { url: page }, send: (...args) => actions.push(args) };
   const menu = [];
   const Menu = { buildFromTemplate(items) { menu.push(...items); return { popup() {} }; } };
-  const win = { webContents: sender, isDestroyed: () => false };
+  const win = { webContents: sender, isDestroyed: () => false, isFocused: () => true };
+  const visited = [];
   const app = Object.assign(new EventEmitter(), {
     requestSingleInstanceLock: () => true, setName() {}, setAppUserModelId() {},
     setPath() {}, getPath: () => "/fixture", setAppLogsPath() {}, whenReady: () => ({ then() {} }),
@@ -26,8 +27,10 @@ function desktop() {
   } };
   const ipcMain = { handle(key, fn) { handlers[key] = fn; }, on(key, fn) { handlers[key] = fn; } };
   const modules = {
-    electron: { app, ipcMain, dialog, Menu }, fs: { existsSync: () => false, mkdirSync() {} },
+    electron: { app, ipcMain, dialog, Menu, shell: {async openExternal(address) { visited.push(address); }} },
+    fs: { existsSync: () => false, mkdirSync() {} },
     net: {}, child_process: {}, path, "./agy-pet.cjs": { page },
+    "./console-window.cjs": require("../electron/console-window.cjs"),
     "./outfit-menu.cjs": require("../electron/outfit-menu.cjs"),
     "./ui-language.cjs": require("../electron/ui-language.cjs"),
     "./pet-window.cjs": require("../electron/pet-window.cjs"),
@@ -38,8 +41,25 @@ function desktop() {
     win, __dirname, require: (key) => modules[key],
     process: { platform: "win32", env: { JIKIMAO_DEV_PREVIEW: "1" }, execPath: "/fixture/app.exe" },
   });
-  return { handlers, sender, calls, menu, actions };
+  return { handlers, sender, calls, menu, actions, win, visited };
 }
+
+test("only a focused local settings panel can visit a known provider key page", async () => {
+  const { handlers, sender, visited, win } = desktop();
+  const open = handlers["jkm-open-key-page"];
+  const event = { sender, senderFrame: sender.mainFrame };
+  assert.equal(await open(event, "gemini"), false);
+  handlers["jkm-set-overlay"](event, true, "panel", true);
+  assert.equal(await open({sender, senderFrame:{...sender.mainFrame}}, "gemini"), false);
+  for (const value of ["https://example.invalid", "custom", "gemini/other", "__proto__", ["grok"], {}])
+    assert.equal(await open(event, value), false);
+  assert.deepEqual(visited, []);
+  for (const value of ["gemini","grok","deepseek"]) assert.equal(await open(event, value), true);
+  win.isFocused = () => false;
+  assert.equal(await open(event, "grok"), false);
+  assert.deepEqual(visited, ["https://aistudio.google.com/apikey",
+    "https://console.x.ai/team/default/api-keys", "https://platform.deepseek.com/api_keys"]);
+});
 
 test("pet context menu has one console entry and no separate studio entry", () => {
   const { handlers, menu, actions } = desktop();

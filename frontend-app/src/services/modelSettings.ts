@@ -1,3 +1,5 @@
+import { connectionKind, geminiPresets } from "./modelConnection";
+
 export const tasks = {
   watch: "视频观察与吐槽",
   anime_summary: "长期观看记忆",
@@ -36,6 +38,9 @@ export interface Route {
 }
 
 export interface Snapshot {
+  role_id?: string;
+  foreground_endpoint?: string;
+  foreground_model?: string;
   local_model?: boolean;
   ok: boolean;
   day: string;
@@ -58,6 +63,7 @@ export interface Snapshot {
 }
 
 export interface Metrics {
+  role_id?: string;
   window: number;
   audio?: { task: string; calls: number; first_audio_ms: number }[];
   rows: {
@@ -73,6 +79,28 @@ export interface Metrics {
     total_tokens?: number | null;
     reported?: number;
   }[];
+}
+
+export function roleUrl(url: string, roleId?: string) {
+  return roleId ? url + "?role_id=" + encodeURIComponent(roleId) : url;
+}
+
+export function modelFeatures(snapshot: Snapshot) {
+  const background = Boolean(snapshot.destination);
+  const local = Boolean(snapshot.local_model);
+  const model = snapshot.foreground_model || snapshot.foreground?.chat.model || "";
+  // Older servers only report the background destination. Never identify a
+  // provider by model name: third-party APIs can reuse Gemini's aliases.
+  const provider = connectionKind(snapshot.foreground_endpoint ?? snapshot.destination, local);
+  const gemini = provider === "gemini";
+  const geminiBackground = gemini && connectionKind(snapshot.destination, local) === "gemini";
+  return {
+    model, background, gemini, geminiBackground,
+    chooseWatch: geminiBackground && snapshot.profile !== "single" && Boolean(snapshot.watch_reply),
+    proxy: provider === "cliproxy",
+    quick: gemini && model === geminiPresets[0].id && typeof snapshot.quick_reply === "boolean",
+    lookup: background && !local,
+  };
 }
 
 // Headless callers can read the original status without importing the UI locale.
@@ -106,36 +134,38 @@ export function watchStatus(snapshot: Snapshot, t: (text: string, ...values: num
 // Only send preferences editable by the user. The active model, automatic
 // effort and environment overrides are server-owned, not new preferences.
 export function settingsPayload(snapshot: Snapshot, fields: FormData) {
+  const features = modelFeatures(snapshot);
   const routes = snapshot.foreground && { ...snapshot.foreground, ...snapshot.tasks };
   const efforts = routes && Object.fromEntries([...frontIds, ...taskIds].map((id) => {
     const route = routes[id];
     const value = fields.get(id + "-effort");
-    const editable = !route.effort_locked && typeof value === "string"
+    const supported = id === "chat" || id === "vision" ? features.gemini : features.geminiBackground;
+    const editable = supported && !route.effort_locked && typeof value === "string"
       && (value === "auto" || route.effort_choices?.includes(value));
     return [id, editable ? value : route.effort_override || "auto"];
   }));
   return {
     profile: snapshot.profile_locked ? snapshot.profile : fields.get("profile") ?? snapshot.profile,
     initiative: snapshot.locked.initiative ? snapshot.initiative : fields.get("initiative") ?? snapshot.initiative,
-    auto_cast: snapshot.locked.auto_cast ? snapshot.auto_cast : fields.has("auto_cast"),
+    auto_cast: !features.lookup || snapshot.locked.auto_cast ? snapshot.auto_cast : fields.has("auto_cast"),
     ...(snapshot.watch_reply && {
-      watch_reply: snapshot.locked.watch_reply ? snapshot.watch_reply
+      watch_reply: !features.chooseWatch || snapshot.locked.watch_reply ? snapshot.watch_reply
         : fields.get("watch_reply") ?? snapshot.watch_reply,
-      watch_facts: snapshot.locked.watch_facts ? snapshot.watch_facts : fields.has("watch_facts"),
+      watch_facts: !features.lookup || snapshot.locked.watch_facts ? snapshot.watch_facts : fields.has("watch_facts"),
     }),
     ...(snapshot.watch_parallels && {
       watch_parallels: snapshot.locked.watch_parallels ? snapshot.watch_parallels
         : fields.get("watch_parallels") ?? snapshot.watch_parallels,
     }),
     ...(typeof snapshot.quick_reply === "boolean" && {
-      quick_reply: snapshot.locked.quick_reply ? snapshot.quick_reply : fields.has("quick_reply"),
+      quick_reply: !features.quick || snapshot.locked.quick_reply ? snapshot.quick_reply : fields.has("quick_reply"),
     }),
     // Both limits are required integers. The server ignores locked values,
     // and an environment limit can exceed the allowed 0–100000 range.
-    limit: snapshot.total.limit_locked ? 0 : Number(fields.get("limit")),
+    limit: snapshot.total.limit_locked ? 0 : Number(fields.get("limit") ?? snapshot.total.limit),
     tasks: Object.fromEntries(taskIds.map((id) => [id, {
-      model: snapshot.tasks[id].model_locked ? snapshot.tasks[id].override : String(fields.get(id) ?? "").trim(),
-      limit: snapshot.tasks[id].limit_locked ? 0 : Number(fields.get(id + "-limit")),
+      model: snapshot.tasks[id].model_locked ? snapshot.tasks[id].override : String(fields.get(id) ?? snapshot.tasks[id].override).trim(),
+      limit: snapshot.tasks[id].limit_locked ? 0 : Number(fields.get(id + "-limit") ?? snapshot.tasks[id].limit),
     }])),
     ...(efforts && { efforts }), // Older backends reject unrecognized fields.
   };

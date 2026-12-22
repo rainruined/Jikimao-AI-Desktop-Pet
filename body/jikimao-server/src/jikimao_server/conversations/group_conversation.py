@@ -8,6 +8,7 @@ import numpy as np
 from ..agent.output_types import AudioOutput, SentenceOutput
 
 from ..conversation_language import current_language, language_turn
+from ..local_reply_language import append_caption
 from .conversation_utils import (
     create_batch_input,
     process_agent_output,
@@ -260,7 +261,7 @@ async def handle_group_member_turn(
         f"(client {current_member_uid}) receiving context:\n{new_context}"
     )
 
-    with language_turn() as language, tts_manager.turn(
+    with language_turn(context.character_config.conf_uid) as language, tts_manager.turn(
             context.tts_engine, translate=bool(context.translate_engine and language == "default")):
         full_response = await process_member_response(
             context=context,
@@ -378,7 +379,7 @@ async def process_member_response(
                     tts_manager=tts_manager,
                     translate_engine=context.translate_engine if current_language() == "default" else None,
                 )
-                full_response += response_part  # Accumulate text response
+                full_response = append_caption(full_response, response_part, current_language())
             else:
                 logger.warning(
                     f"Received unexpected item type from agent chat stream: {type(output_item)}"

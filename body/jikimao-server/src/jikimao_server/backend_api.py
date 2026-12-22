@@ -20,23 +20,35 @@ class _Configured:
     background: bool = False
     local_model: bool = False
     foreground_only: bool = False
+    role_id: str = ""
+    scoped: bool = False
+    blocked: bool = False
 
 
 _configured = _Configured()
 
 
+def active_role_id() -> str:
+    """Owner of the currently selected connection for requests outside a socket."""
+    from .memory_scope import DEFAULT_ROLE
+    return _configured.role_id or DEFAULT_ROLE
+
+
 def configure_backend(base_url: str, llm_api_key: str, model: str, *, background=False,
-                      local_model=False, foreground_only=False) -> None:
+                      local_model=False, foreground_only=False, role_id="", scoped=False, blocked=False) -> None:
     """Refresh after loading or updating the foreground OpenAI-compatible config."""
     global _configured
     if local_model:
         from .local_endpoint import local_endpoint, local_key, local_model_id
         _configured = _Configured(local_endpoint(base_url), local_key(llm_api_key or ""),
-                                  local_model_id(model), background, True)
+                                  local_model_id(model), background, True, role_id=role_id, scoped=scoped, blocked=blocked)
     else:
         endpoint = normalize_endpoint(base_url)
-        _configured = (_Configured(endpoint, llm_api_key or "", model or "", background and not foreground_only,
-                                   foreground_only=foreground_only) if endpoint else _Configured())
+        if not endpoint:
+            _configured = _Configured(role_id=role_id, scoped=scoped, blocked=blocked or bool(role_id))
+            return
+        _configured = _Configured(endpoint, llm_api_key or "", model or "", background and not foreground_only,
+                                  foreground_only=foreground_only, role_id=role_id, scoped=scoped, blocked=blocked)
 
 
 def updated_config_key(old_url: str, old_key: str, new_url: str, supplied: str | None) -> str:
@@ -104,6 +116,14 @@ def selected_for_background() -> bool:
     return _configured.background
 
 
+def role_background_authorized(role_id: str | None) -> bool:
+    """A saved desktop opt-in for this role. Launcher defaults do not grant it."""
+    cfg = _configured
+    return bool(role_id and cfg.role_id == role_id and cfg.scoped and cfg.background
+                and not cfg.blocked and not cfg.foreground_only and cfg.model
+                and cfg.endpoint not in ("", DEFAULT_PROXY) and (cfg.local_model or cfg.key))
+
+
 def local_model_active() -> bool:
     return _configured.local_model
 
@@ -112,7 +132,7 @@ def background_destination(cfg=None, environ=None) -> str:
     cfg = _configured if cfg is None else cfg
     # A proxy explicitly accepted in the desktop form is foreground-only,
     # even when a developer has separately configured a background endpoint.
-    if cfg.foreground_only:
+    if cfg.foreground_only or cfg.blocked or (cfg.scoped and not cfg.background):
         return ""
     if cfg.local_model:
         return cfg.endpoint if cfg.background else ""
@@ -136,8 +156,35 @@ def foreground_selection() -> tuple[str, str]:
 
 def foreground_ready(*, environ=None) -> bool:
     cfg = _configured
+    if cfg.blocked:
+        return False
+    if cfg.scoped:
+        environ = {}
     return bool(cfg.model and cfg.endpoint and (cfg.endpoint not in (GEMINI_API, XAI_API)
                 or foreground_auth(cfg.endpoint, cfg.key, environ=environ)["api_key"]))
+
+
+def desktop_key_missing(role_id: str, llm) -> bool:
+    """Only the desktop studio binds a role to a matching foreground client.
+
+    An unavailable provider, a paused proxy and a keyless local server are
+    different from a fresh download. Never probe the network to tell them apart.
+    """
+    cfg = _configured
+    if (not role_id or cfg.role_id != role_id or cfg.local_model or cfg.foreground_only
+            or cfg.key or cfg.endpoint in ("", DEFAULT_PROXY) or not cfg.model
+            or getattr(llm, "local_model", None) is not False or getattr(llm, "model", None) != cfg.model):
+        return False
+    client = getattr(llm, "client", None)
+    if (getattr(client, "api_key", None) != ""
+            or normalize_endpoint(str(getattr(client, "base_url", ""))) != cfg.endpoint
+            or normalize_endpoint(str(getattr(llm, "base_url", ""))) != cfg.endpoint):
+        return False
+    reason = getattr(llm, "connection_blocked", None)
+    if cfg.blocked:
+        return reason == "key"
+    # The original first-launch template has no explicit block reason.
+    return reason == "" and cfg.endpoint in (GEMINI_API, XAI_API) and not foreground_ready()
 
 
 def foreground_endpoint() -> str:
@@ -147,6 +194,12 @@ def foreground_endpoint() -> str:
 def backend_api(task: str, *, environ: Mapping[str, str] | None = None) -> BackendRoute:
     """Resolve once per operation, including fallback attempts across live updates."""
     cfg = _configured
+    if cfg.role_id:
+        from .memory_scope import bound_role
+        if bound_role() not in (None, cfg.role_id):
+            raise ValueError("角色已切换，已停止上个角色的后台请求。")
+    if cfg.blocked:
+        raise ValueError("请先完成当前角色的模型设置。")
     if cfg.local_model:
         # Never consult CLIProxy keys, task overrides, native search or cloud fallbacks.
         if not cfg.background:
@@ -163,7 +216,7 @@ def backend_api(task: str, *, environ: Mapping[str, str] | None = None) -> Backe
         raise ValueError("JIKIMAO_PROXY 需要有效的 HTTP(S) API 根地址")
     same = cfg.endpoint == endpoint
     key = cfg.key if same else ""
-    if endpoint == default and env.get("JIKIMAO_PORTABLE") != "1":
+    if not cfg.scoped and endpoint == default and env.get("JIKIMAO_PORTABLE") != "1":
         key = env.get("JIKIMAO_KEY", key)
     key = key.strip()
     if endpoint in (GEMINI_API, XAI_API) and not key:
@@ -174,6 +227,9 @@ def backend_api(task: str, *, environ: Mapping[str, str] | None = None) -> Backe
     if task == "transcribe" and not chat_accepts_audio(endpoint):
         raise ValueError("当前聊天接口不接收原始音频")
     if task == "review_search":
+        # Grok web search is available only through an authorized foreground research tool.
+        if endpoint == XAI_API:
+            return BackendRoute("", "", "", "")
         # Google Search needs a different protocol; never probe a custom service.
         search_enabled = endpoint == DEFAULT_PROXY and model in _KNOWN
         if endpoint == GEMINI_API:

@@ -23,16 +23,23 @@ import httpx
 ROOT = Path(__file__).resolve().parents[1]
 FLASH = "gemini-3.8-flash"
 LITE = "gemini-3.5-flash-lite"
-DEEP = "gemini-4-hydrogen"
+HELIUM = "gemini-helium"
+HYDROGEN = "gemini-4-hydrogen"
 CLIENTS = {
     "flash": (FLASH, "low", False),
     "flash-medium": (FLASH, "medium", False),
     "lite": (LITE, "minimal", False),
     "lite-low": (LITE, "low", False),
     "lite-medium": (LITE, "medium", False),
-    "hydrogen": (DEEP, "low", False),
+    "helium": (HELIUM, "minimal", False),
+    "helium-low": (HELIUM, "low", False),
+    "helium-medium": (HELIUM, "medium", False),
+    "helium-high": (HELIUM, "high", False),
+    "hydrogen": (HYDROGEN, "low", False),
+    "hydrogen-medium": (HYDROGEN, "medium", False),
     "flash36": ("gemini-3.6-flash", "minimal", False),
     "native-flash": (FLASH, "low", True),
+    "native-helium": (HELIUM, "minimal", True),
     "native-lite": (LITE, "minimal", True),
 }
 ROOT_URL = "https://generativelanguage.googleapis.com/v1beta/"

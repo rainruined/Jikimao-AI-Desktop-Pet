@@ -2,242 +2,263 @@
 
 # Gemini-chan · 极其猫
 
-**AI Desktop Pet · AI Roleplay · Long-Term Memory · Voice Chat · Watch Along**
+**Live2D desktop pet for Windows · AI roleplay · Long-term memory · Voice chat**
 
-**[Download for Windows x64](https://github.com/rainruined/Jikimao-AI-Desktop-Pet/releases/download/v0.3.9/Gemini-Chan-0.3.9-Windows-x64.exe)** · [v0.3.9 release notes and checksums](https://github.com/rainruined/Jikimao-AI-Desktop-Pet/releases/tag/v0.3.9) · [Test results and known limitations](docs/verification-0.3.9.md)
+**[Download v0.4.0 for Windows x64](https://github.com/rainruined/Jikimao-AI-Desktop-Pet/releases/download/v0.4.0/Gemini-Chan-0.4.0-Windows-x64.exe)** · [Release notes and checksums](https://github.com/rainruined/Jikimao-AI-Desktop-Pet/releases/tag/v0.4.0) · [Test results and known limitations (Chinese)](docs/verification-0.4.0.md)
 
-**Gemini-chan is a Windows Live2D desktop pet for custom AI roleplay and voice chat.** Give each character a personality, a Live2D outfit, a voice and a shared backstory. Each has her own long-term memory, so she can remember which episode you watched together or pick up a conversation days later.
+Tell jikimao you’re taking your camera to the coast. A few days later, pick up where you left off. She might remember the lighthouse you wanted to shoot and tease you about the memory card you forgot last time.
 
-Use Gemini for character roleplay, or connect DeepSeek, an OpenAI-compatible API or local models like Ollama.
+Describe the character you want, choose a voice and talk to her while you work or play. Try Gemini for roleplay, connect xAI Grok or DeepSeek, or run a model on your PC.
 
-[What she can do](#what-she-can-do) · [Install on Windows](#install-on-windows) · [Voice or text](#voice-or-text) · [Choose a model](#choose-a-model) · [Create a character](#create-a-character) · [Try it out](#try-it-out) · [Watch & memory](#how-memory-works) · [Privacy](#privacy-and-backups)
+![jikimao remembers a trip to the lighthouse. Switching to Grok-chan brings back an argument over a rematch.](docs/media/companion.en.gif)
 
-![jikimao rests a finger on her cheek as she thinks](docs/media/companion.gif)
+[Install on Windows](#install-on-windows) · [First launch](#first-launch) · [Connect a model](#choose-a-model) · [Create a character](#create-a-character) · [Voice chat](#voice-or-text) · [Memory](#how-memory-works) · [Desktop controls](#try-it-out) · [Privacy](#privacy-and-backups)
 
-Turn on your mic and say **“I'm home. Today wiped me out.”**
+## Meet Grok-chan
+
+Beat Grok-chan at a game and she’ll tell you it was a warm-up. Ask why she’s already got her phone out.
+
+> “I’m sending Dad the replay. He’ll know how you cheated.”
+
+This vampire heiress is a new character with her own [English profile](docs/characters/grok-chan.en.txt), Live2D model, chat history, long-term memory and model connection. The phone is one of her animations. Try it in **Studio → Reactions → Check phone**.
+
+Click the name at the top left of the control panel to switch characters. You can keep jikimao on Gemini while Grok-chan uses xAI or a local model. Switching between jikimao’s regular and chibi outfits keeps the same conversation.
+
+[![Studio switches between Grok-chan’s full and upper body views, then plays her Check phone animation.](docs/media/grok.en.gif)](docs/media/grok.en.png)
+
+Grok-chan speaks American English by default. Her preset uses xAI’s `grok-4.7`. With **Use two Grok models** on, 4.3 handles casual chat and 4.7 handles images, web searches and desktop actions. You’ll need your own connection.
+
+## One line, two roles
+
+You get home, drop your bag and say **“I’m home. Today wiped me out.”** How she answers depends on the role you wrote for her.
 
 <table>
   <tr>
-    <td><img src="docs/media/friend.png" width="116" alt="Your childhood friend"></td>
-    <td><strong>Your childhood friend who'd never admit she worries</strong><br>“Took you long enough. There's soup on the stove, and no, I wasn't waiting up for you.”</td>
+    <td><img src="docs/media/friend.png" width="116" alt="jikimao as a childhood friend"></td>
+    <td><strong>The childhood friend who’d never admit she was worried</strong><br>“Took you long enough. There’s soup on the stove. And no, I wasn’t waiting up for you.”</td>
   </tr>
   <tr>
-    <td><img src="docs/media/host.png" width="116" alt="The late-night radio host"></td>
-    <td><strong>A soft-spoken late-night radio host</strong><br>“Welcome home. This next song's for you, and I'll be right here when it ends.”</td>
+    <td><img src="docs/media/host.png" width="116" alt="jikimao as a late-night radio host"></td>
+    <td><strong>The late-night radio host</strong><br>“There’s my last caller. Welcome home. How about I put on a record while you catch your breath?”</td>
   </tr>
 </table>
 
-Replies appear as captions by default. To hear your companion speak, open **Voice** in the control panel. Pick a voice, click **Preview**, then **Apply voice**.
-
-*The conversations and player window are demos. **The Windows installer bundles both default Live2D outfits of jikimao (regular and chibi)** ready to use out of the box, and you can also import your own Live2D models for any custom character.*
-
-## What she can do
-
-| Area | Highlights |
-| --- | --- |
-| **Characters & desktop presence** | Create multiple characters with separate memories and outfits; eyes and head follow your cursor as you move or drag; multi-part touch reactions (head pats, cheek pokes, waving hand, star dance, skirt); four click-through modes and quick appearance switching from the right-click menu. |
-| **Multilingual UI & voices** | Pick your UI language (Simplified Chinese, English, Japanese, Korean) independently from reply language (default bilingual JA+ZH or single-language); optional local voiceprint recognition with fast barge-in; VOICEVOX (with DirectML GPU fallback), context-aware AivisSpeech, local GPT-SoVITS, Edge, JA+ZH hybrid, Windows voices and custom local speech endpoints. |
-| **Anime watch-alongs & recall** | Share your screen to watch shows together with live reactions; automatic character lookup via Bangumi (including newly introduced characters in original anime), spoiler-aware single-episode Bangumi reviews & MAL ratings, character arc tracking, cross-show parallels and a viewing diary calendar. |
-| **Everyday desktop & media help** | Opt-in tools to launch apps and files, list/switch/close background browser windows and tabs, type single- or multi-line text and hotkeys across regular Windows apps, control PotPlayer and browser media seek/playback, read clipboard text or visually click on-screen elements. |
-| **Drawing, timers & web lookup** | Ask her to draw pictures saved to **Chat & art**, set countdown reminders that pop up on time, dance when supported desktop players play music, enable occasional idle screen peeks, or look up memes, news and web pages. |
-| **Long-term memory & time sense** | Remembers topics you save for next time, learns shared routines, recalls chats and shows by natural date (“two nights ago”, “last week”), and lets you explicitly ask her to remember or forget topics anytime. |
-
 ## Install on Windows
 
-You'll need **64-bit Windows**. The installer, setup wizard, control panel and tray menu are available in **Simplified Chinese, English, Japanese and Korean**. This guide uses the English labels.
+You’ll need 64-bit Windows. The installer includes Python, local speech recognition, offline voices, both of jikimao’s Live2D outfits and Grok-chan. You can choose English, Simplified Chinese, Japanese or Korean during installation.
 
-1. On this repository's GitHub page, open **Releases → v0.3.9 → Assets**. Download `Gemini-Chan-0.3.9-Windows-x64.exe` and `SHA256SUMS.txt`. The installer is unsigned. Check the source and verify the download using the steps below.
-2. Double-click the EXE. Pick a language for installation and first launch, then choose an empty folder where you can save files. The installer includes Python and local speech recognition. By default, it creates a desktop shortcut and leaves the microphone off.
-3. Leave **Launch Gemini-chan and open setup** checked and click **Finish**. Next time, use the shortcut or double-click `极其猫.exe` in the installation folder.
+Each character keeps her original voice and language. Subtitles default to the language you chose during installation. If the two languages match, you see just one line. For example, if you install in English, Gemini-chan speaks Japanese with English subtitles and Grok-chan replies in English on a single line.
+
+1. Download `Gemini-Chan-0.4.0-Windows-x64.exe` and `SHA256SUMS.txt` from the [release page](https://github.com/rainruined/Jikimao-AI-Desktop-Pet/releases/tag/v0.4.0). The installer is unsigned. Check the file before running it.
+2. Double-click the EXE. Keep the suggested folder under `%LOCALAPPDATA%\Programs\Jikimao` or click **Browse** to pick another empty folder you can write to.
+3. Leave **Launch Gemini-chan and open setup** checked, then click **Finish**. Next time, use the desktop shortcut or double-click `极其猫.exe` in the installation folder.
 
 <details>
-<summary>How do I check the download?</summary>
+<summary>How to check the installer with PowerShell</summary>
 
-Open your download folder in File Explorer. Type `powershell` in the address bar, press Enter and run this command.
+Open your download folder in File Explorer. Type `powershell` in the address bar and press Enter. Run the following command.
 
 ```powershell
-Get-FileHash -LiteralPath '.\Gemini-Chan-0.3.9-Windows-x64.exe' -Algorithm SHA256
+Get-FileHash -LiteralPath '.\Gemini-Chan-0.4.0-Windows-x64.exe' -Algorithm SHA256 | Select-Object -ExpandProperty Hash
 ```
 
-Open `SHA256SUMS.txt` and find the line for the EXE. Compare the full string of letters and numbers with the **Hash** value in PowerShell. If they differ, don't run the installer.
+Compare the full result with the line for the EXE in `SHA256SUMS.txt`. If the values differ, don’t run the installer.
 
 </details>
 
-## Voice or text
+## First launch
 
-**A voiceprint is optional.** On first launch, choose **Skip recording** to go straight to model selection. You can still type or turn on the mic for voice chat. Without a voiceprint, she may respond to other speakers too.
+1. The first option shows **Gemini-chan** in her regular outfit. You can also pick **Grok-chan** or choose **New character** to [import your own Live2D model](#create-a-character).
+2. Choose **Try the desktop pet**. Click **Say hi** and press Enter to hear a preset greeting offline. You don’t need an API key or a mic. The exchange stays out of chat history and memory. **Ask the time** and the diary work offline too.
+3. For a conversation, choose **Connect a chat model** on the welcome screen or in the desktop text box. The connection belongs to the character you picked. You can [set up a voiceprint](#optional-voiceprint) now or later.
 
-The mic is off by default. If you checked **Turn on the microphone at startup** during installation, it turns on automatically once you finish or dismiss the wizard, even if you skipped recording.
+[![Choose a character, explore connection options and select a local model in the setup wizard.](docs/media/setup.en.gif)](docs/media/setup.en.png)
 
-A voiceprint helps her tell your voice apart from bystanders or video dialogue—and lets you **naturally interrupt her mid-sentence** (verified locally in ~0.3s so playback stops immediately when you speak, without triggering on speaker output). To **record a voiceprint** in the wizard, mute your speakers first.
+Press Esc to close the desktop text box, then click the app icon by the Windows clock to open the control panel. You can resize or minimize it like any Windows app. Open **Chat** to pick up a conversation. Choose **On desktop** to keep typing beside your companion. Both windows share the same draft. Press **Ctrl + K** in the panel to find a feature.
 
-1. Click **Start recording** when you're ready. Allow microphone access if Windows asks.
-2. Say **six sentences** in your usual speaking voice. You can use your own words. Speak for at least **1.5 seconds per sentence**, pause and wait for the next prompt.
-3. The mic turns off after the sixth sentence. Click **Save voiceprint** within three minutes of starting, or **Cancel recording** to discard the samples.
-4. Once saved, click **Choose a model**.
-
-![Optional voiceprint setup with a sample sentence and buttons to start or skip recording](docs/media/voice.en.png)
-
-The app processes enrollment audio on your PC and never uploads or keeps the recordings. When you confirm, it saves the features of your voice and related metadata in `记忆/声纹` inside the installation folder. **These files are unencrypted.** Regular voice chat may send audio to your chosen service.
-
-To **record later**, go to **Settings & API → My voiceprint** in the control panel and click **Set up voiceprint**. The wizard skips enrollment if you already have a voiceprint. To change it, turn on the mic first and click **Record again**. Your original stays in place until you click **Replace voiceprint** and the save succeeds.
-
-To **try it offline**, choose **Set up later** on the model selection screen. Right-click the Gemini-chan icon by the Windows clock and choose **Show or hide text box**. Type `What time is it?` and press Enter. She can tell you the time before you connect a model.
-
-To **reopen setup**, hold **Ctrl + Alt** and right-click your companion, or choose **Open control panel** from the tray menu. Go to **Settings & API → Reopen setup** to return to model selection.
-
-### Choose your languages and voices
-
-- To change the **interface language**, use the selector in the setup wizard or control panel, or choose **Language** from the tray menu.
-- In **Settings & API → Reply language**, keep **Japanese and Chinese (default)** or pick **English**, **简体中文**, **日本語** or **한국어**. Your choice applies from the next message and leaves the interface language unchanged.
-- In **Voice**, each character can save her own TTS voice from **VOICEVOX** (tries DirectML GPU acceleration first, falls back to CPU), **AivisSpeech** (including context-aware tone switching based on expressions and dialogue), local **GPT-SoVITS** voicebanks, **Edge** multilingual voices, **JA+ZH hybrid**, **Windows offline voices**, or a **custom local OpenAI-compatible speech server**. If the chosen voice doesn't support your reply language, you'll see captions only.
+In **Settings & API**, each character has her own **Chat model**, **Reply language**, **Co-watching & usage** and **Permissions**. All characters share **About me** and **Mic & interface**. You can override your nickname for one character in **Studio**.
 
 ## Choose a model
 
-You can use Gemini, another model with an OpenAI-compatible API, or a model running on your PC. The installer includes neither a chat model nor an API key.
+You’ll need your own API key or a model running on your PC for open-ended conversation. Cloud providers may charge for usage.
 
-| If you have… | Choose | What to do |
+| You have | Choose | What to do |
 | --- | --- | --- |
-| An API key | **Cloud API** | Choose Google Gemini, xAI Grok or an OpenAI-compatible service. Check the address, paste your key and enter the name of a model your account can use. Custom cloud addresses must use HTTPS. Your provider may charge for usage. |
-| A model running on your PC | **Local model** | Load your model in Ollama, LM Studio or llama.cpp. Choose the matching preset, check the port and click **List models** or type the model name. Leave the key blank if your server doesn't require one. |
-| A third-party proxy you're authorized to run | **CLIProxy** (High risk) | Read the warning below. If you're unsure about permissions, choose the provider's API or a local model. |
+| A provider’s API key | **Cloud API** | Stop screen sharing. Select Google Gemini, xAI Grok, DeepSeek or another OpenAI-compatible service. Check the address and model name, then paste your key into **API key**. Custom cloud addresses must use HTTPS. |
+| A model on this PC | **Local model** | Start Ollama, LM Studio or llama.cpp and load a model. Pick the matching preset, check the port, then click **List models** or type the model name. Leave the key blank unless the server requires one. |
+| A proxy you run and have permission to use | **CLIProxy (high risk)** | Read the [risk notice](#cliproxy-risk-notice-and-disclaimer) before connecting. |
 
-Click **Apply and continue**, set up your character and send a message to test the connection. **Quitting clears the connection settings and key.** Reconnect in **Settings & API** next time. Your character and memories stay on your PC.
+**Using DeepSeek?** Choose **Cloud API → DeepSeek**. The app fills in `https://api.deepseek.com`. Leave off `/chat/completions` and choose a [model available to your account](https://api-docs.deepseek.com/). With the official DeepSeek chat API, the app transcribes speech on your PC and sends the text.
 
-[![First-run wizard showing the connection options and character settings](docs/media/setup.en.gif)](docs/media/setup.en.png)
+Click **Apply and continue** and finish setup. To test the model, ask “What should we call our late-night radio show?” Asking for the time only tests the local clock.
 
-### Using DeepSeek
-
-Choose **Cloud API → Other OpenAI-compatible cloud service**. Enter `https://api.deepseek.com` as the base URL, then your own API key and a model such as `deepseek-flash`. Leave off `/chat/completions`. Check [DeepSeek’s API guide](https://api-docs.deepseek.com/) for current model names.
-
-When you speak, your PC transcribes your words and sends the text to the official DeepSeek chat API. You can still pick a voice to read replies aloud. Screen sharing requires an image-capable model.
+Each character remembers her own model and service address. To change either, switch to that character and open **Settings & API → Chat model**. The app clears keys when you quit unless you opt to remember a key for that character. Saved keys are encrypted under your Windows account.
 
 ### CLIProxy risk notice and disclaimer
 
 > [!WARNING]
-> Even a proxy running on your PC can log or forward conversations, memory excerpts, voice recordings and screen images. Using a proxy may violate your provider's terms and lead to account restrictions, suspension or unexpected charges.
+> A proxy can log or forward chats, memory excerpts, audio and screen images, even when it runs on your PC. Using one may violate your provider’s terms and could lead to account restrictions, suspension or unexpected charges.
 >
-> Gemini-chan supplies no proxy, account or authorization and cannot guarantee a third party's security or availability. Check where the proxy came from and what your provider allows. Proceed only if you have permission and accept these risks.
+> Gemini-chan supplies no proxy, account or authorization and cannot guarantee a third party’s security or availability. Check the source and your provider’s terms. Proceed only if you have permission and accept the risks.
 
-Start your own proxy at `http://127.0.0.1:8317/v1`. If it needs a key, enter only the proxy access key. Never paste an account password or session token. To continue, check **I’ve read the disclaimer, have permission and accept the risks.**
-
-CLIProxy supports foreground chat only. Background model tasks stay off, including those needed to watch a show together.
+The preset uses `http://127.0.0.1:8317/v1`. Enter only the proxy access key if required. **Never enter an account password or session token.** Read and accept the disclaimer each time you start the app. CLIProxy supports foreground chat only. Background tasks, including watching a show together, stay off.
 
 ## Create a character
 
-**Both fields are optional.** Leave them blank on first launch to use the default personality. She'll call you **ご主人様**.
+**Bring your own Live2D model.** On the welcome screen, choose **New character** with the Live2D label.
 
-- **What to call you** can be your name or a nickname.
-- **Character description** tells her who she is and how to respond. To try the radio host above, write “You host a late-night radio show. Speak softly. When I come home tired, give me a moment before asking about my day.”
+1. Click **Choose file** for a `.model3.json` file or a ZIP containing one model. Keep the model’s textures and other files together. You can also click **Folder** to select the whole model folder.
+2. Check the preview. Keep the suggested name or edit it. Describe the character in your own words, or leave the description blank to use the example shown.
+3. Click **Create and switch**. Choose **Try the desktop pet** or **Connect a chat model** for your new character.
 
-Choose **Start chatting** or **Go to desktop**. If you'd like to create your character first, choose **Skip the connection and set up my character** when the wizard asks how you'd like to chat.
+If you go back before creating the character, your current companion stays selected. The imported outfit remains on this PC. You can find it in **Studio → Wardrobe → Choose an unassigned outfit**.
 
-![Optional fields for your preferred form of address and the character's personality](docs/media/profile.en.png)
+**Start with jikimao.** Leave **What to call you** and **Character description** blank and she’ll use her default personality and call you **ご主人様**. To try the radio host, paste this into **Character description**.
 
-Change her personality later in **Studio → Character settings**. She keeps her memories when you change her outfit. Each new character has separate chats and viewing memories.
+> You host a late-night radio show. I’m your last caller every night. Before you sign off, give today’s story a song title.
 
-**Want to keep both characters?** Choose **New character** in **Studio**, give the new character a name and a personality, then open **Wardrobe**. Pick an outfit, click **Link and wear**, then **Save and switch**. Use the selector at the top of the studio to switch back.
+![The profile screen calls the user Alex and gives jikimao a late-night radio show.](docs/media/profile.en.png)
 
-**Both default Live2D outfits (regular and chibi)** are bundled directly in the Windows installer—complete with cursor eye-tracking, multi-part touch reactions, rich expressions and lip-sync out of the box.
+Choose **Start chatting** or **Go to desktop**. To write the profile before choosing a model, select **Skip the connection and set up my character**. Edit either character’s personality later in **Studio → Character settings**.
 
-On your desktop, she reacts smoothly without getting in your way:
+To keep both personalities, choose **Studio → New character**. Give the new character a name and personality, then select **Regular** or **Chibi** under **Start with a built-in outfit**. Choose **Save and switch** to set up her connection now, or **Save only** to come back later.
 
-- **Cursor gaze & multi-part touch**: Her eyes and head track your cursor as you move, click or drag across the desktop. Tap her hand for a wave, the star for a dance, her skirt to straighten it, or pat her head and poke her cheek repeatedly for layered reactions.
-- **Per-outfit layout & quick switching**: Save a custom size and position for each outfit in **Appearance**, and switch between her regular form, chibi form, or your imported models anytime from the right-click **Switch appearance** submenu without losing memories.
-- **Flexible click-through & clean HUD**: Switch between **Click through unless Ctrl + Alt is held**, **Click through in full screen only**, **Always click through**, and **Click the character to interact**, toggle **Reduce flicker** if needed, and hide the floating toolbar whenever you prefer operating from the right-click or tray menu.
+**Just changing outfits?** Open **Studio → Wardrobe**, click the **Regular** or **Chibi** card and choose **Save and apply**. You can also import an outfit here. In **Appearance**, choose **Full body** or **Upper body** for each regular outfit.
 
-You can also import your own Live2D (`.model3.json`) models in **Studio → Wardrobe** to build any character you like.
+Characters can share an outfit and still have separate memories. If you remove a character, you have 30 days to restore her from **Recently deleted** unless you erase her permanently. The original Gemini-chan stays on the list.
 
-## Try it out
+## Voice or text
 
-Click **Type** on the floating toolbar to open the text box. For voice chat, click **Mic off**. When it reads **Mic on**, start talking. If the toolbar is hidden, hold **Ctrl + Alt**, right-click your companion and select **Turn on microphone**. You can [record a voiceprint](#voice-or-text) later if you like.
+Click **Type** on the floating toolbar to write a message. For voice chat, click **Mic off** and wait for **Mic on**. If you’ve hidden the toolbar, right-click your companion and choose **Turn on microphone**.
 
-### Open apps, files and websites
+**You can type and hear her reply with the mic off.** The Windows app includes offline voices in Japanese, American English and Mandarin. Grok-chan speaks American English by default.
 
-Try “Open ChatGPT”, “Could you launch Steam for me?”, or “Open my travel notes in Downloads”. If two apps or folders sound alike, just say “the second one” or mention what you use it for. Unfamiliar websites require your confirmation the first time.
+Grok-chan uses Sassy, one of 12 built-in voices. It runs on your CPU, so new lines can take a few seconds. Try Bella for a quicker reply. Choose “Use automatic voice” to follow the reply language again.
 
-![Gemini-chan responds to requests to open a website and launch an app](docs/media/desktop.gif)
+Gemini-chan’s default Japanese voice is **VOICEVOX:猫使ビィ** (style 58, 1.05× speed). It works without installing or launching VOICEVOX separately.
 
-### Get a hand with everyday tasks
+In **Voice → Built-in voices**, click a name to hear a sample. The default voice follows the primary reply language. Click **Apply voice** to keep a particular voice for this character, or **Use subtitles only** for quiet replies. With bilingual replies, you can pick a voice for either line.
 
-In **Settings & API → Web and desktop tools**, enable the permission groups you want and click **Save tool permissions**. Enabled tools are invoked directly by the chat model in plain language—no rigid syntax required:
+For Korean-only replies, choose an installed Korean Windows voice or a compatible online voice such as Edge. If no voice matches, you’ll still see subtitles. Other options include an external VOICEVOX engine, AivisSpeech, local GPT-SoVITS, a Japanese and Chinese hybrid, and a local OpenAI-compatible speech server.
 
-- **Windows & browser tabs**: With **Manage windows, browser tabs and apps** enabled, ask her to list open tabs, switch to or close tabs and windows by title or number even in the background (closing the last tab cleanly closes that window), close a page she just opened (“close that page”), or cleanly close **all browsers** / **all Edge windows** one by one (pausing on any save prompt, never force-killing). On Bilibili, YouTube and niconico, say **“Open the third video on YouTube”**.
-- **Universal typing, hotkeys & screen control**: With **Typing and keyboard shortcuts** enabled, she can type single- or multi-line text and press common hotkeys across regular Windows apps (QQ, WeChat, browsers, VS Code, Terminal, Notepad, etc.), and press Send when you explicitly ask to send a message. Check the recipient first. Some browsers and custom controls can hide the focused field, so never dictate passwords, verification codes or API keys. With clipboard or mouse/vision tools enabled, she can also read plain clipboard text or click a named on-screen element (`click_on_screen`).
-- **Media playback & seeking**: Control **PotPlayer** and **browser media sessions**—pause, resume, next/previous track or episode, mute/volume, plus exact jumps like “skip forward 1 minute 30 seconds”, “go back 10 seconds”, or “jump to 2:03”.
-- **AI drawing & gallery**: Ask “Draw an orange cat waiting at a rainy train station.” Finished art pops up in the comic bubble (click to zoom) and is saved to **Chat & art** so you can revisit it anytime (“Show me the last drawing”).
-- **Countdown timers**: Say “Remind me in 10 minutes to turn off the stove” or check/cancel active reminders anytime.
-- **Web lookup & reading pages**: With **Search and read web pages** enabled, ask about memes (“What does ‘touch grass’ mean?”), live info, or paste a public URL for a summary. After reading external web pages or clipboard text, desktop write tools are automatically stripped for the rest of that turn to guard against prompt injection.
+The external VOICEVOX engine tries DirectML acceleration before falling back to the CPU. AivisSpeech can adjust its tone to the dialogue and expression.
 
-### Put on a song—or let her peek occasionally
+Changing the interface language in the control panel or tray menu leaves each character’s replies and subtitles unchanged.
 
-- **Dance to your music**: Play music in Spotify, Apple Music, NetEase Cloud Music or QQ Music on desktop. When Windows confirms active **Music** playback with continuous audio output, she dances (supported Live2D outfits, including the bundled regular form) every 9–14 seconds while idle—checked purely locally with zero mic, screen capture or model calls. Toggle it anytime under **Appearance → Dance when music plays**. When your mic is on during music playback, local voiceprint verification protects against lyrics triggering replies (without a voiceprint, say “Gemini-chan” first; pause/skip commands still work directly).
-- **Occasional idle peeks**: Outside watch-alongs, you can toggle **Allow occasional screen checks** from the right-click menu so she occasionally glances at your active window and chimes in naturally.
+To adjust one character’s replies, select her and open **Settings & API → Reply language**. Pick one language or pair any two of English, Chinese, Japanese and Korean. You can swap the lines or turn off translation. Choose **Restore character defaults** to return to her original language and the subtitle language you chose during installation. Changes apply to the next reply.
 
-### Watch an episode together
+### Optional voiceprint
 
-1. Choose a model that accepts images. Under **Settings & API → More options**, allow background tasks for this connection and apply the settings.
-2. Hide any private windows before sharing your screen. Play an episode in a player such as PotPlayer and say `一起来看视频吧` (or “Let's watch together”).
-3. When you're done, say “Stop watching” or choose **Stop screen sharing** from the tray menu.
+You can use the mic without enrolling. A voiceprint helps her tell when it’s you speaking, even if you interrupt her or a video is playing nearby. The mic is off by default. If you chose **Turn on the microphone at startup** during installation, it turns on after setup even if you skipped recording.
 
-[![Watching along in PotPlayer, Gemini-chan teases Chitose for showing off. “Is he playing baseball or shooting a music video?”](docs/media/watch.gif)](docs/media/watch.png)
+![The optional voiceprint screen shows the first of six sentences and offers Start recording or Skip recording.](docs/media/voice.en.png)
 
-Watch-alongs also come with anime-specific tools:
+<details>
+<summary>How to record or replace a voiceprint</summary>
 
-- **Cast lookup & new characters**: Uses Bangumi cast cards (plus search clues when you ask “Who is that blue-haired character?”) to keep characters straight, including newly introduced characters in original anime.
-- **Spoiler-aware episode reviews**: After finishing an episode, ask what viewers thought—she reads **Bangumi single-episode comments** and **MyAnimeList ratings (via Jikan)** without clicking external links and filters out later-episode spoilers where possible.
-- **Character arcs & cross-show parallels**: Ask how a character has changed across episodes or whether her opinion of them shifted; while watching a new show, she may even spot a familiar trope and compare it to a character you watched before (configurable in **Settings & API**).
+1. Mute your speakers. Select **Start recording** and allow microphone access if Windows asks.
+2. Say six sentences in your normal voice, at least 1.5 seconds each. Pause for the next prompt after each one.
+3. Click **Save voiceprint** within three minutes of starting or **Cancel recording** to discard the samples. The mic turns off when you finish or cancel. Choose **Back to welcome** or **Back to settings**.
+
+To enroll later, open **Settings & API → Mic & interface → My voiceprint** and click **Set up voiceprint**. To replace an existing voiceprint, choose **Record again**, then **Start recording**. The original remains until **Replace voiceprint** succeeds.
+
+</details>
+
+Enrollment runs on your PC. The app discards the recordings and saves voice features and metadata only after confirmation, unencrypted, in `记忆/声纹` inside the installation folder. Regular voice chat may send audio to your provider.
+
+With a direct xAI connection, **Use Grok Voice 3.0 for microphone input** is off by default. Turning it on sends clips to xAI for separately billed transcription. It leaves your chosen speaking voice unchanged.
 
 ## How memory works
 
-### Topics for next time & everyday habits
+Remember that trip to the coast? One of jikimao’s memory cards says, “We’re shooting the lighthouse on Saturday. Pack a memory card.”
 
-Tell her before signing off what you'd like to talk about next time (e.g., “Let's talk about seaside photography next time”). Days later in a new chat, ask “What did we say we'd talk about next time?”—she'll remember up to three pending topics until you tell her you're done. Unlike countdown timers, saved topics wait until you ask.
+Open **Memories** to review promises, preferences and recent events. Choose **Add a memory**, write “Oat lattes, easy on the ice” and click **Remember**. The app may include relevant cards in messages to your chat model. Archiving a card removes it from active memory and keeps the original text and chat history on your PC.
 
-Shared greetings (“I'm home” / “Good night”) or preferred answer length repeated across different days gradually turn into familiar routines. Ask her what habits the two of you have picked up!
+![Four memory cards cover a promise to avoid spoilers, the lighthouse trip, oat lattes and piano music on rainy days.](docs/media/memory.en.png)
 
-### Date-aware recall & forgetting on demand
+- **Pick up a conversation.** Say “Let’s talk about seaside photography next time.” A few days later, ask “What were we going to talk about?” She can recall up to three open topics. Tell her when you’ve finished one. Use a timer if you want an alert.
+- **Build a routine.** Say good night to each other on different days and she may pick up the habit. With chat memory enabled, topics and routines draw on up to 384 recent messages from the past 60 days for that character.
+- **Ask about a specific day.** Try “What did we watch last week?” or “What did I say about it that night?” You can also ask her to remember a preference or forget a topic by keyword.
 
-- Ask by natural date: “How long since we last talked?”, “What did we watch last week?”, or “What did I mention two nights ago?”.
-- Ask explicitly to **remember** a preference (“Remember I don't eat cilantro”), or **forget** a topic by keyword so it is archived out of future chats and diary recall.
+### Revisit a show in the diary
 
-### Shows you watched together
+A blue scarf turns up again two episodes later. Open **Diary**, pick the two dates and compare what you each said about it. Dots mark days you watched together and diamonds mark your own notes. Deleting a chat leaves the viewing diary intact.
 
-Ask “What anime did we watch yesterday?” and follow up with “What did I say about it that day?” or what **she** thought—the diary keeps her comments separate from yours.
+![Two episodes feature the same blue scarf. Selecting each date in the diary brings back the scene and the conversation.](docs/media/calendar.en.gif)
 
-Open **Diary** and pick a date to revisit a scene. Dots mark days you watched together; diamonds mark your own notes. Anything you write in **My notes** stays on your PC and isn't sent to the chat model.
+**For private notes, use Diary → My notes.** Those entries stay on your PC and aren’t sent to the chat model.
 
-![Choosing two dates in the diary to revisit a scene and what each person said](docs/media/calendar.gif)
+## Try it out
+
+Ask “Open YouTube” or “Open Notepad.” You can also ask for a file by name, such as “Open my travel notes in Downloads.” If two results sound alike, try “the second one.” Unfamiliar websites ask for confirmation the first time.
+
+![In her regular and chibi outfits, jikimao opens YouTube and Notepad while replying on the desktop.](docs/media/desktop.en.gif)
+
+To enable more tools, open **Settings & API → Permissions**. Choose the tools you want and click **Save tool permissions**.
+
+| Try saying | What to expect |
+| --- | --- |
+| “Switch to the second tab in Edge.” | In supported browsers, list, switch to or close tabs and windows by title or number, even in the background. Closing a window may bring up a save prompt. |
+| “Open the third video on YouTube.” | On YouTube, Bilibili and niconico, she counts visible video links that Windows accessibility tools can identify. |
+| “Type ‘I’m here.’” | Click an empty message box first. **Typing and keyboard shortcuts** can fill in a draft or enter multiline text. Ask explicitly to send a message. She checks the recipient and message before sending. Verify the result in the chat app. |
+| “Go back ten seconds.” | Pause, resume, change the volume or jump to a time in PotPlayer and supported browser media sessions. |
+| “Draw an orange cat waiting at a rainy train station.” | With image generation configured, click the drawing to enlarge it or reopen it in **Gallery**. |
+| “Remind me in ten minutes to take a break.” | Set a countdown, ask how much time is left or cancel it. |
+| “What does ‘touch grass’ mean?” | Enable **Search and read web pages** and use a connection that supports search. The provider receives the query and may charge extra. |
+
+<details>
+<summary>Desktop reactions, click-through settings and music</summary>
+
+- Her eyes follow the cursor. Try a head pat, a poke on the cheek or a tap on the star. Reactions vary by outfit.
+- Right-click and choose **Switch appearance** to change outfits. **Appearance** saves size and position by outfit. You can also hide the toolbar or reduce flicker.
+- Click your companion to interact or drag her to move her. By default, clicks pass through her when the active app is in full screen on the same monitor. To change this, right-click the tray icon and choose **Mouse interaction**.
+- Play a song in a supported desktop app such as Spotify or Apple Music. When Windows reports music playback and continuous sound from the same app, she can dance about every 9–14 seconds while idle. The check uses no microphone, screenshot or model call. Turn it off in **Appearance → Dance when music plays**.
+- **Allow occasional screen checks** lets her comment on your active window outside a watch session. Close private windows before enabling it.
+
+</details>
+
+### Watch an episode together
+
+1. Connect a model that can read images. Enable background tasks under **Settings & API → Chat model → More options** and apply the change.
+2. Hide private windows and notifications. Play an episode in PotPlayer and click **Co-watch** or say “Let’s watch together.” The control panel itself may appear in the shared image.
+3. When you’re done, choose **Stop screen sharing** from the tray menu.
+
+[![In a simulated PotPlayer window, jikimao wonders whether Chitose is playing baseball or shooting a music video.](docs/media/watch.en.gif)](docs/media/watch.en.png)
+
+Ask “Who’s that blue-haired character?” or “What did people think of this episode?” She can look up cast details and episode comments on Bangumi, check MyAnimeList ratings via Jikan and compare a character with someone from a show you watched earlier. Online lookups can reveal spoilers. Open **Settings & API → Co-watching & usage** to set daily limits and choose how often she comments.
 
 ## Troubleshooting
 
 | Problem | What to try |
 | --- | --- |
-| Clicks go straight through the character | Hold **Ctrl + Alt** while you click or drag, or change the click-through mode from the tray menu. |
-| I see captions but hear no voice | The app starts with captions only. Open **Voice**, preview a voice and click **Apply voice**. Check that your engine and voice support your reply language. |
-| The local model list is empty | Check that your local server is running, a model is loaded and the port matches the preset, or type the model name manually. |
-| Chat stopped working after I quit | Open **Settings & API** and reconnect. Quitting clears the connection and key. Your character and history stay in the installation folder. |
+| I can’t find the control panel. | Press Esc to close the desktop text box, then click the tray icon by the Windows clock. You can also right-click your companion and choose **Open control panel**. |
+| Clicks go through my companion. | Exit full screen or right-click the tray icon and choose **Mouse interaction → Click the character to interact**. |
+| I see subtitles but hear no voice. | Open **Voice**, click a voice that matches a reply language to test it, then select **Apply voice**. You can leave the mic off. |
+| The local model list is empty. | Check that the server is running, the model is loaded and the port matches the preset. You can also type the model name. |
+| Chat stopped working after I quit. | Check the selected character in **Settings & API → Chat model**. Re-enter your key if you didn’t save it. If you use CLIProxy, review and accept the disclaimer again. |
 
 ## Privacy and backups
 
-- **What leaves your PC** depends on the services you choose. Your chat provider may receive messages and relevant memories; voice and screen features may send audio or images; online voices receive the text they read. Voice services and web tools have their own network settings even when your chat model runs locally.
-- **Built-in guardrails**: Unfamiliar URLs ask for confirmation first; reading external web pages or clipboard text disables desktop write tools for the rest of that turn. The app checks window identity and blocks recognized password fields.
-- **The installation folder** can contain chat history, character settings, gallery art, diary entries and any voiceprints you've enrolled. The app doesn't separately encrypt these files. Share only the original installer.
-- **Before you update**, choose **Quit Gemini-chan** from the tray and copy the entire folder as a backup. Install the new version in a separate empty folder.
+- **Cloud services** may receive messages, relevant memories, voice clips or screen images. Online voices receive the text they read. Voice services and web tools have separate network settings even if your chat model runs locally. Check your provider’s fees before enabling background tasks.
+- **Desktop permissions** can let the app read clipboard text, type into another window or click an on-screen control. After reading a web page or clipboard text, the app disables desktop actions that can make changes for the rest of that turn. Never dictate passwords, verification codes or API keys.
+- **Before updating**, choose **Quit Gemini-chan** from the tray and back up the entire installation folder. Install the update in a separate empty folder. Chats and settings stay in the old folder until you move them. Deleting that folder also deletes the memories inside it.
+- **Share only the original installer.** Your installed copy can contain chats, diary entries, character profiles, artwork and voiceprints. The app doesn’t separately encrypt those files.
 
-## What about mobile—and source extras?
+## Also in the project
 
-- **Mobile companion idea**: Would you pick up a conversation on your phone on the way home, or flip through your viewing diary on the train? There's no release schedule yet—tell us in **Issues** what you'd want most.
-- **Standalone QQ bot (source / dev)**: Running from source also includes an independent OneBot WebSocket QQ companion sharing character memories for private owner chats, allowlisted group chats, VOICEVOX voice notes, search and image generation, with desktop control tools strictly disabled ([docs/qq.md](docs/qq.md)).
+- **QQ companion for developers.** The [standalone OneBot companion](docs/qq.md) can share a character’s memory in private chats and approved groups. It supports VOICEVOX voice notes, search and image generation. Desktop controls stay disabled.
+- **Mobile companion.** Would you pick up a conversation on the train or revisit a scene from last night’s show? [Tell us what you’d use on your phone](https://github.com/rainruined/Jikimao-AI-Desktop-Pet/issues). There’s no mobile release date yet.
 
 ## Artwork
 
-Both outfits are based on [ZipZipPipe’s](https://space.bilibili.com/4168597) original Gemini catgirl artwork. Thanks for sharing her! See the [original illustration on Pixiv](https://www.pixiv.net/artworks/148186519) and [both designs on Bilibili](https://www.bilibili.com/video/BV1tE9XBbErS/).
+Both of jikimao’s Live2D outfits are based on the original Gemini catgirl artwork by [ZipZipPipe](https://space.bilibili.com/4168597). See the [original illustration on Pixiv](https://www.pixiv.net/artworks/148186519) and [both designs on Bilibili](https://www.bilibili.com/video/BV1tE9XBbErS/). Please **credit the artist and use the artwork only for non-commercial purposes**.
 
-ZipZipPipe asks that you **credit the artist and use the artwork only for non-commercial purposes**. The models and icons have separate terms.
+rainruined supplied the Grok-chan V6 Live2D model. Models and icons have separate terms. Check the applicable permissions before reusing or redistributing any character assets. The project is independent of the model providers.
+
+The [server license](body/jikimao-server/LICENSE) and [component notices](tools/windows/Attributions.txt) cover their respective components.
 
 ## Further reading
 
-Detailed guides (in Chinese): [Windows guide](docs/windows.md) · [Desktop controls](docs/desktop-controls.md) · [Voices & voiceprints](docs/voices.md) · [Web lookup & anime reviews](docs/research.md) · [Watch recall & parallels](docs/watch-recall.md) · [Memory & routines](docs/companion-growth.md) · [Time awareness](docs/time-awareness.md) · [QQ companion](docs/qq.md) · [Architecture](docs/architecture.md) · [Development](docs/development.md) · [0.3.9 verification](docs/verification-0.3.9.md)
+These detailed guides are in Chinese.
 
-The [server license](body/jikimao-server/LICENSE) and [component notices](tools/windows/Attributions.txt) cover their respective components.
+[Windows guide](docs/windows.md) · [Desktop controls](docs/desktop-controls.md) · [Voices and voiceprints](docs/voices.md) · [Web lookup and anime reviews](docs/research.md) · [Watch recall and parallels](docs/watch-recall.md) · [Memory and routines](docs/companion-growth.md) · [Time awareness](docs/time-awareness.md) · [QQ companion](docs/qq.md) · [Architecture](docs/architecture.md) · [Development](docs/development.md) · [Test results](docs/verification-0.4.0.md)

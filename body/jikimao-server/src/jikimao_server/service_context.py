@@ -277,8 +277,12 @@ class ServiceContext:
 
         # update all sub-configs
 
-        # init live2d from character config
-        self.init_live2d(config.character_config.live2d_model_name)
+        # Startup may proceed without artwork. An explicit wardrobe switch,
+        # however, must be able to tell that loading the new model failed.
+        try:
+            self.init_live2d(config.character_config.live2d_model_name)
+        except Exception:
+            logger.warning("Live2D initialization failed. Continuing without the new model.")
 
         # init asr from character config
         self.init_asr(config.character_config.asr_config)
@@ -334,13 +338,10 @@ class ServiceContext:
         self.character_config = config.character_config
 
     def init_live2d(self, live2d_model_name: str) -> None:
+        from . import skin_library as skins
         logger.info(f"Initializing Live2D: {live2d_model_name}")
-        try:
-            self.live2d_model = Live2dModel(live2d_model_name)
-            self.character_config.live2d_model_name = live2d_model_name
-        except Exception as e:
-            logger.critical(f"Error initializing Live2D: {e}")
-            logger.critical("Try to proceed without Live2D...")
+        self.live2d_model = Live2dModel(live2d_model_name, str(skins.MANIFEST))
+        self.character_config.live2d_model_name = live2d_model_name
 
     def init_asr(self, asr_config: ASRConfig) -> None:
         from .asr.availability import MissingSpeechModel, UnavailableASR
@@ -501,6 +502,15 @@ class ServiceContext:
 
             persona_prompt += prompt_content
 
+        if ("live2d_expression_prompt" not in self.system_config.tool_prompts
+                and getattr(self.live2d_model, "model_info", {}).get("imported")):
+            # Only validated tag names belong in the prompt, never filenames or labels.
+            import re
+            tags = [f"[{k}]" for k in self.live2d_model.emo_map if re.fullmatch(r"[a-z0-9_]{1,32}", k)]
+            if tags:
+                persona_prompt += ("\nYou may use one expression control before the first language label. "
+                                   "Use exact square brackets. Only spoken words belong after the labels. "
+                                   "Omit the control if unsure. Choose from " + " ".join(tags[:48]))
         logger.debug("\n === System Prompt ===")
 
         return persona_prompt

@@ -1,8 +1,9 @@
 import type { Live2DModelInfo } from "../../types/pet";
 import type { MusicCue } from "../../services/musicDance";
 
-import { createSprite, type Frame, type Zone } from "./sprite";
-export { portrait as orbitThumbnail, type Zone } from "./sprite";
+import { createSprite, portrait, type Frame, type Zone } from "./sprite";
+export { portrait as orbitThumbnail, type Zone };
+export const orbitFigure = { src: portrait, canvas: { width: 640, height: 640 }, crop: { x: 0, y: 0, width: 1, height: 1 } };
 
 export const isOrbit = (model?: Live2DModelInfo | null) =>
   model?.name === "jikimao_orbit" && model.url === "builtin:orbit" && !model.imported;

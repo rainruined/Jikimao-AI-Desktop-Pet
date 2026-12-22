@@ -43,7 +43,11 @@ window.monitor=()=>{
 
 PROGRAM = studio.rig.PROGRAM.split("  await delay(550);")[0].replace(
     "pixi.stop();rig.autoUpdate=false;", ""
+).replace("app.whenReady()", 'app.commandLine.appendSwitch("autoplay-policy","no-user-gesture-required");app.whenReady()'
 ).replace("width:500","width:1050").replace("i<100;i++","i<160;i++") + r"""
+  // The home page shows a live copy of whoever is on the desktop, so give her an id.
+  await js("window.rig=null;window.pixi=null;ws.emit({type:'set-model-and-conf',conf_uid:'gemini',conf_name:'Fixture',model_info:catalog[0]});true");
+  await wait("modelRefs() && !!window.pixi");
   await js("monitor();true");
   const check=async key=>{
     const before=await js("sample()");
@@ -62,11 +66,40 @@ PROGRAM = studio.rig.PROGRAM.split("  await delay(550);")[0].replace(
     }
   };
   await check("before");
+  await js("action('open-panel');true");
+  await wait("!!document.querySelector('.live-figure[data-live] iframe')");
+  // The pet is covered now, so the copy has to speak for her: play a voiced
+  // line and watch its mouth in the isolated document.
+  const copy=wc.mainFrame.frames.find(frame=>frame.url.endsWith("#studio-preview"));
+  if(!copy)throw Error("Missing live copy");
+  const seen=await copy.executeJavaScript(`(()=>{
+    const el=document.querySelector(".cs-pixi");
+    for(let f=el[Object.keys(el).find(k=>k.startsWith("__reactFiber$"))];f;f=f.return)
+      for(let h=f.memoizedState;h;h=h.next)if(h.memoizedState?.current?.internalModel)window.rig=h.memoizedState.current;
+    window.open=0;
+    rig?.internalModel.on("beforeModelUpdate",()=>{const c=rig.internalModel.coreModel,ids=c.getModel().drawables.ids;
+      if(c.getParameterValueById("ParamMouthOpenY")>.3||ids.some((id,i)=>/^Mouth_(?:Open|O)/.test(id)&&c.getDrawableOpacity(i)>.45&&c.getDrawableDynamicFlagIsVisible(i)))window.open++});
+    return !!rig})()`);
+  if(!seen)throw Error("The live copy has no rig");
+  await js(`(()=>{const rate=8000,n=rate*4,b=new DataView(new ArrayBuffer(44+n));
+    [["RIFF",0],["WAVEfmt ",8],["data",36]].forEach(([s,at])=>[...s].forEach((c,i)=>b.setUint8(at+i,c.charCodeAt(0))));
+    b.setUint32(4,36+n,true);b.setUint32(16,16,true);b.setUint16(20,1,true);b.setUint16(22,1,true);b.setUint32(24,rate,true);b.setUint32(28,rate,true);b.setUint16(32,1,true);b.setUint16(34,8,true);b.setUint32(40,n,true);
+    for(let i=0;i<n;i++)b.setUint8(44+i,128);
+    ws.emit({type:"control",text:"conversation-chain-start"});
+    ws.emit({type:"audio",audio:btoa(String.fromCharCode(...new Uint8Array(b.buffer))),volumes:Array(200).fill(.8),slice_length:20,display_text:{text:"你好。\\nこんにちは。"}});return true})()`);
+  let opened=0;
+  for(let i=0;i<45&&!opened;i++){await delay(120);opened=await copy.executeJavaScript("window.open")}
+  if(!opened)result.errors.push("the live copy did not open its mouth");
+  await js("ws.emit({type:'interrupt-signal'});true");
+  await check("home");
+  await js("document.querySelector('[aria-label=关闭控制台]').click();true");
+  await wait("!document.querySelector('.glass-panel')");
+  await check("home closed");
   for(const key of ["close","escape","early"]){
     await js("action('open-panel');true");
     await wait("!!document.querySelector('.studio-entry')");
     await js("document.querySelector('.studio-entry').click();true");
-    await wait("!!document.querySelector('.cs-pixi')");
+    await wait("!!document.querySelector('.cs-window .cs-pixi')");
     if(key!=="early"){
       await wait("document.querySelectorAll('.cs-card img').length===2");
       await delay(350);
@@ -76,10 +109,12 @@ PROGRAM = studio.rig.PROGRAM.split("  await delay(550);")[0].replace(
     }
     if(key==="escape"){
       await js("document.querySelectorAll('.cs-card')[1].click();true");
-      await wait("!!byText('.cs-model-line button','穿上这套') && !byText('.cs-model-line button','穿上这套').disabled");
+      await wait("!!document.querySelector('.cs-wearing[data-pending=true]') && !!document.querySelector('footer .cs-primary:enabled')");
       const preview=wc.mainFrame.frames.find(frame=>frame.url.endsWith("#studio-preview"));
       if(!preview)throw Error("Missing isolated preview");
       await preview.executeJavaScript("window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',cancelable:true}));true");
+      await wait("!!document.querySelector('.cs-confirm')");
+      await js("document.querySelector('.cs-confirm .cs-primary').click();true");
     }else{
       await js("document.querySelector('[aria-label=关闭控制台]').click();true");
     }

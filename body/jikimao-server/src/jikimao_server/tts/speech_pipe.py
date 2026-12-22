@@ -19,6 +19,9 @@ def valid_wav(raw):
 
 class PipeWorker:
     """One serialized inference worker per backend, with no HTTP listener."""
+    request_timeout = 90
+    idle_timeout = 300
+
     def __init__(self):
         self._guard = threading.Lock()
         self._process = None
@@ -45,6 +48,12 @@ class PipeWorker:
             if self._process is proc and self._idle is timer:
                 self._close()
 
+    def _schedule_idle(self, proc, delay, action):
+        timer = threading.Timer(delay, lambda: action(proc, timer))
+        self._idle = timer
+        timer.daemon = True
+        timer.start()
+
     def _start(self):
         raise NotImplementedError
 
@@ -60,7 +69,7 @@ class PipeWorker:
                 self._close()
                 self._process = self._start()
             proc = self._process
-            timeout = threading.Timer(90, proc.kill)
+            timeout = threading.Timer(self.request_timeout, proc.kill)
             timeout.daemon = True
             timeout.start()
             try:
@@ -75,8 +84,5 @@ class PipeWorker:
                 raise RuntimeError("Local speech unavailable") from None
             finally:
                 timeout.cancel()
-            timer = threading.Timer(300, lambda: self._expire(proc, timer))
-            self._idle = timer
-            timer.daemon = True
-            timer.start()
+            self._schedule_idle(proc, self.idle_timeout, self._expire)
             return raw

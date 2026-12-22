@@ -25,7 +25,8 @@ function done(code) {
   app.exit(code);
 }
 const server = http.createServer((req, res) => {
-  state.http = req.headers["x-jikimao-desktop"] === secret;
+  // The console's previews and a page nobody vouched for ask from other windows.
+  state[req.url === "/api/jkm/models" ? "http" : req.url.slice(1)] = req.headers["x-jikimao-desktop"] === secret;
   res.writeHead(200, {"Access-Control-Allow-Origin":"*"});
   res.end("ok");
 });
@@ -34,16 +35,22 @@ server.on("upgrade", (req, socket) => {
   const accept = crypto.createHash("sha1").update(req.headers["sec-websocket-key"]+
     "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").digest("base64");
   socket.write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: "+accept+"\r\n\r\n");
-  setTimeout(() => done(state.http && state.ws ? 0 : 3), 350);
+  setTimeout(() => done(state.http && state.ws && state.preview && state.stranger === false ? 0 : 3), 350);
 });
 server.on("error", () => done(5));
 app.whenReady().then(() => {
-  server.listen(12493,"127.0.0.1",async () => {
-    const win = new BrowserWindow({show:false, webPreferences:{sandbox:true,contextIsolation:true}});
-    auth.installSession(win,secret);
-    await win.loadFile(path.join(__dirname, "dist/index.html"));
-    await win.webContents.executeJavaScript("fetch('http://127.0.0.1:12493/api/jkm/models').then(r=>r.text())");
-    await win.webContents.executeJavaScript("window.testWs=new WebSocket('ws://127.0.0.1:12493/client-ws'); true");
+  // Any free port. The installed app may be running on its own at the moment.
+  server.listen(0,"127.0.0.1",async () => {
+    const port=server.address().port, file=path.join(__dirname, "dist/index.html");
+    const create=()=>new BrowserWindow({show:false, webPreferences:{sandbox:true,contextIsolation:true}});
+    const win=create(), room=create(), stranger=create();
+    auth.installSession(win,secret,port,()=>room.webContents.id);
+    const ask=(from,name)=>from.webContents.executeJavaScript("fetch('http://127.0.0.1:"+port+"/"+name+"').then(r=>r.text())");
+    await Promise.all([win.loadFile(file),room.loadFile(file),stranger.loadFile(file)]);
+    await ask(win,"api/jkm/models");
+    await ask(room,"preview");
+    await ask(stranger,"stranger");
+    await win.webContents.executeJavaScript("window.testWs=new WebSocket('ws://127.0.0.1:"+port+"/client-ws'); true");
   });
 });
 setTimeout(() => done(4), 9000);

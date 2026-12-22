@@ -11,8 +11,7 @@ import unittest
 from unittest.mock import AsyncMock, Mock, patch
 import wave
 
-from jikimao_server import companion_open, companion_tools, conversation_language as language, jikimao_memory
-from jikimao_server import companion_desktop, tool_policy
+from jikimao_server import companion_open, companion_tools, conversation_language as language, jikimao_memory, tool_policy
 from jikimao_server.agent.agents import basic_memory_agent as memory
 from jikimao_server.conversations import conversation_utils, single_conversation as single
 from jikimao_server.conversations import conversation_handler as handler
@@ -20,6 +19,7 @@ from jikimao_server.desktop_controls import commands, launch_intent
 from jikimao_server.desktop_controls.commands import LocalCommand
 from jikimao_server.desktop_controls.feedback import feedback, _DESKTOP_LINES
 from jikimao_server.local_reply_language import local_reply
+from jikimao_server.memory_scope import bind_role
 from jikimao_server.mcpp.tool_executor import ToolExecutor
 from jikimao_server.mcpp.types import ToolCallObject
 from jikimao_server.utils import stream_audio
@@ -105,7 +105,8 @@ class DesktopAnswer(unittest.IsolatedAsyncioTestCase):
     async def turn(self, phrase, lang="default", **metadata):
         async def send(data):
             self.events.append(json.loads(data))
-        language.save_language(language.ConversationLanguage(language=lang))
+        with bind_role(self.ctx.character_config.conf_uid):
+            language.save_language(language.ConversationLanguage(language=lang))
         result = await single.process_single_conversation(self.ctx, send, "demo", phrase, metadata=metadata)
         self.assertFalse([e for e in self.events if e["type"] == "error"])
         return result
@@ -239,13 +240,34 @@ class DesktopAnswer(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.llm.calls), 1)
 
     async def test_pending_site_asks_for_confirmation_without_claiming_success(self):
-        text = "是否打开网站 docs.example？请在 45 秒内回复「确认」或「取消」。"
+        text = "要打开 docs.example 吗？"
         self.run_tool.return_value = False, text, {"pending": True, "ui_message": text}, []
         self.llm.rounds = [[[call()]]]
         result = await self.turn("访问示例网页", "ko")
         self.assertIn("docs.example", result)
-        self.assertIn("확인", result)
+        self.assertIn("열까요", result)
+        self.assertNotIn("45", result)
         self.assertEqual(len(self.llm.calls), 1)
+
+    async def test_spoken_approval_opens_the_pending_target_locally_without_another_model_call(self):
+        self.owner.side_effect, self.direct.side_effect, self.question.side_effect = OWNER_TURN, DIRECT, QUESTION_FOR
+        with (bind_role(self.ctx.character_config.conf_uid),
+              patch.object(tool_policy, "permissions", return_value=tool_policy.Permissions()),
+              patch.object(companion_open, "_config", return_value={"trusted_domains": []}),
+              patch.object(companion_open, "_launch", side_effect=lambda _web, _url, label: f"已打开{label}。") as launch):
+            for index, phrase in enumerate(("Okay, you can open it.", "Yes, you pass.")):
+                host = f"shop{index}.example"
+                url = f"https://{host}/only-this?private=text"
+                with OWNER_TURN(self.ctx, "打开那家店的官网", True):
+                    pending = await companion_tools.invoke(self.ctx.mcp_client, "open_url", {"url": url})
+                    self.assertTrue(pending["metadata"]["pending"])
+                response = await self.turn(phrase, "en-zh", user_audio_b64="fixture")
+                launch.assert_called_once_with(True, url, f"网站 {host}")
+                launch.reset_mock()
+                self.assertIn(host, response)
+                self.assertNotRegex(response, r"45|private|[?？]|yes|cancel")
+                self.assertFalse(self.llm.calls)
+                self.run_tool.assert_not_awaited()
 
     async def test_direct_exception_does_not_dispatch_through_chat(self):
         self.direct.side_effect = OSError("private-diagnostic")

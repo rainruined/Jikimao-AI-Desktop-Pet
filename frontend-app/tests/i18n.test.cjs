@@ -20,6 +20,22 @@ function load(id, context = {}) {
   return exports;
 }
 
+test("the bundled Grok-chan rig has a localized label for each of its reactions", () => {
+  const rig = path.resolve(directory, "../../body/jikimao-server/live2d-models/GrokChan/GrokChan.model3.json");
+  const { Expressions, Motions } = JSON.parse(fs.readFileSync(rig, "utf8").replace(/^\uFEFF/, "")).FileReferences;
+  const { translate } = load("i18n");
+  assert.equal(Expressions.length, 18);
+  assert.equal(Object.keys(Motions).length, 7);
+  for (const lang of ["en", "ja", "ko"]) {
+    for (const { Name } of Expressions) {
+      const translated = translate(lang, Name);
+      assert.notEqual(translated, Name);
+      assert.equal(translated.slice(0, 3), Name.slice(0, 3));
+      if (lang !== "ja") assert.doesNotMatch(translated, /\p{Script=Han}/u);
+    }
+  }
+});
+
 test("locale dictionaries agree on shared terms and preserve all numbered parameters", () => {
   const variables = s => Array.from(s.matchAll(/\{(\d+)\}/g), m => m[1]).sort().join(",");
   const keys = new Map();

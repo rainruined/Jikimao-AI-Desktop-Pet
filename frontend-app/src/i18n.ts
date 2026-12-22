@@ -6,11 +6,13 @@ import studio from "./locales/studio";
 import voices from "./locales/voices";
 import connect from "./locales/connect";
 import shell from "./locales/shell";
+import companion from "./locales/companion";
+import desk from "./locales/desk";
 
 export const uiLanguages = { zh: "简体中文", en: "English", ja: "日本語", ko: "한국어" } as const;
 export type UiLanguage = keyof typeof uiLanguages;
 type Messages = Record<string, [string, string, string]>;
-const messages: Messages = { ...toolNotices, ...floating, ...welcome, ...studio, ...connect, ...voices, ...panel, ...shell };
+const messages: Messages = { ...toolNotices, ...floating, ...welcome, ...studio, ...connect, ...voices, ...panel, ...shell, ...companion, ...desk };
 const position = { en: 0, ja: 1, ko: 2 } as const;
 const key = "jikimao.uiLanguage.v1";
 
@@ -33,6 +35,10 @@ function initial(): UiLanguage {
 let active = initial();
 const listeners = new Set<() => void>();
 export const language = () => active;
+// Resolve the built-in name at render time. Never translate user names or store a localized alias.
+export function roleDisplayName(id: string | undefined, name: string) {
+  return active === "zh" && id === "jikimao_001" && name === "jikimao" ? "极其猫" : name;
+}
 export function subscribeLanguage(notify: () => void) {
   listeners.add(notify);
   return () => { listeners.delete(notify); };

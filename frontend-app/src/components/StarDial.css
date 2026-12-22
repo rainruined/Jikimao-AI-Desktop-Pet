@@ -1,0 +1,21 @@
+.her-sky {
+  --dial:640px; --dial-x:50%; --dial-y:44%;
+  position:absolute; inset:0; overflow:hidden; pointer-events:none; isolation:isolate; color:var(--sky-line);
+  background:
+    radial-gradient(ellipse 58% 46% at var(--dial-x) var(--dial-y),color-mix(in srgb,var(--sky-glow) 78%,transparent),transparent 72%),
+    linear-gradient(178deg,var(--sky-a),var(--sky-b) 52%,var(--sky-c));
+}
+.star-dial {
+  position:absolute; width:var(--dial); height:var(--dial); left:var(--dial-x); top:var(--dial-y);
+  transform:translate(-50%,-50%); overflow:visible;
+}
+.dial-now { color:var(--ui-accent) }
+[data-mode=dark] .dial-now { color:var(--ui-star) }
+.dial-halo { fill:var(--sky-b); fill-opacity:.85; stroke:currentColor; stroke-opacity:.45 }
+@media (prefers-reduced-motion:no-preference) {
+  .dial-rings circle:first-child { stroke-dasharray:1; animation:dial-draw .9s cubic-bezier(.3,.7,.2,1) both }
+  .dial-stars { animation:dial-appear .7s .15s ease-out both }
+  .dial-now { animation:dial-appear .5s .45s ease-out both }
+}
+@keyframes dial-draw { from { stroke-dashoffset:1 } to { stroke-dashoffset:0 } }
+@keyframes dial-appear { from { opacity:0 } to { opacity:1 } }

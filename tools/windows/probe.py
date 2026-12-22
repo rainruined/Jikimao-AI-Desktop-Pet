@@ -31,14 +31,17 @@ def synthetic_diary(target):
                         json.dumps(raw, ensure_ascii=False), "[]"))
 
 
-def probe(folder, personal=False, *, simulate_missing_asr=False):
+def probe(folder, personal=False, *, simulate_missing_asr=False, create_role=False, install_language=None):
+    if install_language and (install_language not in ("zh", "en", "ja", "ko")
+                             or personal or simulate_missing_asr or create_role):
+        raise ValueError("The install-language probe needs a clean public installation.")
     target = folder.resolve(strict=True)
     if (target / ".runtime").exists() or (target / "记忆").exists() or (target / "body/jikimao-server/chat_history/history.sqlite3").exists():
         raise RuntimeError("The test requires a fresh copy without an active profile.")
     if not (target / "test-only.fixture").is_file():
         raise RuntimeError("Missing staging marker. Never point at a user's installed app.")
-    # Simulate an interactive Chinese installation on hosts of any locale.
-    (target / "tools/ui-language.txt").write_bytes(b"zh")
+    # Mirror the installer marker on any host locale. Do not seed UI storage.
+    (target / "tools/ui-language.txt").write_bytes((install_language or "zh").encode("ascii"))
     app = target / "client/resources/app"
     renderer = app / "dist/index.html"
     main = app / "electron/main.cjs"
@@ -62,6 +65,7 @@ def probe(folder, personal=False, *, simulate_missing_asr=False):
     original += "\nasync function probeSources() { globalThis.__probeSources = true; return []; }\n"
     original = original.replace("win.showInactive()", "void 0").replace("  createTray();", "")
     original = original.replace("function startOptionalTopGuard() {", "function startOptionalTopGuard() {return;")
+    original += "\nglobalThis.__probeMouseMode = () => inputPolicy;\n"
     main.write_text(original, encoding="utf8")
     shutil.copyfile(Path(__file__).with_name("probe.cjs"), app / "probe.cjs")
     root.write_text('require("./probe.cjs");\n' + root.read_text("utf8"), encoding="utf8")
@@ -86,10 +90,16 @@ Object.defineProperties(navigator.mediaDevices,{
   getDisplayMedia:{value:async()=>{window.__screenCalls++;throw new Error("display disabled in fixture")}},
   enumerateDevices:{value:async()=>[]}
 });
-localStorage.setItem("jikimao.uiLanguage.v1","zh");
 </script>"""), encoding="utf8")
     ui = target / ".runtime"
     ui.mkdir()
+    if create_role:
+        # A disposable copy exercises the real import path. No personal artwork
+        # or system picker is ever accessed by the test.
+        fixture = ui / "fixture"
+        shutil.copytree(target / "body/jikimao-server/live2d-models/jikimao", fixture)
+        model, = fixture.glob("*.model3.json")
+        model.rename(fixture / "星羽.model3.json")
     synthetic_diary(target)
     env = {k: v for k, v in os.environ.items() if not k.upper().startswith((
         "JIKIMAO_", "PYTHON", "ELECTRON_", "NODE_", "GEMINI_", "XAI_", "OPENAI_", "VITE_", "PET_"))}
@@ -97,10 +107,30 @@ localStorage.setItem("jikimao.uiLanguage.v1","zh");
                JKM_CHECK_MIC="1" if (target / "tools/start-mic.flag").exists() else "0",
                JKM_CHECK_VARIANT="personal" if personal else "public",
                GEMINI_API_KEY="fake-do-not-inherit", APPDATA=str(ui), LOCALAPPDATA=str(ui))
+    env["JKM_CHECK_LANGUAGE"] = install_language or ""
+    phases = ("create", "restore") if create_role else ("standard",)
+    for phase in (("locale",) if install_language else phases):
+        env["JKM_CHECK_FLOW"] = phase
+        run_desktop(target, ui, env, settings, before)
+        (ui / "probe.json").rename(ui / ("probe-" + phase + ".json"))
+    marker = ui / "probe-marker.txt"
+    fake = marker.read_text("utf8")
+    for base in (ui, target / "记忆", target / "body/jikimao-server"):
+        for path in base.rglob("*"):
+            if path == marker or not path.is_file() or path.suffix in (".onnx", ".moc3", ".png", ".gguf", ".vvm"):
+                continue
+            data = path.read_bytes()
+            if fake.encode() in data or fake.encode("utf-16-le") in data:
+                raise RuntimeError(f"Unexpected credential persistence in {path.relative_to(target)}")
+    marker.unlink()
+    print("Standalone entry passed. Backend closed. No plaintext test credential retained.", flush=True)
+
+
+def run_desktop(target, ui, env, settings, before):
     subprocess.run([str(target/"极其猫.exe")], cwd=target, env=env, timeout=12, check=True,
                    creationflags=subprocess.CREATE_NO_WINDOW)
     result = ui / "probe.json"
-    until = time.monotonic()+80
+    until = time.monotonic()+235
     while not result.exists() and time.monotonic()<until:
         time.sleep(.25)
     if not result.exists():
@@ -120,17 +150,6 @@ localStorage.setItem("jikimao.uiLanguage.v1","zh");
     else:
         raise RuntimeError("Bundled backend did not stop with its desktop")
     assert settings.read_bytes() == before
-    marker = ui / "probe-marker.txt"
-    fake = marker.read_text("utf8")
-    for base in (ui, target / "记忆", target / "body/jikimao-server"):
-        for path in base.rglob("*"):
-            if path == marker or not path.is_file() or path.suffix in (".onnx", ".moc3", ".png"):
-                continue
-            data = path.read_bytes()
-            if fake.encode() in data or fake.encode("utf-16-le") in data:
-                raise RuntimeError(f"Unexpected credential persistence in {path.relative_to(target)}")
-    marker.unlink()
-    print("Standalone entry passed. Backend closed. No plaintext test credential retained.", flush=True)
 
 
 if __name__ == "__main__":
@@ -138,5 +157,8 @@ if __name__ == "__main__":
     p.add_argument("directory", type=Path)
     p.add_argument("--personal", action="store_true")
     p.add_argument("--simulate-missing-asr", action="store_true")
+    p.add_argument("--create-role", action="store_true")
+    p.add_argument("--install-language", choices=("zh", "en", "ja", "ko"))
     args = p.parse_args()
-    probe(args.directory, args.personal, simulate_missing_asr=args.simulate_missing_asr)
+    probe(args.directory, args.personal, simulate_missing_asr=args.simulate_missing_asr,
+          create_role=args.create_role, install_language=args.install_language)

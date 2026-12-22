@@ -13,7 +13,7 @@ from jikimao_server import companion_desktop as desktop, companion_research as r
 from jikimao_server import companion_tools as tools, tool_policy as policy
 from jikimao_server.desktop_session import DesktopSession
 from jikimao_server.mcpp.mcp_client import MCPClient
-from jikimao_server.model_policy import GEMINI_API
+from jikimao_server.model_policy import GEMINI_API, XAI_API
 
 CASES = {
     "browser_control": ("切换到 Chrome 第二个标签页", {"action": "switch_tab", "browser": "chrome", "index": 2}),
@@ -69,7 +69,7 @@ class Access(IsolatedAsyncioTestCase):
                 # Identical repeated call in the same turn is deduplicated.
                 self.assertEqual((await self.call(name, args))["type"], "error")
                 # Reading external content taints the turn and strips desktop/write tools.
-                if name in ("read_webpage", "read_clipboard"):
+                if name in policy.RESEARCH or name == "read_clipboard":
                     self.assertEqual((await self.call("type_text", {"text": "injected"}))["type"], "error")
                     self.assertEqual((await self.call("open_app", {"name": "calc"}))["type"], "error")
         self.assertEqual(self.desktop.await_count, 12)
@@ -77,6 +77,24 @@ class Access(IsolatedAsyncioTestCase):
         self.assertFalse(hasattr(policy, "_confirm"))
         self.assertTrue(self.desktop.await_args.kwargs["allow_capture"])
         self.assertFalse(self.desktop.await_args.kwargs["still_allowed"]())
+
+    async def test_grok_web_search_keeps_foreground_model_and_answer_only_even_on_failure(self):
+        self.ctx.agent_engine._llm = NS(model="grok-4.7", client=NS(base_url=XAI_API + "/", api_key="role-fixture"))
+        text, args = CASES["web_search"]
+        for failure in (None, research.ResearchError("联网查询超时，请稍后再试。")):
+            self.lookup.reset_mock()
+            self.lookup.side_effect = failure
+            with patch("jikimao_server.background_settings.effective_env", return_value={
+                "JIKIMAO_REVIEW_SEARCH_MODEL": "gemini-helium",
+            }), self.scope(text):
+                result = await self.call("web_search", args)
+                self.assertEqual(result["type"], "error" if failure else "text")
+                self.lookup.assert_awaited_once_with("web_search", args, base_url=XAI_API + "/",
+                                                     api_key="role-fixture", model="grok-4.7")
+                self.assertEqual(tools.for_turn([{"name": "web_search"}, {"name": "remember"}]), [])
+                self.assertEqual((await self.call("web_search", {"query": "东京明日天气"}))["type"], "error")
+                self.assertEqual((await self.call("open_app", {"name": "calc"}))["type"], "error")
+                self.assertEqual(self.lookup.await_count, 1)
 
     async def test_disable_in_flight_and_wrong_speaker(self):
         for name, (text, args) in CASES.items():

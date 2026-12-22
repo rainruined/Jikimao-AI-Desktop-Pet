@@ -13,12 +13,15 @@ sys.path.insert(0, str(ROOT / "tools"))
 def prepare(check):
     port = int(os.environ.get("JIKIMAO_DESKTOP_PORT", "12593"))
     secret = os.environ.get("JIKIMAO_DESKTOP_SESSION", "")
+    install_language = os.environ.get("JIKIMAO_INSTALL_LANGUAGE")
     if port < 1024 or port > 65535 or (not check and len(secret) != 64):
         raise RuntimeError("Start the application from the desktop launcher.")
     for key in list(os.environ):
         if key.upper().startswith(("JIKIMAO_", "OPENAI_")) or key in {"GEMINI_API_KEY", "XAI_API_KEY"}:
             os.environ.pop(key, None)
     os.environ.update(JIKIMAO_PROVIDER="gemini", JIKIMAO_DEV_PREVIEW="1", JIKIMAO_PORTABLE="1", JIKIMAO_DESKTOP_SESSION=secret)
+    if install_language in ("zh", "en", "ja", "ko"):
+        os.environ["JIKIMAO_INSTALL_LANGUAGE"] = install_language
     import preview_server
     preview_server.PORT = port
     preview_server.prepare()

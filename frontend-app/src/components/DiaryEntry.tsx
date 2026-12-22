@@ -49,7 +49,7 @@ export function DiaryEntry({ base, diary, selected, drafts, onSaved }: {
   return <div className="diary-note">
     <div><NotebookPen size={16}/><strong>{t("我的随记")}</strong><span>{date}</span></div>
     <textarea aria-label={t("我的随记")} maxLength={2000} value={text} disabled={busy} onChange={e => edit(e.target.value)}
-      placeholder={t("今天有什么想留下的小事？")} rows={4} />
+      placeholder={t("写点什么…")} rows={4} />
     <div className="diary-actions">
       <span role="status">{conflict ? t("已有其他修改，草稿已保留。") : confirm ? t("确定删除这一天的随记？") :
         state ? t(state) : dirty ? t("草稿 · {0} / 2000", text.length) : t("只保存在本机，不发给模型")}</span>

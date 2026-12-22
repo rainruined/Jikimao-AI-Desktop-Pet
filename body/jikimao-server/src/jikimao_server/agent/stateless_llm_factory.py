@@ -2,6 +2,7 @@ from typing import Type
 
 from loguru import logger
 
+from ..model_policy import XAI_API, direct_grok, normalize_endpoint
 from .stateless_llm.stateless_llm_interface import StatelessLLMInterface
 from .stateless_llm.stateless_llm_with_template import (
     AsyncLLMWithTemplate as StatelessLLMWithTemplate,
@@ -34,6 +35,12 @@ class LLMFactory:
         ):
             return OpenAICompatibleLLM(
                 local_model=kwargs.get("local_model", False),
+                grok_dual=(kwargs.get("grok_dual", True) is True and not kwargs.get("local_model")
+                           and direct_grok(kwargs.get("base_url"), kwargs.get("model"))),
+                grok_voice=(kwargs.get("grok_voice") is True and not kwargs.get("local_model")
+                            and normalize_endpoint(kwargs.get("base_url")) == XAI_API),
+                role_scoped=kwargs.get("role_scoped", False),
+                connection_blocked=kwargs.get("connection_blocked", ""),
                 model=kwargs.get("model"),
                 base_url=kwargs.get("base_url"),
                 llm_api_key=kwargs.get("llm_api_key"),

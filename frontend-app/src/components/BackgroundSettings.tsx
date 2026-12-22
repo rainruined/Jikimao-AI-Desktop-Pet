@@ -1,17 +1,20 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { ChevronRight, RefreshCw, Save } from "lucide-react";
 import { language, t } from "../i18n";
+import { RoleChanged } from "../services/api";
 import { resolveBackendUrl } from "../services/config";
-import "./BackgroundSettings.css";
 import {
-  backgroundStatus, watchStatus, duration, effortTitle, foreground, frontIds, settingsPayload, taskIds, tasks, taskTitle,
+  backgroundStatus, watchStatus, duration, effortTitle, foreground, frontIds, modelFeatures, roleUrl, settingsPayload, taskIds, tasks, taskTitle,
   type Metrics, type Route, type Snapshot,
 } from "../services/modelSettings";
 
-async function request(url: string, options: RequestInit): Promise<Snapshot> {
-  const response = await fetch(url, { cache: "no-store", ...options });
+async function request(url: string, options: RequestInit, roleId?: string): Promise<Snapshot> {
+  const response = await fetch(roleUrl(url, roleId), { cache: "no-store", ...options });
+  if (response.status === 409) throw new RoleChanged();
   if (!response.ok) throw new Error("Background settings unavailable");
   const data: Snapshot = await response.json();
+  if ((roleId || options.method === "POST") && (data.role_id ?? "") !== (roleId ?? "")) throw new RoleChanged();
+  if (data.role_id != null && typeof data.role_id !== "string") throw new Error("Invalid role");
   if (!data.total || taskIds.some((id) => !data.tasks?.[id])) throw new Error("Incomplete settings");
   if (data.foreground && frontIds.some((id) => !data.foreground?.[id])) throw new Error("Incomplete routes");
   return data;
@@ -40,31 +43,36 @@ function Effort({ id, route }: { id: string; route: Partial<Route> }) {
   );
 }
 
-function Performance({ base }: { base: string }) {
-  const url = resolveBackendUrl(base, "/api/jkm/performance");
+function Performance({ base, roleId, onRoleChanged }: { base: string; roleId?: string; onRoleChanged: () => void }) {
+  const url = roleUrl(resolveBackendUrl(base, "/api/jkm/performance"), roleId);
   const [open, setOpen] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const [metrics, setMetrics] = useState<Metrics>();
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) return;
     const controller = new AbortController();
     setLoading(true);
+    setMetrics(undefined);
     setError(false);
     void fetch(url, { signal: controller.signal, cache: "no-store" }).then(async (response) => {
+      if (response.status === 409) throw new RoleChanged();
       if (!response.ok) throw new Error();
       const data: Metrics = await response.json();
+      if ((data.role_id ?? "") !== (roleId ?? "")) throw new RoleChanged();
       if (!Array.isArray(data.rows) || !Number.isInteger(data.window)) throw new Error();
       if (!controller.signal.aborted) setMetrics({ ...data, rows: data.rows.filter((row) => row.calls > 0) });
-    }).catch(() => {
-      if (!controller.signal.aborted) setError(true);
+    }).catch((error) => {
+      if (controller.signal.aborted) return;
+      if (error instanceof RoleChanged) onRoleChanged();
+      else setError(true);
     }).finally(() => {
       if (!controller.signal.aborted) setLoading(false);
     });
     return () => controller.abort();
-  }, [url, open, refresh]);
+  }, [url, open, refresh, roleId, onRoleChanged]);
 
   return (
     <details className="bg-fold" onToggle={(e) => setOpen(e.currentTarget.open)}>
@@ -89,7 +97,10 @@ function Performance({ base }: { base: string }) {
           {metrics.rows.map((row) => (
             <section className="bg-metric" key={row.task}>
               <div><strong>{t(taskTitle(row.task))}</strong><span>{t("成功 {0}/{1} · 重试 {2} 次", row.successes, row.calls, row.retries)}</span></div>
-              <p>{row.model || t("未知模型")}{row.task !== "image" && " · " + t(effortTitle(row.effort))}</p>
+              <p>
+                <b>{row.model === "自定义模型" ? t("自定义模型") : row.model || t("未知模型")}</b>
+                {row.task !== "image" && " · " + (row.effort === "none" ? t("无思考") : t(effortTitle(row.effort)))}
+              </p>
               <div><span>{t("首段")} <b>{duration(row.first_ms)}</b></span><span>{t("完成")} <b>{duration(row.total_ms)}</b></span></div>
               {row.total_tokens != null && <p>
                 {row.prompt_tokens != null && t("输入 {0}", row.prompt_tokens.toLocaleString(language())) + " · "}
@@ -104,34 +115,63 @@ function Performance({ base }: { base: string }) {
   );
 }
 
-export function BackgroundSettings({ base, refresh }: { base: string; refresh: number }) {
+interface BackgroundProps {
+  base: string;
+  refresh: number;
+  // Undefined permits legacy, unscoped service calls. An empty ID is a
+  // window still waiting for its own role handshake.
+  expectedRoleId?: string;
+  onRoleChanged: () => void;
+}
+
+export function BackgroundSettings({ base, refresh, expectedRoleId, onRoleChanged }: BackgroundProps) {
   const url = resolveBackendUrl(base, "/api/jkm/background");
-  const [snapshot, setSnapshot] = useState<Snapshot>();
+  const [loaded, setSnapshot] = useState<Snapshot>();
+  const snapshot = expectedRoleId === undefined || (expectedRoleId && expectedRoleId === loaded?.role_id) ? loaded : undefined;
   const [revision, setRevision] = useState(0);
+  const [retry, setRetry] = useState(0);
   const [notice, setNotice] = useState<string | typeof taskIds>("");
   const [saving, setSaving] = useState(false);
   const [quickPending, setQuickPending] = useState(false);
+  const [dirty, setDirty] = useState(false);
   const lifetime = useRef<AbortController>();
+  const conflict = "角色已切换，已停止读写。请核对当前角色后刷新。";
+  const stopForConflict = useCallback(() => {
+    if (lifetime.current?.signal.aborted) return;
+    lifetime.current?.abort();
+    setSnapshot(undefined);
+    setSaving(false);
+    setNotice(conflict);
+    onRoleChanged();
+  }, [onRoleChanged]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const controller = new AbortController();
     lifetime.current = controller;
     setSnapshot(undefined);
     setQuickPending(false);
+    setDirty(false);
     setNotice("");
     setSaving(false);
-    void request(url, { signal: controller.signal }).then((data) => {
-      if (!controller.signal.aborted) setSnapshot(data);
-    }).catch(() => {
-      if (!controller.signal.aborted) setNotice("读取失败，请检查后端版本和连接后刷新。");
-    });
+    if (expectedRoleId !== "") {
+      void request(url, { signal: controller.signal }, expectedRoleId).then((data) => {
+        if (!controller.signal.aborted) setSnapshot(data);
+      }).catch((error) => {
+        // Do not remount on a read conflict: a different window may still
+        // own the service and a remount would restart the same rejected GET.
+        if (!controller.signal.aborted) setNotice(error instanceof RoleChanged
+          ? conflict : "读取失败，请检查后端版本和连接后刷新。");
+      });
+    }
     return () => controller.abort();
-  }, [url, refresh]);
+  }, [url, refresh, retry, expectedRoleId]);
 
+  // Bind each rendered form to the lifetime of its own read. An old submit
+  // handler must never adopt a newer role's live controller.
+  const signal = lifetime.current?.signal;
   const save = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const signal = lifetime.current?.signal;
-    if (!snapshot || saving || signal?.aborted) return;
+    if (!snapshot || saving || !signal || signal.aborted) return;
     const payload = settingsPayload(snapshot, new FormData(event.currentTarget));
     setSaving(true);
     setNotice("");
@@ -140,50 +180,73 @@ export function BackgroundSettings({ base, refresh }: { base: string; refresh: n
         method: "POST", signal,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
-      });
-      if (signal?.aborted) return;
+      }, expectedRoleId ?? snapshot.role_id);
+      if (signal.aborted) return;
       setSnapshot(data);
       setQuickPending(false);
+      setDirty(false);
       setRevision((n) => n + 1);
       const ignored = taskIds.filter((id) => !data.tasks[id].model_locked && payload.tasks[id].model
         && payload.tasks[id].model !== data.tasks[id].override);
       setNotice(ignored.length ? ignored : "已保存，后续请求将使用新设置。");
-    } catch {
-      if (!signal?.aborted) setNotice("保存失败，请检查模型名称、次数上限和后端连接。");
+    } catch (error) {
+      if (signal.aborted) return;
+      if (error instanceof RoleChanged) stopForConflict();
+      else setNotice("保存失败，请检查模型名称、次数上限和后端连接。");
     } finally {
-      if (!signal?.aborted) setSaving(false);
+      if (!signal.aborted) setSaving(false);
     }
   };
 
   const onChange = (event: React.FormEvent<HTMLFormElement>) => {
     setNotice("");
+    setDirty(Array.from(event.currentTarget.elements).some(input => {
+      // The console may be drawn in another window, where instanceof is never true.
+      if (input.tagName === "SELECT") return Array.from((input as HTMLSelectElement).options).some(o => o.defaultSelected !== o.selected);
+      if (input.tagName !== "INPUT") return false;
+      const { type, checked, defaultChecked, value, defaultValue } = input as HTMLInputElement;
+      return type === "checkbox" ? checked !== defaultChecked : value !== defaultValue;
+    }));
     const name = (event.target as HTMLInputElement).name;
-    if (snapshot?.quick_reply === undefined || !["quick_reply", "profile", "chat-effort"].includes(name)) return;
+    if (!snapshot || !modelFeatures(snapshot).quick || !["quick_reply", "profile", "chat-effort"].includes(name)) return;
     const next = settingsPayload(snapshot, new FormData(event.currentTarget));
     setQuickPending(next.quick_reply !== snapshot.quick_reply || next.profile !== snapshot.profile
       || next.efforts?.chat !== snapshot.foreground?.chat.effort_override);
   };
 
   const total = snapshot?.total;
+  const features = snapshot && modelFeatures(snapshot);
   const front = snapshot?.foreground;
   const watch = snapshot?.tasks.watch;
   const lockedLabel = t("（由启动设置指定）");
   const showWatchLimit = (event: React.MouseEvent<HTMLButtonElement>) => {
-    const target = event.currentTarget.form?.elements.namedItem("watch-limit");
-    if (!(target instanceof HTMLInputElement)) return;
+    const target = event.currentTarget.form?.elements.namedItem("watch-limit") as HTMLInputElement | null | undefined;
+    if (target?.tagName !== "INPUT") return;
     const group = target.closest("details");
     if (group) group.open = true;
     target.scrollIntoView({ block: "center" });
     target.focus({ preventScroll: true });
   };
   return (
-    <details className="panel-card bg-settings">
+    <details open className="panel-card bg-settings" data-background-role={snapshot?.role_id}
+      data-writing={saving} data-unsaved={!!snapshot && dirty}>
       <summary className="card-label">
         <ChevronRight size={14} /> {t("陪伴、模型与用量")}
-        <span>{total ? t("后台 {0} / {1} 次", total.used ?? "—", total.limit) : notice ? t("暂不可用") : t("读取中…")}</span>
+        <span>{total ? features?.background ? t("后台 {0} / {1} 次", total.used ?? "—", total.limit) : t("后台未启用")
+          : notice ? t("暂不可用") : t("读取中…")}</span>
       </summary>
-      {front && <Performance base={base} />}
-      {snapshot && (
+      {snapshot && features && <section className="bg-current">
+        <div>{t("当前角色的主模型")} <strong>{features.model || t("未启用")}</strong></div>
+        {snapshot.foreground_ready === false && <p>{t("对话接口尚未就绪，当前显示的是预设模型。请检查连接设置。")}</p>}
+        {!features.background && <>
+          <p>{features.proxy ? t("此角色使用 CLIProxy，后台任务未启用。")
+            : t("此角色尚未授权后台任务，或后台接口暂不可用。请在连接设置的「更多选项」中查看授权。")}</p>
+          <p>{t("保存这里的偏好不会开启后台任务。")}</p>
+        </>}
+        {features.background && snapshot.watch_reply_model && <p>{t("视频吐槽模型　{0}", snapshot.watch_reply_model)}</p>}
+      </section>}
+      {front && <Performance base={base} roleId={expectedRoleId ?? snapshot?.role_id} onRoleChanged={stopForConflict} />}
+      {snapshot && features && (
         <form onSubmit={save} onChange={onChange}>
           <fieldset disabled={saving}>
             <div className="bg-fields" key={revision}>
@@ -206,17 +269,18 @@ export function BackgroundSettings({ base, refresh }: { base: string; refresh: n
                 <progress value={watch.used ?? 0} max={Math.max(watch.limit, 1)} aria-label={t("今日视频陪看请求次数")} />
                 <p>{watchStatus(snapshot, t)} {t("本机按天计数，午夜重置。")}</p>
               </section>}
-              {snapshot.local_model && <p>{t("陪看和对话使用同一个本机模型。自动联网查角色与制作资料已暂停。")}</p>}
-              {!snapshot.local_model && snapshot.watch_reply && <>
+              {features.background && snapshot.local_model && <p>{t("陪看和对话使用同一个本机模型。自动联网查角色与制作资料已暂停。")}</p>}
+              {features.chooseWatch && (
                 <label className="field-row">
                   {t("视频陪看时的吐槽模型")}{snapshot.locked.watch_reply && lockedLabel}
                   <select className="select-input" name="watch_reply" defaultValue={snapshot.watch_reply} disabled={snapshot.locked.watch_reply}>
-                    <option value="auto">{t("自动 · Gemini 默认用 Hydrogen")}</option>
+                    <option value="auto">{t("自动 · 跟随当前方案")}</option>
                     <option value="observe">{t("节省用量 · 跟随画面观察模型")}</option>
-                    <option value="deep">{t("Gemini 直连优先 Hydrogen")}</option>
+                    <option value="deep">{t("Gemini 直连优先 Helium")}</option>
                   </select>
                 </label>
-                <p>{t("当前使用 {0}。单模型、代理及其他服务保留原选择。", snapshot.watch_reply_model || t("所选服务的模型"))}</p>
+              )}
+              {features.lookup && snapshot.watch_reply && <>
                 <label className="bg-check">
                   <input type="checkbox" name="watch_facts" defaultChecked={snapshot.watch_facts} disabled={snapshot.locked.watch_facts} />
                   {t("吐槽时参考公开制作资料")}{snapshot.locked.watch_facts && lockedLabel}
@@ -235,7 +299,7 @@ export function BackgroundSettings({ base, refresh }: { base: string; refresh: n
                 </label>
                 <p>{t("她会从你们一起看过的作品里找相似的角色。静默时不主动提起，关闭联想也会保留观看记录。")}</p>
               </>}
-              {!snapshot.local_model && <>
+              {features.lookup && <>
               <label className="bg-check">
                 <input type="checkbox" name="auto_cast" defaultChecked={snapshot.auto_cast} disabled={snapshot.locked.auto_cast} />
                 {t("允许一起看视频时联网辨认角色")}{snapshot.locked.auto_cast && lockedLabel}
@@ -246,9 +310,11 @@ export function BackgroundSettings({ base, refresh }: { base: string; refresh: n
                 <label className="field-row">
                   {t("模型方案")}{snapshot.local_model ? t("（本机）") : snapshot.profile_locked && lockedLabel}
                   <select className="select-input" name="profile" defaultValue={snapshot.profile} disabled={snapshot.profile_locked}>
-                    <option value="low">{t("低消耗")}</option>
-                    <option value="balanced">{t("均衡")}</option>
-                    <option value="quality">{t("高质量")}</option>
+                    {features.gemini || features.proxy ? <>
+                      <option value="low">{t("低消耗")}</option>
+                      <option value="balanced">{t("均衡")}</option>
+                      <option value="quality">{t("高质量")}</option>
+                    </> : <option value={snapshot.profile === "single" ? "low" : snapshot.profile}>{t("按任务设置模型")}</option>}
                     <option value="single">{t("统一使用当前模型")}</option>
                   </select>
                 </label>
@@ -259,18 +325,17 @@ export function BackgroundSettings({ base, refresh }: { base: string; refresh: n
                 </label>
               </div>
               <p>{snapshot.day} · {backgroundStatus(snapshot, t)}</p>
-              {front && <>
-                <div className="bg-route bg-columns"><span>{t("对话模型")}</span><span>{t("推理强度")}</span></div>
-                {snapshot.foreground_ready === false && <p>{t("对话接口尚未就绪，请检查接口和密钥。下方显示预设模型。")}</p>}
+              {front && (features.gemini || frontIds.some(id => front[id].model !== features.model)) && <>
+                {features.gemini && <div className="bg-route bg-columns"><span>{t("对话模型")}</span><span>{t("推理强度")}</span></div>}
                 {frontIds.map((id) => (
                   <div className="bg-route" key={id}>
                     <div><strong>{t(foreground[id])}</strong><p>{front[id].model || t("未启用")}</p></div>
-                    <Effort id={id} route={front[id]} />
+                    {features.gemini && <Effort id={id} route={front[id]} />}
                   </div>
                 ))}
-                {!snapshot.local_model && <p>{t("自动档跟随方案。推理越深通常越慢。切换模型或方案后，保存以刷新可选档位。")}</p>}
+                {features.gemini && <p>{t("自动档跟随方案。推理越深通常越慢。切换模型或方案后，保存以刷新可选档位。")}</p>}
               </>}
-              {!snapshot.local_model && typeof snapshot.quick_reply === "boolean" && <>
+              {features.quick && <>
                 <label className="bg-check">
                   <input type="checkbox" name="quick_reply" defaultChecked={snapshot.quick_reply} disabled={snapshot.locked.quick_reply} />
                   {t("快速回应")}{snapshot.locked.quick_reply && lockedLabel}
@@ -309,7 +374,7 @@ export function BackgroundSettings({ base, refresh }: { base: string; refresh: n
                       </div>
                       {id === "anime_summary" && <p>{t("整理一起看过的重要片段和当时的对话，方便以后回忆。随手刷到的短视频默认不记，想留住时可以说「记住这一幕」。")}</p>}
                       {!task.model_locked && task.override && task.override !== task.model && <p>{t("当前模型　{0}", task.model || t("未启用"))}</p>}
-                      {front && <div className="bg-route">
+                      {front && features.geminiBackground && <div className="bg-route">
                         <span>{t("推理强度")}</span>
                         <Effort id={id} route={task} />
                       </div>}
@@ -328,6 +393,9 @@ export function BackgroundSettings({ base, refresh }: { base: string; refresh: n
         ? t("{0}未采用填写的模型，请核对接口和模型名。其他设置已保存。",
           new Intl.ListFormat(language()).format(notice.map((id) => t(tasks[id]))))
         : t(notice)}</p>}
+      {notice && !snapshot && <button type="button" className="ghost-btn" onClick={() => setRetry(n => n + 1)}>
+        <RefreshCw size={12} />{t("刷新")}
+      </button>}
     </details>
   );
 }

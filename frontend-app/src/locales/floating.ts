@@ -1,5 +1,12 @@
 export default {
+  "立绘加载失败，暂用轻量立绘。请从托盘打开控制台，在「角色工坊」换一套立绘或重新导入。": [
+    "The model failed to load. Using a lightweight model for now. Open the control panel from the tray and switch or reimport the model in Studio.",
+    "立ち絵を読み込めないため、軽量版を表示しています。トレイからコントロールパネルを開き、キャラ工房で立ち絵を変更するか、もう一度読み込んでください。",
+    "일러스트를 불러오지 못해 임시로 경량 모델을 표시해요. 트레이에서 제어판을 열고 캐릭터 공방에서 다른 모델을 선택하거나 다시 가져와 주세요.",
+  ],
   "正在启动": ["Starting", "起動中", "시작 중"],
+  "没能启动": ["Couldn’t start", "起動できませんでした", "시작하지 못했어요"],
+  "启动比平时慢，请稍等。": ["Taking longer than usual.", "いつもより時間がかかっています。", "평소보다 오래 걸리고 있어요."],
   "启动遇到一点问题": ["Couldn't start the app.", "アプリを起動できませんでした。", "앱을 시작할 수 없어요."],
   "重试启动": ["Try again", "再試行", "다시 시도"],
   "退出": ["Quit", "終了", "종료"],

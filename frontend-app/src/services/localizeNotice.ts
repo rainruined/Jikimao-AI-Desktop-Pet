@@ -21,9 +21,6 @@ const templates: [RegExp, string][] = [
 ];
 
 const openResults: [RegExp, string][] = [
-  [/^是否打开(.+)？请在 45 秒内回复「确认」或「取消」。$/, "是否打开{0}？请在 45 秒内回复「确认」或「取消」。"],
-  [/^正在等待确认是否打开(.+)。$/, "正在等待确认是否打开{0}。"],
-  [/^等待你下一句话确认是否打开(.+)。$/, "等待你下一句话确认是否打开{0}。"],
   [/^已打开(.+)。本次未能保存站点偏好。$/, "已打开{0}。本次未能保存站点偏好。"],
   [/^已打开(.+)。$/, "已打开{0}。"],
   [/^已请求启动(.+)。$/, "已请求启动{0}。"],
@@ -43,6 +40,15 @@ function targetLabel(label: string) {
 
 /** Localize an existing ToolNotice.text only. Never inspect tool arguments or results. */
 export function localizeNotice(text: string): string {
+  // Older backends included a countdown and fixed reply words. Keep only the verified target.
+  const question = /^(?:要打开 ?(.+) 吗？|是否打开(.+)？请在 \d+ 秒内回复「确认」或「取消」。|(?:正在等待|等待你下一句话)确认是否打开(.+)。)$/.exec(text);
+  if (question) {
+    const target = question[1] || question[2] || question[3];
+    const host = /^(?:网站 )?([a-zA-Z0-9.:[\]-]+)$/.exec(target);
+    if (host) return t("要打开 {0} 吗？", host[1]);
+    const site = /^「([^「」\r\n]+)」的(?:候选)?官网 ([a-zA-Z0-9.:[\]-]+)$/.exec(target);
+    if (site) return t("要打开「{0}」的官网 {1} 吗？", site[1], site[2]);
+  }
   const translated = t(text);
   if (translated !== text || language() === "zh") return translated;
   for (const [pattern, key] of templates) {

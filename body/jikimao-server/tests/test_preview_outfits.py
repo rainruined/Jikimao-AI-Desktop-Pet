@@ -74,6 +74,9 @@ class PreviewOutfits(TestCase):
             char = config["character_config"]
             self.assertEqual(char["live2d_model_name"], "jikimao")
             self.assertEqual(char["character_name"], "jikimao")
-            self.assertIn("jikimao", char["persona_prompt"])
+            self.assertIn("极其猫", char["persona_prompt"])
+            if name == "conf.ZH.default.yaml":
+                self.assertTrue(char["persona_prompt"].startswith("你是极其猫，"))
+                self.assertNotIn("jikimao", char["persona_prompt"])
             self.assertEqual(char["conf_uid"], DEFAULT_ROLE)
             self.assertFalse(char["avatar"])
