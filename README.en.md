@@ -10,6 +10,8 @@ Tell jikimao you’re taking your camera to the coast. A few days later, pick up
 
 Describe the character you want, choose a voice and talk to her while you work or play. Try Gemini for roleplay, connect xAI Grok or DeepSeek, or run a model on your PC.
 
+**New in v0.4.0 · [12 offline voices](#voice-or-text)** — 4 Japanese, 5 American English and 3 Mandarin. Open **Voice → Built-in voices** to listen and pick a voice for each character. For a first listen, choose **Try the desktop pet → Say hi** and press Enter. No API key or microphone needed.
+
 ![jikimao remembers a trip to the lighthouse. Switching to Grok-chan brings back an argument over a rematch.](docs/media/companion.en.gif)
 
 [Install on Windows](#install-on-windows) · [First launch](#first-launch) · [Connect a model](#choose-a-model) · [Create a character](#create-a-character) · [Voice chat](#voice-or-text) · [Memory](#how-memory-works) · [Desktop controls](#try-it-out) · [Privacy](#privacy-and-backups)
