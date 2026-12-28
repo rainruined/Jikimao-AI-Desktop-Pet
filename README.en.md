@@ -4,7 +4,7 @@
 
 **Live2D desktop pet for Windows · AI roleplay · Long-term memory · Voice chat**
 
-**[Download v0.4.0 for Windows x64](https://github.com/rainruined/Jikimao-AI-Desktop-Pet/releases/download/v0.4.0/Gemini-Chan-0.4.0-Windows-x64.exe)** · [Release notes and checksums](https://github.com/rainruined/Jikimao-AI-Desktop-Pet/releases/tag/v0.4.0) · [Test results and known limitations (Chinese)](docs/verification-0.4.0.md)
+**[Download v0.4.0 for Windows x64](https://github.com/rainruined/Jikimao-AI-Desktop-Pet/releases/download/v0.4.0/Gemini-Chan-0.4.0-Windows-x64.exe)** · **[Website](https://rainruined.github.io/Jikimao-AI-Desktop-Pet/en/)** · [Release notes and checksums](https://github.com/rainruined/Jikimao-AI-Desktop-Pet/releases/tag/v0.4.0) · [Test results and known limitations (Chinese)](docs/verification-0.4.0.md)
 
 Tell jikimao you’re taking your camera to the coast. A few days later, pick up where you left off. She might remember the lighthouse you wanted to shoot and tease you about the memory card you forgot last time.
 

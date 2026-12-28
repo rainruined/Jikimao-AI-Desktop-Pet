@@ -2,7 +2,7 @@
 
 # とてもねこ（Totemo Neko）
 
-**[Windows x64 版をダウンロード](https://github.com/rainruined/Jikimao-AI-Desktop-Pet/releases/download/v0.4.0/Gemini-Chan-0.4.0-Windows-x64.exe)** · [リリースノートと SHA-256](https://github.com/rainruined/Jikimao-AI-Desktop-Pet/releases/tag/v0.4.0) · [インストール手順](#install) · [テスト結果と既知の制限（中国語）](docs/verification-0.4.0.md)
+**[Windows x64 版をダウンロード](https://github.com/rainruined/Jikimao-AI-Desktop-Pet/releases/download/v0.4.0/Gemini-Chan-0.4.0-Windows-x64.exe)** · **[公式サイト](https://rainruined.github.io/Jikimao-AI-Desktop-Pet/ja/)** · [リリースノートと SHA-256](https://github.com/rainruined/Jikimao-AI-Desktop-Pet/releases/tag/v0.4.0) · [インストール手順](#install) · [テスト結果と既知の制限（中国語）](docs/verification-0.4.0.md)
 
 **とてもねこ**は、好きなキャラクターと文字や声で話せる Windows 用の Live2D デスクトップペットです。口調や性格、あなたとの関係を決めたら、Gemini の**ロールプレイ**（Roleplay）でその子とおしゃべり。**長期記憶**があるので、何日かたっても「この前の続き、話そうか」と切り出せます。
 

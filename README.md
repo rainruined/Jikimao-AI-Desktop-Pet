@@ -4,7 +4,7 @@
 
 **AI Desktop Pet · AI Roleplay · Long-Term Memory · Voice Chat · Watch Along**
 
-**[下载 Windows x64 安装包 · v0.4.0](https://github.com/rainruined/Jikimao-AI-Desktop-Pet/releases/download/v0.4.0/Gemini-Chan-0.4.0-Windows-x64.exe)** · [更新说明与校验值](https://github.com/rainruined/Jikimao-AI-Desktop-Pet/releases/tag/v0.4.0) · [测试结果与已知限制](docs/verification-0.4.0.md)
+**[下载 Windows x64 安装包 · v0.4.0](https://github.com/rainruined/Jikimao-AI-Desktop-Pet/releases/download/v0.4.0/Gemini-Chan-0.4.0-Windows-x64.exe)** · **[官方网站](https://rainruined.github.io/Jikimao-AI-Desktop-Pet/)** · [更新说明与校验值](https://github.com/rainruined/Jikimao-AI-Desktop-Pet/releases/tag/v0.4.0) · [测试结果与已知限制](docs/verification-0.4.0.md)
 
 **极其猫是一款有长期记忆的 Windows Live2D 桌宠。** 你可以给她写人设，挑一副喜欢的声音，打字或开麦聊天。上次说好周末去海边拍照，过了几天再提起灯塔，她还会问一句「这次带存储卡了吗？」
 

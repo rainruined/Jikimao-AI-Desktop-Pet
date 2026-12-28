@@ -4,7 +4,7 @@
 
 **Windows용 Live2D 데스크톱 펫 · AI 역할극(Roleplay) · 장기 기억 · 음성 대화 · 함께 보기**
 
-**[Windows x64 설치 파일 다운로드 · v0.4.0](https://github.com/rainruined/Jikimao-AI-Desktop-Pet/releases/download/v0.4.0/Gemini-Chan-0.4.0-Windows-x64.exe)** · [업데이트 내역과 SHA-256 확인](https://github.com/rainruined/Jikimao-AI-Desktop-Pet/releases/tag/v0.4.0) · [테스트 결과와 제한 사항(중국어)](docs/verification-0.4.0.md)
+**[Windows x64 설치 파일 다운로드 · v0.4.0](https://github.com/rainruined/Jikimao-AI-Desktop-Pet/releases/download/v0.4.0/Gemini-Chan-0.4.0-Windows-x64.exe)** · **[공식 웹사이트](https://rainruined.github.io/Jikimao-AI-Desktop-Pet/ko/)** · [업데이트 내역과 SHA-256 확인](https://github.com/rainruined/Jikimao-AI-Desktop-Pet/releases/tag/v0.4.0) · [테스트 결과와 제한 사항(중국어)](docs/verification-0.4.0.md)
 
 **Gemini-chan은 내가 만든 캐릭터와 글이나 목소리로 대화하는 Windows용 Live2D 데스크톱 펫이에요.** Gemini로 역할극을 해 보고 싶다면 캐릭터와 내가 어떤 사이인지, 서로 어떤 말투를 쓰는지 적어 주세요. xAI Grok, DeepSeek, OpenAI 호환 API나 로컬 모델도 연결할 수 있어요.
 
